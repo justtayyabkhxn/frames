@@ -60,6 +60,7 @@ class PlacesStore(FileStore):
 
         # Sentinel guard: stamp when absent, refuse when the space differs.
         await check_meta(self.client, name, META_ID, self._expected_meta(), self.dim)
+        await self.load_files()
 
     async def upsert_many(self, points: list[PlacePoint]):
         """Store per-(file, place) address embeddings; re-index overwrites the same pair."""
@@ -84,6 +85,7 @@ class PlacesStore(FileStore):
 
         if structs:
             await self.client.upsert(self.collection, points=structs, wait=True)
+            self._track(structs)
 
     async def replace_many(self, fileids: list[int], points: list[PlacePoint]):
         """Replace all places for the given files, including files now without places."""

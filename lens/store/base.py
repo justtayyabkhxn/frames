@@ -1,8 +1,11 @@
 """Shared Qdrant file operations, compatibility guards, and payload indexes."""
 
 import logging
+import sqlite3
 
 from qdrant_client import AsyncQdrantClient, models
+
+from config import config
 
 log = logging.getLogger("lens.store")
 
@@ -11,6 +14,9 @@ META_ID = 0
 
 # Index builds on large collections take a while; the client default (5s) trips.
 PAYLOAD_INDEX_TIMEOUT = 120
+
+SYNC_FIELDS = ["fileid", "parent_id", "mtime", "etag", "kind", "stage", "retry_at", "face_version"]
+PAGE = 1000
 
 
 class CompatMismatch(RuntimeError):
@@ -27,8 +33,55 @@ class FileStore:
         self.collection = collection
         self.dim = dim
 
+        # Local mode: point ids per file. Embedded Qdrant answers a filter by testing every point.
+        self._files: dict[int, set] | None = None
+
+    async def load_files(self):
+        """Local mode: index the points by file and make writes cheap; call once the collection exists."""
+
+        if not config.local:
+            return
+
+        points, _ = await self.client.scroll(self.collection, limit=2**31, with_payload=["fileid"])
+        self._files = {}
+        self._track(points)
+        relax_durability(self.client, self.collection)
+
+    def _track(self, points):
+        """Remember newly written points under their file."""
+
+        if self._files is None:
+            return
+
+        for point in points:
+            fileid = (point.payload or {}).get("fileid")
+            if fileid:
+                self._files.setdefault(fileid, set()).add(point.id)
+
+    def _forget(self, fileid: int, point_id):
+        """Drop one deleted point from the file index."""
+
+        if self._files is not None:
+            self._files.get(fileid, set()).discard(point_id)
+
+    def _points_of(self, fileids) -> list:
+        """Point ids of the given files (local mode)."""
+
+        return [point_id for fileid in fileids for point_id in self._files.get(fileid, ())]
+
+    def _selector(self, fileids: list[int]):
+        """Every point of the given files: ids in local mode (None when there are none), else a filter."""
+
+        if self._files is None:
+            return self._file_filter(fileids)
+
+        return self._points_of(fileids) or None
+
     def scroll_range(self, start: int, end: int | None):
         """Yield sync payloads in an inclusive fileid range; None includes the tail."""
+
+        if self._files is not None:
+            return self._retrieve([f for f in self._files if f >= start and (end is None or f <= end)])
 
         condition = models.FieldCondition(
             key="fileid",
@@ -40,10 +93,37 @@ class FileStore:
     def scroll_files(self, fileids: list[int]):
         """Yield sync payloads for explicit fileids, including every derived point."""
 
+        if self._files is not None:
+            return self._retrieve(fileids)
+
         return self._scroll(self._file_filter(fileids))
 
-    async def _scroll(self, filtr: models.Filter):
-        """Page through matching payloads without downloading vectors."""
+    def all_points(self, with_payload=True, with_vectors=False):
+        """Yield every file point (never the metadata sentinel)."""
+
+        if self._files is not None:
+            return self._retrieve(list(self._files), with_payload, with_vectors)
+
+        condition = models.FieldCondition(key="fileid", range=models.Range(gte=1))
+
+        return self._scroll(models.Filter(must=[condition]), with_payload, with_vectors)
+
+    async def _retrieve(self, fileids, with_payload=SYNC_FIELDS, with_vectors=False):
+        """Local mode: read the points of the given files by id."""
+
+        ids = self._points_of(fileids)
+
+        for i in range(0, len(ids), PAGE):
+            for point in await self.client.retrieve(
+                collection_name=self.collection,
+                ids=ids[i : i + PAGE],
+                with_payload=with_payload,
+                with_vectors=with_vectors,
+            ):
+                yield point
+
+    async def _scroll(self, filtr: models.Filter, with_payload=SYNC_FIELDS, with_vectors=False):
+        """Page through matching points; payloads only unless vectors are asked for."""
 
         offset = None
 
@@ -52,18 +132,9 @@ class FileStore:
                 collection_name=self.collection,
                 scroll_filter=filtr,
                 offset=offset,
-                limit=1000,
-                with_payload=[
-                    "fileid",
-                    "parent_id",
-                    "mtime",
-                    "etag",
-                    "kind",
-                    "stage",
-                    "retry_at",
-                    "face_version",
-                ],
-                with_vectors=False,
+                limit=PAGE,
+                with_payload=with_payload,
+                with_vectors=with_vectors,
             )
 
             for point in points:
@@ -75,37 +146,49 @@ class FileStore:
     async def delete_fileid(self, fileid: int):
         """Remove every embedding for one file, regardless of point ID scheme."""
 
-        await self.client.delete(
-            collection_name=self.collection,
-            points_selector=self._file_filter([fileid]),
-            wait=True,
-        )
+        return await self._delete_stale([fileid], [])
 
     async def set_file_payload(self, fileids: list[int], payload: dict):
         """Merge payload fields into every point of the given files."""
 
-        await self.client.set_payload(
-            collection_name=self.collection,
-            payload=payload,
-            points=self._file_filter(fileids),
-            wait=True,
-        )
+        points = self._selector(fileids)
+
+        if points:
+            await self.client.set_payload(
+                collection_name=self.collection,
+                payload=payload,
+                points=points,
+                wait=True,
+            )
 
     async def update_file_metadata(self, fileid: int, parent_id: int, etag: str):
         """Repair scope and etag without changing vectors or their indexed mtime."""
 
-        await self.client.set_payload(
-            collection_name=self.collection,
-            payload={"parent_id": parent_id, "etag": etag},
-            points=self._file_filter([fileid]),
-            wait=True,
-        )
+        await self.set_file_payload([fileid], {"parent_id": parent_id, "etag": etag})
 
     async def _delete_stale(self, fileids: list[int], keep: list[str]):
-        """Remove superseded derived points after their replacements are written."""
+        """Remove the files' points except the kept ones; returns the removed ids when known (local mode)."""
 
         if not fileids:
-            return
+            return []
+
+        if self._files is not None:
+            kept = set(keep)
+            gone = [point_id for point_id in self._points_of(fileids) if point_id not in kept]
+
+            if gone:
+                await self.client.delete(
+                    collection_name=self.collection,
+                    points_selector=models.PointIdsList(points=gone),
+                    wait=True,
+                )
+
+            for fileid in fileids:
+                left = self._files.pop(fileid, set()) & kept
+                if left:
+                    self._files[fileid] = left
+
+            return gone
 
         filtr = self._file_filter(fileids)
 
@@ -118,6 +201,8 @@ class FileStore:
             wait=True,
         )
 
+        return None
+
     @staticmethod
     def _file_filter(fileids: list[int]) -> models.Filter:
         """Match file payloads; the metadata sentinel has no fileid."""
@@ -128,6 +213,17 @@ class FileStore:
         )
 
         return models.Filter(must=[condition])
+
+
+def relax_durability(client: AsyncQdrantClient, name: str):
+    """Embedded Qdrant commits each point on its own; a WAL makes that an append instead of a synced rewrite."""
+
+    try:
+        db = client._client.collections[name].storage.storage  # noqa: SLF001
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=NORMAL")
+    except (AttributeError, KeyError, sqlite3.Error):
+        log.warning("could not speed up writes of %s", name, exc_info=True)
 
 
 async def ensure_collection(client: AsyncQdrantClient, name, dim):

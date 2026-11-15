@@ -28,7 +28,8 @@ class EmbeddingModel:
     def __init__(self):
         """Empty state; call ensure_snapshot + load before encoding."""
 
-        self._model = None
+        self._vision = None
+        self._text = None
         self._processor = None
         self._dim = 0
         self._device = "pending"
@@ -87,9 +88,9 @@ class EmbeddingModel:
         raise RuntimeError(f"snapshot unreachable and no cached snapshot at {path}")
 
     def load(self) -> int:
-        """Load processor + model from the local snapshot only; return dim D."""
+        """Load processor + image tower from the local snapshot only; return dim D."""
 
-        from transformers import AutoModel, AutoProcessor  # noqa: PLC0415
+        from transformers import AutoProcessor, SiglipVisionModel  # noqa: PLC0415
 
         if config.torch_num_threads:
             torch.set_num_threads(config.torch_num_threads)
@@ -104,7 +105,6 @@ class EmbeddingModel:
         else:
             self._device = "cpu"
 
-        dtype = torch.float16 if self._device == "cuda" else torch.float32
         path = self.snapshot_dir()
 
         log.info("loading %s from %s on %s", config.embedding.model_id, path, self._device)
@@ -114,30 +114,43 @@ class EmbeddingModel:
             local_files_only=True,
             trust_remote_code=False,
         )
-        try:
-            self._model = AutoModel.from_pretrained(
-                pretrained_model_name_or_path=path,
-                dtype=dtype,
-                local_files_only=True,
-                trust_remote_code=False,
-                attn_implementation="sdpa",
-            )
-        except (TypeError, ValueError):
-            log.warning("sdpa attention unsupported, falling back to default")
-            self._model = AutoModel.from_pretrained(
-                pretrained_model_name_or_path=path,
-                dtype=dtype,
-                local_files_only=True,
-                trust_remote_code=False,
-            )
-        self._model.to(self._device).eval()
+        self._vision = self._tower(SiglipVisionModel)
+        self._dim = self._vision.config.hidden_size
 
-        text_config = getattr(self._model.config, "text_config", self._model.config)
-        self._dim = getattr(text_config, "projection_dim", None) or text_config.hidden_size
-
-        log.info("model loaded, dim D=%d", self._dim)
+        log.info("image tower loaded, dim D=%d", self._dim)
 
         return self._dim
+
+    def ensure_text(self):
+        """Load the text tower on first use: only search needs it, and it is three times the image tower."""
+
+        if self._text is None:
+            from transformers import SiglipTextModel  # noqa: PLC0415
+
+            self._text = self._tower(SiglipTextModel)
+            log.info("text tower loaded")
+
+    def _tower(self, cls):
+        """One tower of the checkpoint; alone it gives the same vectors as inside the full model."""
+
+        from transformers import logging as hf_logging  # noqa: PLC0415
+
+        # A tower load reports every weight of the other tower as unexpected.
+        hf_logging.set_verbosity_error()
+
+        kwargs = {
+            "pretrained_model_name_or_path": self.snapshot_dir(),
+            "dtype": torch.float16 if self._device == "cuda" else torch.float32,
+            "local_files_only": True,
+            "trust_remote_code": False,
+        }
+        try:
+            model = cls.from_pretrained(**kwargs, attn_implementation="sdpa")
+        except (TypeError, ValueError):
+            log.warning("sdpa attention unsupported, falling back to default")
+            model = cls.from_pretrained(**kwargs)
+
+        return model.to(self._device).eval()
 
     @staticmethod
     def decode_image(data: bytes) -> Image.Image:
@@ -145,21 +158,21 @@ class EmbeddingModel:
 
         return Image.open(io.BytesIO(data)).convert("RGB")
 
-    def _encode(self, get_features, inputs) -> list[float]:
+    def _encode(self, tower, inputs) -> list[float]:
         """Run one tower under inference mode and return an L2-normed vector."""
 
         with torch.inference_mode():
-            outputs = get_features(**{k: v.to(self._device) for k, v in inputs.items()})
+            outputs = tower(**{k: v.to(self._device) for k, v in inputs.items()})
 
         vector = outputs.pooler_output[0].float()
 
         return (vector / vector.norm()).tolist()
 
-    def _encode_batch(self, get_features, inputs) -> list[list[float]]:
+    def _encode_batch(self, tower, inputs) -> list[list[float]]:
         """Run one tower on a batch and return one L2-normed vector per row."""
 
         with torch.inference_mode():
-            outputs = get_features(**{k: v.to(self._device) for k, v in inputs.items()})
+            outputs = tower(**{k: v.to(self._device) for k, v in inputs.items()})
 
         vectors = outputs.pooler_output.float()
 
@@ -170,14 +183,14 @@ class EmbeddingModel:
 
         inputs = self._processor(images=image, return_tensors="pt")
 
-        return self._encode(self._model.get_image_features, inputs)
+        return self._encode(self._vision, inputs)
 
     def embed_pil_images(self, images: list[Image.Image]) -> list[list[float]]:
         """Encode decoded RGB images in one forward pass; order preserved."""
 
         inputs = self._processor(images=images, return_tensors="pt")
 
-        return self._encode_batch(self._model.get_image_features, inputs)
+        return self._encode_batch(self._vision, inputs)
 
     def embed_image(self, data: bytes) -> list[float]:
         """Decode image bytes (any PIL format incl. HEIC) to an L2-normed vector."""
@@ -187,6 +200,7 @@ class EmbeddingModel:
     def embed_text(self, text: str) -> list[float]:
         """Encode a query string to an L2-normed vector (trained padding: max_length)."""
 
+        self.ensure_text()
         inputs = self._processor(
             text=[text],
             padding="max_length",
@@ -194,7 +208,7 @@ class EmbeddingModel:
             return_tensors="pt",
         )
 
-        return self._encode(self._model.get_text_features, inputs)
+        return self._encode(self._text, inputs)
 
     async def embed_image_async(self, data: bytes) -> list[float]:
         """Serialize image inference through the global semaphore."""

@@ -132,11 +132,19 @@ class SchemaModel:
 
         log.info("schema model loaded")
 
+    def ensure_loaded(self):
+        """Load on first use: only search needs this model, indexing never does."""
+
+        if self._model is None:
+            self.load()
+
     def extract(self, text: str) -> list[Span]:
         """Extract geo spans; empty text yields none. Raw model order, NMS is the caller's job."""
 
         if not text.strip():
             return []
+
+        self.ensure_loaded()
 
         with torch.inference_mode():
             res = self._model.extract_entities(

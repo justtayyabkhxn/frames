@@ -15,6 +15,8 @@ from models.common import inference_sem
 
 log = logging.getLogger("lens.sentence")
 
+PASSAGE_CACHE = 20000
+
 
 class SentenceModel:
     """One pinned sentence checkpoint: snapshot on disk, loaded encoder."""
@@ -25,6 +27,9 @@ class SentenceModel:
         self._model = None
         self._dim = 0
         self._device = "pending"
+
+        # A library repeats the same few addresses on thousands of files: passage -> vector
+        self._passages = {}
 
     def snapshot_dir(self) -> str:
         """Local snapshot dir, namespaced by model id for multi-model caches."""
@@ -123,16 +128,23 @@ class SentenceModel:
     def embed_passages(self, texts: list[str]) -> list[list[float]]:
         """Encode passage texts with passage prefix to L2-normed vectors."""
 
-        prefixed = [f"passage: {t}" for t in texts]
+        new = [t for t in dict.fromkeys(texts) if t not in self._passages]
 
-        with torch.inference_mode():
-            arr = self._model.encode(
-                inputs=prefixed,
-                normalize_embeddings=True,
-                show_progress_bar=False,
-            )
+        if len(self._passages) + len(new) > PASSAGE_CACHE:
+            self._passages.clear()
+            new = list(dict.fromkeys(texts))
 
-        return arr.tolist()
+        if new:
+            with torch.inference_mode():
+                arr = self._model.encode(
+                    inputs=[f"passage: {t}" for t in new],
+                    normalize_embeddings=True,
+                    show_progress_bar=False,
+                )
+
+            self._passages.update(zip(new, arr))
+
+        return [self._passages[t].tolist() for t in texts]
 
     def embed_query(self, text: str) -> list[float]:
         """Encode a query string with query prefix to an L2-normed vector."""

@@ -1,3 +1,4 @@
+import { SEARCH_TIMEOUT } from '../ai-lens.mjs';
 import { HttpError, badRequest, readJson } from '../http.mjs';
 import { maybeId, toUuid } from './ids.mjs';
 import { ASSET_SELECT, assetFilter } from './timeline.mjs';
@@ -180,7 +181,7 @@ export function registerSearch(router, ctx, A) {
       .q('SELECT id FROM nodes WHERE dir = 1')
       .all()
       .map((r) => r.id);
-    const { hits = [] } = await ctx.lens.post('/v1/search', { text, folders, limit: 500 });
+    const { hits = [] } = await ctx.lens.post('/v1/search', { text, folders, limit: 500 }, SEARCH_TIMEOUT);
     return JSON.stringify(hits.map((h) => Number(h.fileid)));
   }
   const HITS = ' AND n.id IN (SELECT value FROM json_each(:qhits))';

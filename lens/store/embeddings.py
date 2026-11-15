@@ -80,6 +80,7 @@ class EmbeddingStore(FileStore):
 
         # Sentinel guard: stamp when absent, refuse when the space differs.
         await check_meta(self.client, name, META_ID, self._expected_meta(), self.dim)
+        await self.load_files()
 
     async def upsert(self, point: UpsertPoint):
         """Store one file embedding with display metadata (re-index overwrites)."""
@@ -122,6 +123,7 @@ class EmbeddingStore(FileStore):
             )
 
         await self.client.upsert(self.collection, points=structs, wait=True)
+        self._track(structs)
 
     async def search(self, vector, folders, limit, osm_ids=None):
         """Nearest image vectors scoped to folders, low scores dropped, score desc."""
@@ -189,6 +191,7 @@ class EmbeddingStore(FileStore):
             payload=payload,
         )
         await self.client.upsert(self.collection, points=[point], wait=True)
+        self._track([point])
 
         return payload
 
@@ -203,6 +206,9 @@ class EmbeddingStore(FileStore):
             points_selector=models.PointIdsList(points=[failure_point_id(fileid) for fileid in fileids]),
             wait=True,
         )
+
+        for fileid in fileids:
+            self._forget(fileid, failure_point_id(fileid))
 
     def _expected_meta(self):
         """Sentinel payload describing the current embedding space."""

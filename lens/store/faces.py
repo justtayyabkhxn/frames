@@ -10,6 +10,7 @@ from config import config
 from process.scoring import drop_low_scores
 from store.base import (
     META_ID,
+    PAGE,
     FileStore,
     check_meta,
     ensure_collection,
@@ -54,8 +55,11 @@ class FacesStore(FileStore):
 
         super().__init__(client, config.face.qdrant_collection, dim)
 
-        # Bumped on every write so clients can cheaply tell when to re-read all faces.
+        # Bumped on every write so clients can cheaply tell when to re-read faces,
+        # and which ones: point id -> version of its last write or removal.
         self.version = 0
+        self._changed: dict[str, int] = {}
+        self._removed: dict[str, int] = {}
 
     async def ensure_collection(self):
         """Create the per-face collection, indexes, and sentinel; reruns are safe."""
@@ -72,6 +76,7 @@ class FacesStore(FileStore):
 
         # Sentinel guard: stamp when absent, refuse when the space differs.
         await check_meta(self.client, name, META_ID, self._expected_meta(), self.dim)
+        await self.load_files()
 
     async def upsert_many(self, points: list[FacePoint]):
         """Store per-(file, face) embeddings with final cluster ids; re-index overwrites."""
@@ -110,41 +115,43 @@ class FacesStore(FileStore):
 
         if structs:
             await self.client.upsert(self.collection, points=structs, wait=True)
+            self._track(structs)
 
     async def replace_many(self, fileids: list[int], points: list[FacePoint]):
         """Replace all faces for the given files, including files now without faces."""
 
+        ids = [face_point_id(p.fileid, p.face_idx) for p in points]
         await self.upsert_many(points)
-        await self._delete_stale(fileids, [face_point_id(p.fileid, p.face_idx) for p in points])
-        self.version += 1
+        self._touch(ids, await self._delete_stale(fileids, ids))
 
     async def delete_fileid(self, fileid: int):
         """Remove a file's faces and mark the collection changed."""
 
-        await super().delete_fileid(fileid)
+        self._touch((), await super().delete_fileid(fileid))
+
+    def _touch(self, changed, removed=None):
+        """Bump the version and note which faces this write changed or removed."""
+
         self.version += 1
 
-    async def scroll_all(self):
-        """Yield every face payload (no vectors) with its point id."""
+        for point_id in changed:
+            self._changed[point_id] = self.version
+            self._removed.pop(point_id, None)
 
-        filtr = models.Filter(must=[models.FieldCondition(key="fileid", range=models.Range(gte=1))])
-        offset = None
+        for point_id in removed or ():
+            self._removed[point_id] = self.version
+            self._changed.pop(point_id, None)
 
-        while True:
-            points, offset = await self.client.scroll(
-                collection_name=self.collection,
-                scroll_filter=filtr,
-                offset=offset,
-                limit=1000,
-                with_payload=True,
-                with_vectors=False,
-            )
+    async def changes(self, since: int):
+        """Face points written, and point ids removed, after the given version (local mode)."""
 
-            for point in points:
-                yield {"id": point.id, **point.payload}
+        ids = [point_id for point_id, version in self._changed.items() if version > since]
+        faces = []
 
-            if offset is None:
-                break
+        for i in range(0, len(ids), PAGE):
+            faces += await self.client.retrieve(self.collection, ids=ids[i : i + PAGE])
+
+        return faces, [point_id for point_id, version in self._removed.items() if version > since]
 
     async def search(self, vector, folders, limit):
         """Nearest face vectors scoped to folders, low scores dropped, score desc."""
@@ -188,17 +195,19 @@ class FacesStore(FileStore):
             match=models.MatchValue(value=owner_id),
         )])
 
+        # Embedded Qdrant tests a filter on every point: ask for one more hit and drop the sentinel here.
         res = await self.client.query_points(
             collection_name=self.collection,
             query=vector,
-            query_filter=filtr,
-            limit=limit,
+            query_filter=None if config.local else filtr,
+            limit=limit + 1 if config.local else limit,
         )
 
         return [
             {"id": p.id, **p.payload, "score": p.score}
             for p in res.points
-        ]
+            if p.payload.get("owner_id") == owner_id
+        ][:limit]
 
     async def assign_faces(self, pairs: list[tuple[str, int]]):
         """Move face points to new clusters; owner untouched (same-owner moves only)."""
@@ -216,7 +225,7 @@ class FacesStore(FileStore):
                 points=selector,
             )
 
-        self.version += 1
+        self._touch([point_id for point_id, _ in pairs])
 
     def _expected_meta(self):
         """Sentinel payload describing the face embedding space."""

@@ -5,8 +5,8 @@ import asyncio
 import numpy as np
 from fastapi import APIRouter
 from pydantic import BaseModel
-from qdrant_client import models
 
+from config import config
 from process.face_review import audit, suggest
 from routes.common import require_ready
 from routes.context import state
@@ -22,15 +22,20 @@ class AssignRequest(BaseModel):
 
 
 @router.get("/v1/faces")
-async def faces():
-    """All faces without vectors, plus the version they were read at."""
+async def faces(since: int | None = None):
+    """Faces without vectors and the version they were read at: all of them, or the changes since a version."""
 
     require_ready()
 
-    version = state.store.faces.version
-    items = [face async for face in state.store.faces.scroll_all()]
+    store = state.store.faces
+    version = store.version
 
-    return {"version": version, "faces": items}
+    if since is None or since > version or not config.local:
+        return {"version": version, "faces": [{"id": p.id, **p.payload} async for p in store.all_points()]}
+
+    changed, removed = await store.changes(since)
+
+    return {"version": version, "faces": [{"id": p.id, **p.payload} for p in changed], "removed": removed}
 
 
 @router.post("/v1/faces/assign")
@@ -55,23 +60,11 @@ async def _faces_matrix():
         return _matrix["ids"], _matrix["clusters"], _matrix["vectors"]
 
     version = store.version
-    filtr = models.Filter(must=[models.FieldCondition(key="fileid", range=models.Range(gte=1))])
-    ids, clusters, vectors, offset = [], [], [], None
-    while True:
-        points, offset = await store.client.scroll(
-            collection_name=store.collection,
-            scroll_filter=filtr,
-            offset=offset,
-            limit=1000,
-            with_payload=["cluster_id"],
-            with_vectors=True,
-        )
-        for point in points:
-            ids.append(str(point.id))
-            clusters.append(int(point.payload.get("cluster_id") or 0))
-            vectors.append(point.vector)
-        if offset is None:
-            break
+    ids, clusters, vectors = [], [], []
+    async for point in store.all_points(with_payload=["cluster_id"], with_vectors=True):
+        ids.append(str(point.id))
+        clusters.append(int(point.payload.get("cluster_id") or 0))
+        vectors.append(point.vector)
 
     dim = store.dim or 1
     matrix = np.array(vectors, dtype=np.float32).reshape(len(vectors), -1 if vectors else dim)

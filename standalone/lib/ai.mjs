@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LensDaemon, PINS } from './ai-lens.mjs';
+import { LensDaemon, PINS, SEARCH_TIMEOUT } from './ai-lens.mjs';
 import { DAV, destination, sendMultistatus } from './dav.mjs';
 import { badRequest, HttpError, json, notFound, readBody, readJson, sendFile } from './http.mjs';
 import { ARCHIVE } from './indexer.mjs';
@@ -478,7 +478,7 @@ export function registerAi(router, ctx) {
       .q('SELECT id FROM nodes WHERE dir = 1 AND path <> ? AND path NOT LIKE ?')
       .all(ARCHIVE, `${ARCHIVE}/%`)
       .map((r) => r.id);
-    const { hits } = await mustLens().post('/v1/search', { text, folders, limit });
+    const { hits } = await mustLens().post('/v1/search', { text, folders, limit }, SEARCH_TIMEOUT);
     const byId = db.q(
       `SELECT n.id AS fileid, n.etag, n.mime AS mimetype, m.w, m.h, m.epoch, m.dayid
        FROM nodes n JOIN media m ON m.id = n.id WHERE n.id = ? AND m.livevideo = 0`,
@@ -574,9 +574,10 @@ export function registerAi(router, ctx) {
 
   let facesVersion = -1;
   let busy = false;
+  /** Everything on the first read, then only what changed since the version last seen. */
   async function syncFaces() {
-    const { version, faces } = await lens.get('/v1/faces');
-    const gen = Number(db.getKv('ai.facegen', 0)) + 1;
+    const { version, faces, removed } = await lens.get(`/v1/faces${facesVersion < 0 ? '' : `?since=${facesVersion}`}`);
+    const gen = Number(db.getKv('ai.facegen', 0)) + (removed ? 0 : 1);
     const up = db.q(
       `INSERT INTO faces (point, fileid, cluster, x, y, w, h, score, gen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (point) DO UPDATE SET fileid = excluded.fileid, cluster = excluded.cluster, x = excluded.x,
@@ -584,7 +585,8 @@ export function registerAi(router, ctx) {
     );
     db.tx(() => {
       for (const f of faces) up.run(f.id, f.fileid, f.cluster_id ?? null, f.x, f.y, f.w, f.h, f.det_score, gen);
-      db.q('DELETE FROM faces WHERE gen <> ?').run(gen);
+      if (removed) for (const point of removed) db.q('DELETE FROM faces WHERE point = ?').run(point);
+      else db.q('DELETE FROM faces WHERE gen <> ?').run(gen);
       db.setKv('ai.facegen', gen);
     });
     facesVersion = version;

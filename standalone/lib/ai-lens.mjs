@@ -11,6 +11,9 @@ export const MODELS_DIR = path.join(TOOLS, 'models');
 /** Written by setup-ai.mjs once Python, packages and models are all in place. */
 export const READY_MARKER = path.join(PYTHON_DIR, '.frames-ai-ready');
 
+/** The first search loads the search-only models, which can take minutes on a busy machine. */
+export const SEARCH_TIMEOUT = 5 * 60_000;
+
 /** Pinned checkpoints (see lens/README.md); shared by setup and runtime. */
 export const PINS = {
   EMBEDDING_MODEL_ID: 'google/siglip2-base-patch16-256',
@@ -38,6 +41,7 @@ export function lensEnv({ url, token, qdrantPath, offline = true }) {
     QDRANT_PATH: qdrantPath,
     MODEL_CACHE_DIR: MODELS_DIR,
     SCAN_INTERVAL: '600',
+    INDEX_BATCH_SIZE: '8',
     PYTHONNOUSERSITE: '1',
     PYTHONUTF8: '1',
     ...cacheEnv(),
@@ -129,5 +133,5 @@ export class LensDaemon {
     return res.json();
   }
   get = (p, timeout) => this.req('GET', p, undefined, timeout);
-  post = (p, body) => this.req('POST', p, body);
+  post = (p, body, timeout) => this.req('POST', p, body, timeout);
 }

@@ -14,6 +14,7 @@ from qdrant_client import AsyncQdrantClient
 
 from config import config
 from index import Indexer, IndexQueue, Scanner
+from models.common import inference_sem
 from routes import routers
 from routes.context import embedding_model, face_model, schema_model, sentence_model, state
 from store import Store
@@ -24,6 +25,19 @@ def exit_with_parent():
 
     sys.stdin.read()
     os._exit(0)
+
+
+async def warm_search(scanner, queue):
+    """Load the search-only models once the library is indexed, so that indexing has the memory first."""
+
+    while not scanner.stats["sweeps_total"]:
+        await asyncio.sleep(5)
+
+    await queue.wait_idle()
+
+    async with inference_sem:
+        await asyncio.to_thread(embedding_model.ensure_text)
+        await asyncio.to_thread(schema_model.ensure_loaded)
 
 
 @asynccontextmanager
@@ -40,7 +54,6 @@ async def lifespan(_app: FastAPI):
     await asyncio.to_thread(sentence_model.ensure_snapshot)
     await asyncio.to_thread(sentence_model.load)
     await asyncio.to_thread(schema_model.ensure_snapshot)
-    await asyncio.to_thread(schema_model.load)
     await asyncio.to_thread(face_model.ensure_snapshot)
     await asyncio.to_thread(face_model.load)
 
@@ -79,7 +92,11 @@ async def lifespan(_app: FastAPI):
 
         state.qdrant = "ok"
         state.ready = True
-        tasks = [index_queue.run(indexer.handle_batch), asyncio.create_task(scanner.run())]
+        tasks = [
+            index_queue.run(indexer.handle_batch),
+            asyncio.create_task(scanner.run()),
+            asyncio.create_task(warm_search(scanner, index_queue)),
+        ]
 
         yield
     finally:
