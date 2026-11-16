@@ -1,0 +1,165 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+import 'api.dart';
+import 'collections.dart';
+
+typedef _Pin = ({String id, LatLng at});
+
+/// Photos on a map, grouped into thumbnails that split apart as you zoom in. Tiles come from Frames on the PC.
+class MapPage extends StatefulWidget {
+  const MapPage({super.key});
+  @override
+  State<MapPage> createState() => _MapPageState();
+}
+
+class _MapPageState extends State<MapPage> {
+  final _map = MapController();
+  late final Future<List<_Pin>> _pins = _load();
+
+  static Future<List<_Pin>> _load() async {
+    final list = await Api.current!.get('/map/markers') as List;
+    return [
+      for (final m in list)
+        if (m['lat'] != null && m['lon'] != null)
+          (id: m['id'] as String, at: LatLng((m['lat'] as num).toDouble(), (m['lon'] as num).toDouble())),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = Api.current!;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Map')),
+      body: FutureBuilder(
+        future: _pins,
+        builder: (context, snap) {
+          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final pins = snap.data!;
+          if (pins.isEmpty) return const Center(child: Text('No photos with a location yet'));
+          return FlutterMap(
+            mapController: _map,
+            options: MapOptions(
+              initialCameraFit: pins.length == 1
+                  ? null
+                  : CameraFit.coordinates(
+                      coordinates: [for (final p in pins) p.at],
+                      padding: const EdgeInsets.all(48),
+                      maxZoom: 14,
+                    ),
+              initialCenter: pins.first.at,
+              initialZoom: 12,
+              minZoom: 2,
+              maxZoom: 19,
+              interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: '${api.base}/apps/memories/api/map/tiles/{z}/{x}/{y}.png',
+                tileProvider: NetworkTileProvider(headers: api.headers),
+                userAgentPackageName: 'dev.frames.app',
+              ),
+              _Clusters(pins: pins, map: _map),
+              const Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Clusters extends StatelessWidget {
+  const _Clusters({required this.pins, required this.map});
+  final List<_Pin> pins;
+  final MapController map;
+
+  @override
+  Widget build(BuildContext context) {
+    final cam = MapCamera.of(context);
+    const cell = 72.0;
+    final groups = <(int, int), List<_Pin>>{};
+    for (final p in pins) {
+      final o = cam.projectAtZoom(p.at);
+      groups.putIfAbsent((o.dx ~/ cell, o.dy ~/ cell), () => []).add(p);
+    }
+    final api = Api.current!;
+    return MarkerLayer(
+      markers: [
+        for (final g in groups.values)
+          Marker(
+            point: g.first.at,
+            width: 60,
+            height: 60,
+            child: GestureDetector(
+              onTap: () => _open(context, cam, g),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.white, width: 2.5),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        api.thumb(g.first.id),
+                        headers: api.headers,
+                        fit: BoxFit.cover,
+                        width: 60,
+                        height: 60,
+                      ),
+                    ),
+                  ),
+                  if (g.length > 1)
+                    Positioned(
+                      right: -6,
+                      top: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${g.length}',
+                          style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 11),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// A crowded group zooms in; a small one (or at street level) opens its photos.
+  void _open(BuildContext context, MapCamera cam, List<_Pin> g) {
+    if (g.length > 30 && cam.zoom < 16) {
+      map.move(g.first.at, min(cam.zoom + 2.5, 19));
+      return;
+    }
+    final lats = g.map((p) => p.at.latitude), lons = g.map((p) => p.at.longitude);
+    const pad = 0.0005;
+    final bbox = [lons.reduce(min) - pad, lats.reduce(min) - pad, lons.reduce(max) + pad, lats.reduce(max) + pad];
+    openCollection(
+      context,
+      g.length == 1 ? '1 photo here' : '${g.length} photos here',
+      'withCoordinates=true&visibility=timeline&order=desc&bbox=${bbox.join(',')}',
+    );
+  }
+}

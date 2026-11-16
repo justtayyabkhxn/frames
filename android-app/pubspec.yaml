@@ -1,0 +1,29 @@
+name: frames
+description: "Frames for Android: your PC photo library on your phone."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  mobile_scanner: ^7.5.0
+  shared_preferences: ^2.5.6
+  video_player: ^2.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # Same typeface as the Frames web app (OFL, fonts/OFL.txt)
+  fonts:
+    - family: Parkinsans
+      fonts:
+        - asset: fonts/Parkinsans.ttf
