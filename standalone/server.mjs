@@ -20,7 +20,8 @@ import { Previews } from './lib/previews.mjs';
 import { renderShell } from './lib/shell.mjs';
 import { registerImmich } from './lib/immich/server.mjs';
 import { APP_ROOT, findExiftool, findFfmpeg, GALLERY_BUILD } from './lib/tools.mjs';
-import { banner, c } from './lib/ui.mjs';
+import { isLoopback, keyOf, lanAddresses, pairKey, pairUrl, sameKey } from './lib/lan.mjs';
+import { banner, c, readyPanel } from './lib/ui.mjs';
 import { install } from './install.mjs';
 
 const DATA = process.env.FRAMES_DATA ? path.resolve(process.env.FRAMES_DATA) : path.join(APP_ROOT, 'data');
@@ -30,6 +31,8 @@ fs.mkdirSync(process.env.TMP, { recursive: true });
 const CONFIG = path.join(DATA, 'config.json');
 const JS = process.env.FRAMES_JS ? path.resolve(process.env.FRAMES_JS) : path.join(APP_ROOT, 'js');
 const PORT = Number(process.env.PORT) || 7310;
+// Phones on the same network can connect (with the pairing code); --local keeps Frames to this PC
+const LAN = !process.argv.includes('--local');
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
 
 fs.mkdirSync(DATA, { recursive: true });
@@ -90,6 +93,7 @@ const ctx = {
 };
 if (!ctx.ff) console.warn('ffmpeg not found: thumbnails and video previews will be missing.');
 ctx.db = openDb(path.join(DATA, 'frames.db'));
+const KEY = pairKey(ctx.db);
 ctx.lib = new Library(ctx);
 ctx.abs = (rel) => ctx.lib.abs(rel);
 ctx.previews = new Previews({ dir: path.join(DATA, 'previews'), ff: ctx.ff, et: ctx.et });
@@ -162,10 +166,23 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
   try {
-    // Only answer to localhost names (blocks DNS rebinding from other sites)
-    if (!ALLOWED_HOSTS.has(req.headers.host)) throw new HttpError(403, 'Forbidden host');
-    // State changes need the page's token (blocks cross-site requests)
-    const sameOrigin = req.headers['sec-fetch-site'] === 'same-origin' || req.headers.requesttoken === ctx.token;
+    // The QR code's link: remember the pairing code in this browser
+    if (p === '/pair' && sameKey(url.searchParams.get('key'), KEY))
+      return res
+        .writeHead(302, {
+          'Set-Cookie': `frames_key=${KEY}; Path=/; HttpOnly; SameSite=Lax; Max-Age=315360000`,
+          Location: '/',
+        })
+        .end();
+    // Other devices need the pairing code; this PC only answers to localhost names (blocks DNS rebinding)
+    if (!isLoopback(req.socket.remoteAddress)) {
+      if (!sameKey(keyOf(req), KEY)) throw new HttpError(401, 'Not paired: scan the QR code Frames shows on your PC');
+    } else if (!ALLOWED_HOSTS.has(req.headers.host)) throw new HttpError(403, 'Forbidden host');
+    // State changes need the page's token or the pairing code in a header (blocks cross-site requests)
+    const sameOrigin =
+      req.headers['sec-fetch-site'] === 'same-origin' ||
+      req.headers.requesttoken === ctx.token ||
+      sameKey(req.headers['x-api-key'], KEY);
     if (!SAFE.has(req.method) && !sameOrigin) throw new HttpError(403, 'Cross-site request blocked');
     // No offline caching worker: serve an empty one so registration succeeds quietly
     if (p === '/apps/memories/static/service-worker.js') {
@@ -207,6 +224,17 @@ const server = http.createServer(async (req, res) => {
 });
 
 const appUrl = `http://localhost:${PORT}/${hasGallery ? '' : 'apps/memories/'}`;
+const ips = LAN ? lanAddresses() : [];
+const ready = (title) =>
+  readyPanel({
+    title,
+    local: appUrl,
+    ips,
+    port: PORT,
+    key: KEY,
+    pair: ips[0] && pairUrl(ips[0], PORT, KEY),
+    root: ctx.root,
+  });
 const openBrowser = () => {
   const [cmd, args] = { win32: ['cmd', ['/c', 'start', '', appUrl]], darwin: ['open', [appUrl]] }[process.platform] ?? [
     'xdg-open',
@@ -214,16 +242,19 @@ const openBrowser = () => {
   ];
   spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
 };
-server.on('error', (e) => {
+// Phone HTTP clients keep idle connections ~15s; Node's default 5s closes them under their feet
+server.keepAliveTimeout = 30_000;
+server.on('error', async (e) => {
   if (e.code !== 'EADDRINUSE') throw e;
-  console.log(`Port ${PORT} is busy (Frames already running?). Opening ${appUrl}`);
+  ready('Frames is already running');
   openBrowser();
+  // Keep the window (and its QR code) open until the user is done with it
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  await rl.question(`   ${c.dim('Press Enter to close this window.')} `);
   process.exit(0);
 });
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`\n   ${c.green('●')} ${c.bold('Frames is running')}  ${c.cyan(appUrl)}`);
-  console.log(`   ${c.dim('Photo folder')}  ${ctx.root}`);
-  console.log(`   ${c.dim('Other folder: frames.cmd --dir "D:\\Photos"   Stop: Ctrl+C')}\n`);
+server.listen(PORT, LAN ? undefined : '127.0.0.1', () => {
+  ready('Frames is running');
   if (!process.argv.includes('--no-open')) openBrowser();
   void ctx.indexer.scan();
 });

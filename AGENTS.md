@@ -14,12 +14,13 @@ Keep it concise, short bullets, no wrapping.
 - Run: `frames.cmd` or `node standalone/server.mjs --dir <photos> [--no-open]`; `PORT`, `FRAMES_DATA`, `FRAMES_JS` env overrides.
 - The server loads code at start: restart it after backend or theme changes.
 - First run: `frames.cmd` bootstraps Node (`standalone/bootstrap-node.ps1`), then `standalone/install.mjs` runs the missing setup steps; terminal UI in `lib/ui.mjs`.
-- Checks: `standalone/test.mjs`, `map-test.mjs`, `media-test.mjs`, `ai-test.mjs`, `ui-test.mjs`, `immich-*-test.mjs`.
+- Checks: `standalone/test.mjs`, `map-test.mjs`, `media-test.mjs`, `ai-test.mjs`, `ui-test.mjs`, `lan-test.mjs`, `immich-*-test.mjs`.
 - Format: `npx prettier --write src standalone` before committing.
 - Never install new deps without explicit user consent.
 - Never read built JS in `js/`; exclude it from grep etc.
 
 ## Architecture (`standalone/lib/`)
+- `lan.mjs` + `qr.mjs`: phone access; listens on the LAN, non-loopback requests need the pairing code (`x-api-key`, Bearer, or `/pair` cookie); terminal QR. `--local` turns it off.
 - `shell.mjs` + `theme.css`: fake Nextcloud page (globals, theme tokens, header, status chip, rescan).
 - `db.mjs`: SQLite (`node:sqlite`); `indexer.mjs`: scan + exiftool metadata; `previews.mjs`: ffmpeg thumbnails.
 - `library.mjs`: move/copy/trash/archive keeping disk and index in sync; Bin in `data/trash`; archive is a mark (`nodes.archived`).
@@ -39,3 +40,8 @@ Very important.
 ## Git
 - Work directly on `master`; linear history only (rebase, never merge commits).
 - Never force-push `master`.
+
+## Android app (`android-app/`)
+- Flutter 3.47+ with an Android SDK; build and run steps in `android-app/README.md`.
+- Talks to the Immich-compatible `/api` with header `x-api-key: <pairing code>`.
+- `ref/` holds the Google Photos APK for reference only; never commit it.

@@ -4,6 +4,8 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { showKey } from './lan.mjs';
+import { qrLines } from './qr.mjs';
 
 const tty = process.stdout.isTTY;
 const esc = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
@@ -33,9 +35,32 @@ export function banner() {
   if (process.env.FRAMES_BANNER_SHOWN) return;
   const lines = BANNER.split(/\r?\n/);
   const width = Math.max(...lines.map((l) => l.length));
-  console.log(`\n${lines.map((l) => `  ${gradient(l, width)}`).join('\n')}\n`);
-  console.log(`  ${c.green(c.bold('Photos  -  People  -  Places'))}`);
-  console.log(`  ${c.dim('your whole library, offline on this PC')}\n`);
+  console.log(`\n${lines.map((l) => `  ${c.bold(gradient(l, width))}`).join('\n')}\n`);
+  console.log(
+    `  ${c.green(c.bold('photos  ·  people  ·  places'))}   ${c.dim('your whole library, offline on this PC')}\n`,
+  );
+}
+
+/** The "Frames is running" card: where to open it, on this PC and from a phone (QR code). */
+export function readyPanel({ title, local, ips, port, key, pair, root }) {
+  const row = (label, value) => console.log(`   ${c.dim(label.padEnd(14))}${value}`);
+  console.log(
+    `\n ${c.pink('━━')} ${c.green('●')} ${c.bold(title)} ${c.pink('━'.repeat(Math.max(4, 44 - title.length)))}\n`,
+  );
+  row('On this PC', c.cyan(local));
+  if (pair) {
+    row('On your phone', c.cyan(`http://${ips[0]}:${port}`));
+    for (const ip of ips.slice(1)) row('', c.dim(`http://${ip}:${port}`));
+    row('Pairing code', c.bold(c.yellow(showKey(key))));
+    if (tty) {
+      console.log(`\n   ${c.dim('Scan with the Frames app or your phone camera (same Wi-Fi):')}\n`);
+      for (const l of qrLines(pair)) console.log(`   ${l}`);
+    }
+    console.log(`\n   ${c.dim("Phone can't connect? Allow Node.js on private networks in Windows Firewall.")}`);
+  } else row('On your phone', c.dim('off (no network, or started with --local)'));
+  console.log();
+  row('Photo folder', root);
+  console.log(`   ${c.dim('Other folder: frames.cmd --dir "D:\\Photos"   This PC only: --local   Stop: Ctrl+C')}\n`);
 }
 
 export const step = (n, total, title) =>

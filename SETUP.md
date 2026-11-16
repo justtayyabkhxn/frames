@@ -20,6 +20,7 @@ The rest of this document describes the same steps done by hand. The steps are w
 - `js\` holds the built web interface.
 - `data\` is created on the first run. It holds the index, thumbnails, AI index and settings.
 - Frames is served at `http://localhost:7310` and opens in the browser.
+- Phones on the same Wi-Fi can open it too: scan the QR code in the Frames window (see README, *On your phone*). `--local` turns this off.
 
 None of these folders are in git, so a fresh clone only contains source code.
 

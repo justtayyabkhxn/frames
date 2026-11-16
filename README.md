@@ -11,6 +11,7 @@ Point Frames at a folder of photos and videos. It indexes every file once, then 
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Using Frames](#using-frames)
+- [On your phone](#on-your-phone)
 - [Privacy and data](#privacy-and-data)
 - [How it works](#how-it-works)
 - [Development](#development)
@@ -83,6 +84,7 @@ Frames opens at `http://localhost:7310`. The first run indexes your library in t
 |---|---|
 | `--dir <folder>` | Photo folder to use, remembered for next time. Switching folders starts a fresh index. |
 | `--no-open` | Do not open the browser. |
+| `--local` | Only this PC can open Frames (no phone access, no QR code). |
 | `PORT` | Environment variable: use a port other than 7310. |
 | `FRAMES_DATA` | Environment variable: keep the data folder somewhere other than `data\`. |
 
@@ -92,9 +94,27 @@ To run Frames on another PC without installing anything there, build a portable 
 node standalone\package.mjs --zip              # -> dist\Frames and dist\Frames.zip
 ```
 
+## On your phone
+
+When Frames starts, its window shows a **QR code**, the network address and a **pairing code**:
+
+```
+ ━━ ● Frames is running ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   On this PC    http://localhost:7310/
+   On your phone http://192.168.1.23:7310
+   Pairing code  K7QF-M2XA-9P3B
+   [QR code]
+```
+
+- **Frames app for Android** (`android-app/`): tap *Scan QR code*, or *Enter address* and type the address and pairing code.
+- **Any phone browser**: scan the QR code with the camera. The browser remembers the pairing.
+- The phone must be on the same Wi-Fi as the PC. If it can't connect, allow Node.js on *private networks* in Windows Firewall (Windows asks the first time Frames starts).
+- The pairing code is kept in `datarames.db`; paired phones stay paired across restarts. Start with `--local` to turn phone access off.
+
 ## Privacy and data
 
-- The server listens on `127.0.0.1` only and accepts requests from its own page.
+- This PC opens Frames without a code, and only through `localhost` (blocks DNS rebinding). Other devices on the network must present the pairing code from the QR code; without it every request is refused. State changes also need the page's token or the pairing code in a header (blocks cross-site requests).
+- Traffic on the home network is plain HTTP: use phone access only on networks you trust, or `--local` elsewhere.
 - Everything Frames creates (index, thumbnails, AI index, settings) lives in the `data\` folder. Delete it to start over; your photos are not affected.
 - Your photos change only when you edit, move, archive or delete them in Frames.
   - Archived files go to `<photo folder>\.archive`.
@@ -105,7 +125,7 @@ node standalone\package.mjs --zip              # -> dist\Frames and dist\Frames.
 
 ```
 Browser (Memories Vue 3 UI)
-        │  HTTP on 127.0.0.1:7310
+        │  HTTP on :7310 (phones: pairing code)
 Node.js server (standalone/)
         ├─ SQLite index (node:sqlite)      data\frames.db
         ├─ exiftool                        metadata read/write
@@ -120,6 +140,7 @@ Node.js server (standalone/)
 | `src/`, `l10n/`, `img/` | Memories web interface (Vue 3) and translations, built into `js/` |
 | `lens/` | Python AI service (faces, image search), run locally by Frames |
 | `frames.cmd` | Windows launcher |
+| `android-app/` | Frames for Android (Flutter): browse the PC library from a phone |
 | `tools/`, `data/`, `js/` | Created by setup and first run; not in git |
 
 ## Development
@@ -144,7 +165,9 @@ The server loads its code at start, so restart it after backend or theme changes
 | Symptom | Fix |
 |---|---|
 | Setup stopped or a download failed | Check your internet connection and run `frames.cmd` again; it continues where it stopped. Details are in `tools\install.log`. |
-| `Port 7310 is busy` | Frames is already running: open http://localhost:7310, or set a different `PORT`. |
+| `Frames is already running` | Another Frames window is open: use it (it shows the QR code again), or set a different `PORT`. |
+| Phone says it can't reach Frames | Same Wi-Fi as the PC? Allow Node.js on private networks in Windows Firewall. Guest Wi-Fi often blocks devices from seeing each other. |
+| Phone says wrong pairing code | Scan the QR code again; the code is shown in the Frames window. |
 | No thumbnails, or videos don't play | `tools\ffmpeg` is missing: run `frames.cmd` again while online to fetch it. |
 | People and search missing from the menu | The AI setup did not finish: restart `frames.cmd` while online and it retries. |
 | Places stay empty | The place data is missing: run `frames.cmd` again while online to fetch it. |

@@ -9,8 +9,8 @@ $i = 0
 Write-Host ''
 Get-Content (Join-Path $PSScriptRoot 'banner.txt') | ForEach-Object { Write-Host "  $_" -ForegroundColor $colors[[Math]::Min($i++, 4)] }
 Write-Host ''
-Write-Host '  Photos  -  People  -  Places' -ForegroundColor Green
-Write-Host '  your whole library, offline on this PC' -ForegroundColor DarkGray
+Write-Host '  photos  -  people  -  places   ' -ForegroundColor Green -NoNewline
+Write-Host 'your whole library, offline on this PC' -ForegroundColor DarkGray
 Write-Host ''
 Write-Host '  First-time setup. ' -NoNewline
 Write-Host 'Everything is kept inside this Frames folder.' -ForegroundColor DarkGray
