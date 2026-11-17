@@ -1,4 +1,5 @@
 import { badRequest, notFound, readJson, sendFile } from '../http.mjs';
+import { videoBox } from '../ai.mjs';
 import { fromUuid, maybeId, toUuid } from './ids.mjs';
 
 const iso = (sec) => new Date((sec || 0) * 1000).toISOString();
@@ -208,11 +209,14 @@ export function registerPeople(router, ctx, A) {
   /** Faces of one asset, each with its person (Gallery's face overlay and people strip). */
   A.get('/faces', (req, _, q) => {
     const fileid = fromUuid(q.get('id'), 'asset');
-    const m = db.q('SELECT w, h FROM media WHERE id = ?').get(fileid) ?? { w: 0, h: 0 };
+    const m = db.q('SELECT w, h, isvideo FROM media WHERE id = ?').get(fileid) ?? { w: 0, h: 0 };
     return db
       .q('SELECT * FROM faces WHERE fileid = ? ORDER BY x')
       .all(fileid)
-      .map((f) => ({ ...faceBox(f, m.w, m.h), person: f.cluster > 0 ? ctx.personDto(f.cluster) : null }));
+      .map((f) => ({
+        ...faceBox(m.isvideo ? { ...f, ...videoBox(f, m.w, m.h) } : f, m.w, m.h),
+        person: f.cluster > 0 ? ctx.personDto(f.cluster) : null,
+      }));
   });
   A.put('/faces/:id', async (req, { id }) => {
     const face = F().faceById(fromUuid(id, 'face'));
@@ -235,13 +239,13 @@ export function registerPeople(router, ctx, A) {
     const cover = db.q('SELECT cover FROM people WHERE id = ?').get(pid)?.cover;
     const list = db
       .q(
-        'SELECT f.*, m.w AS iw, m.h AS ih, m.epoch FROM faces f JOIN media m ON m.id = f.fileid WHERE f.cluster = ? ORDER BY m.datetaken DESC',
+        'SELECT f.*, m.w AS iw, m.h AS ih, m.epoch, m.isvideo FROM faces f JOIN media m ON m.id = f.fileid WHERE f.cluster = ? ORDER BY m.datetaken DESC',
       )
       .all(pid);
     const { items, hasNextPage } = page(list, q);
     return {
       faces: items.map((f) => ({
-        ...faceBox(f, f.iw, f.ih),
+        ...faceBox(f.isvideo ? { ...f, ...videoBox(f, f.iw, f.ih) } : f, f.iw, f.ih),
         assetId: toUuid('asset', f.fileid),
         fileCreatedAt: iso(f.epoch),
         isRepresentative: f.id === cover,
@@ -257,7 +261,11 @@ export function registerPeople(router, ctx, A) {
     return {
       total: all.length,
       items: items.map((f) => ({
-        ...faceBox({ ...f, id: f.faceid }, f.iw, f.ih),
+        ...faceBox(
+          { ...f, id: f.faceid, ...(f.mimetype?.startsWith('video/') && videoBox(f, f.iw, f.ih)) },
+          f.iw,
+          f.ih,
+        ),
         id: undefined,
         assetFaceId: toUuid('face', f.faceid),
         assetId: toUuid('asset', f.fileid),

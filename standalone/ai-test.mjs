@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { faceCropFilter, faceIdOf, legacyMatches, registerAi, videoFrameTimes } from './lib/ai.mjs';
+import { faceCropFilter, faceIdOf, frameBox, legacyMatches, registerAi, videoBox, videoFrameTimes } from './lib/ai.mjs';
 import { registerApi } from './lib/api.mjs';
 import { pickKeep, registerDuplicates } from './lib/duplicates.mjs';
 import { openDb } from './lib/db.mjs';
@@ -17,6 +17,10 @@ assert.equal(
   faceCropFilter({ x: 0.1, y: 0.2, w: 0.2, h: 0.1 }),
   'crop=w=min(min(iw\\,ih)\\,1.5*max(0.20000*iw\\,0.10000*ih)):h=ow:x=max(0\\,min(iw-ow\\,0.20000*iw-ow/2)):y=max(0\\,min(ih-oh\\,0.25000*ih-oh/2)),scale=256:256',
 );
+
+// Video faces live in a 4-frame strip of centre squares: back to one frame, then to the whole 16:9 video
+assert.deepEqual(frameBox({ x: 0.25, y: 0.5, w: 0.5, h: 0.125 }), { frame: 2, x: 0.25, y: 0, w: 0.5, h: 0.5 });
+assert.deepEqual(videoBox({ x: 0, y: 0.25, w: 1, h: 0.25 }, 1600, 900), { x: 0.21875, y: 0, w: 0.5625, h: 1 });
 
 {
   const box = (fileid, cluster, x = 0) => ({ fileid, cluster, x, y: 0, w: 0.1, h: 0.1 });

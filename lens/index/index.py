@@ -6,7 +6,7 @@ import time
 from dataclasses import replace
 
 from config import config
-from index.faces import faces_stale, index_faces
+from index.faces import VIDEO_FACES, faces_stale, index_faces
 from process.video import mean_vectors, split_frames
 from nextcloud import NotFoundError, fetch_file
 from store import FAILURE_KIND, FileMeta, PlacePoint, UpsertPoint
@@ -145,16 +145,19 @@ class Indexer:
         if self.face_model:
             self.stage = "faces"
             for fileid, res, image in good:
-                if is_video(res):
-                    continue
                 try:
-                    count = await index_faces(self.face_model, self.store, fileid, parents[fileid], res.metadata, image)
+                    count = await index_faces(
+                        self.face_model, self.store, fileid, parents[fileid], res.metadata, image, is_video(res)
+                    )
                     log.info("indexed %d faces for %d", count, fileid)
                 except Exception:
                     log.exception("face indexing failed for %d", fileid)
 
             # Stamped even after a failure so one bad file is not re-indexed every sweep.
             await self.store.embedding.set_file_payload([f for f, _, _ in good], {"face_version": config.face.version})
+            videos = [f for f, res, _ in good if is_video(res)]
+            if videos:
+                await self.store.embedding.set_file_payload(videos, {"video_faces": VIDEO_FACES})
 
         self.stage = "places"
         await self._finish_places(

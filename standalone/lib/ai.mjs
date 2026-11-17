@@ -51,6 +51,26 @@ export function faceCropFilter({ x, y, w, h }, size = 256) {
     .concat(`,scale=${size}:${size}`);
 }
 
+/** Video faces are found in a strip of frames (see videoStrip): which frame, and the box within it. */
+export function frameBox({ x, y, w, h }, frames = 4) {
+  const i = Math.min(frames - 1, Math.max(0, Math.floor((y + h / 2) * frames)));
+  return { frame: i, x, w, y: y * frames - i, h: h * frames };
+}
+
+/** A video face as fractions of the whole video: strip tiles are centre squares of the frame (VIDEO_TILE). */
+export function videoBox(f, w, h) {
+  const b = frameBox(f);
+  const s = Math.min(w, h) || 1;
+  const ox = (w - s) / 2 / (w || 1),
+    oy = (h - s) / 2 / (h || 1);
+  return {
+    x: ox + (b.x * s) / (w || 1),
+    y: oy + (b.y * s) / (h || 1),
+    w: (b.w * s) / (w || 1),
+    h: (b.h * s) / (h || 1),
+  };
+}
+
 const fail = (e) => {
   throw e;
 };
@@ -260,14 +280,17 @@ export function registerAi(router, ctx) {
   }
 
   async function faceCrop(face) {
-    const n = lib.node(face.fileid);
+    const n = db
+      .q('SELECT n.*, m.isvideo, m.video_duration FROM nodes n JOIN media m ON m.id = n.id WHERE n.id = ?')
+      .get(face.fileid);
     if (!n || !ctx.ff) return null;
     const out = path.join(ctx.dataDir, 'previews', 'faces', `${face.id}-${n.etag}.jpg`);
     if (fs.existsSync(out)) return out;
-    const base = await basePreview(n);
+    const base = n.isvideo ? await videoStrip(n) : await basePreview(n);
     if (!base) return null;
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    const vf = faceCropFilter(face);
+    const box = n.isvideo && frameBox(face);
+    const vf = box ? `crop=iw:ih/4:0:${box.frame}*ih/4,${faceCropFilter(box)}` : faceCropFilter(face);
     await ctx.ff.run(['-v', 'error', '-y', '-i', base, '-vf', vf, '-frames:v', '1', '-q:v', '3', out], {
       urgent: true,
     });

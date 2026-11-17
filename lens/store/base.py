@@ -15,7 +15,7 @@ META_ID = 0
 # Index builds on large collections take a while; the client default (5s) trips.
 PAYLOAD_INDEX_TIMEOUT = 120
 
-SYNC_FIELDS = ["fileid", "parent_id", "mtime", "etag", "kind", "stage", "retry_at", "face_version"]
+SYNC_FIELDS = ["fileid", "parent_id", "mtime", "etag", "kind", "stage", "retry_at", "face_version", "video_faces", "mimetype"]
 PAGE = 1000
 
 

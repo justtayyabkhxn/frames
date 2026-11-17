@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from config import config
+from process.video import split_frames
 from store import FacePoint, face_point_id
 
 log = logging.getLogger("lens.faces")
@@ -17,12 +18,38 @@ MIN_FACE_PX = 32
 NEIGHBORS = 20
 # Payload marker for faces the user removed from a person; never auto-clustered again.
 REJECTED = -1
+# Bumped when video face scanning changes: videos are face-scanned again, photos are not.
+VIDEO_FACES = 1
 
 
 def faces_stale(payload: dict) -> bool:
     """True when an image point was not yet face-scanned by the current face model (local mode only)."""
 
-    return config.local and payload.get("face_version") != config.face.version
+    video = str(payload.get("mimetype", "")).startswith("video/")
+    return config.local and (
+        payload.get("face_version") != config.face.version or (video and payload.get("video_faces") != VIDEO_FACES)
+    )
+
+
+def same_person(a, b) -> bool:
+    return 1 - float(np.dot(a, b)) <= config.face.max_distance
+
+
+def best_per_person(found: list[tuple[dict, list[float]]]) -> list[tuple[dict, list[float]]]:
+    """One face per person across a video's frames: the most confident, largest one."""
+
+    kept = []
+    for face, vector in sorted(found, key=lambda fv: -fv[0]["det_score"] * fv[0]["w"] * fv[0]["h"]):
+        if not any(same_person(vector, v) for _, v in kept):
+            kept.append((face, vector))
+    return kept
+
+
+async def detect(face_model, image) -> list[tuple[dict, list[float]]]:
+    bgr = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+    faces = await face_model.detect_async(bgr)
+    faces = [f for f in faces if min(f["w"] * image.width, f["h"] * image.height) >= MIN_FACE_PX]
+    return list(zip(faces, await face_model.embed_async(bgr, faces))) if faces else []
 
 
 def new_cluster_id() -> int:
@@ -54,13 +81,25 @@ def pick_cluster(hits: list[dict], point_id: str) -> tuple[int | None, list[str]
     return None, []
 
 
-async def index_faces(face_model, store, fileid, parent_id, metadata, image) -> int:
-    """Replace one file's faces and cluster them; returns the number of faces kept."""
+async def index_faces(face_model, store, fileid, parent_id, metadata, image, video=False) -> int:
+    """
+    Replace one file's faces and cluster them; returns the number of faces kept.
 
-    bgr = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
-    faces = await face_model.detect_async(bgr)
-    faces = [f for f in faces if min(f["w"] * image.width, f["h"] * image.height) >= MIN_FACE_PX]
-    vectors = await face_model.embed_async(bgr, faces) if faces else []
+    A video is a strip of frames (process.video): each frame is scanned, boxes stay relative to the
+    whole strip (frame i covers y in [i/n, (i+1)/n]), and each person is kept once.
+    """
+
+    if video:
+        frames = split_frames(image)
+        n = len(frames)
+        found = []
+        for i, frame in enumerate(frames):
+            for face, vector in await detect(face_model, frame):
+                found.append(({**face, "y": (i + face["y"]) / n, "h": face["h"] / n}, vector))
+        found = best_per_person(found)
+    else:
+        found = await detect(face_model, image)
+    faces, vectors = [f for f, _ in found], [v for _, v in found]
 
     points = [
         FacePoint(
@@ -99,4 +138,10 @@ if __name__ == "__main__":
     assert pick_cluster([{"id": "b", "score": near, "cluster_id": REJECTED}], "a") == (None, [])
     cid, others = pick_cluster([{"id": str(i), "score": near} for i in range(config.face.min_faces - 1)], "a")
     assert 0 < cid < 2**53 and len(others) == config.face.min_faces - 1
+    one, other = np.eye(512)[0], np.eye(512)[1]
+    box = {"det_score": 0.9, "w": 0.1, "h": 0.1}
+    kept = best_per_person([(box, one), ({**box, "w": 0.2}, one), (box, other)])
+    assert [f["w"] for f, _ in kept] == [0.2, 0.1]
+    assert faces_stale({"face_version": config.face.version, "mimetype": "video/mp4"}) == config.local
+    assert not faces_stale({"face_version": config.face.version, "mimetype": "image/jpeg"})
     print("ok")
