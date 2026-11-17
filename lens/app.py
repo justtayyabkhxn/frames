@@ -95,8 +95,10 @@ async def lifespan(_app: FastAPI):
         tasks = [
             index_queue.run(indexer.handle_batch),
             asyncio.create_task(scanner.run()),
-            asyncio.create_task(warm_search(scanner, index_queue)),
         ]
+        # Low-memory machines skip this: search models then load on the first search instead
+        if config.warm_search:
+            tasks.append(asyncio.create_task(warm_search(scanner, index_queue)))
 
         yield
     finally:

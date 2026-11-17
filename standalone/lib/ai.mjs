@@ -5,7 +5,7 @@ import { LensDaemon, PINS, SEARCH_TIMEOUT } from './ai-lens.mjs';
 import { DAV, destination, sendMultistatus } from './dav.mjs';
 import { badRequest, HttpError, json, notFound, readBody, readJson, sendFile } from './http.mjs';
 import { ARCHIVE } from './indexer.mjs';
-import { run } from './tools.mjs';
+import { FFMPEG_JOB, pool, resources } from './resources.mjs';
 
 const API = '/apps/memories/api';
 const LENS = '/index.php/apps/memories/lens';
@@ -227,30 +227,36 @@ export function registerAi(router, ctx) {
   }
 
   /** Four frames across a video, stacked vertically in one JPEG, for lens to embed and average. */
-  async function videoStrip(n) {
+  const strips = pool(resources().videoJobs, resources().reserve, FFMPEG_JOB);
+  const stripping = new Map();
+  function videoStrip(n) {
     if (!ctx.ff) return null;
     const out = path.join(ctx.dataDir, 'previews', 'lens-video', `${n.id}-${n.etag}.jpg`);
     if (fs.existsSync(out)) return out;
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    const len = Math.max(Number(n.video_duration) || 0, 0);
-    const at = videoFrameTimes(len);
-    const tiles = at.map((_, i) => `[${i}:v]${VIDEO_TILE}[t${i}]`).join(';');
-    const stack = `${at.map((_, i) => `[t${i}]`).join('')}vstack=inputs=${at.length}`;
-    const src = lib.abs(n.path);
-    await run(ctx.ff.ffmpeg, [
-      '-v',
-      'error',
-      '-y',
-      ...at.flatMap((t) => ['-ss', t.toFixed(2), '-i', src]),
-      '-filter_complex',
-      `${tiles};${stack}`,
-      '-frames:v',
-      '1',
-      '-q:v',
-      '3',
-      out,
-    ]);
-    return fs.existsSync(out) ? out : null;
+    if (!stripping.has(out))
+      stripping.set(
+        out,
+        strips(async () => {
+          fs.mkdirSync(path.dirname(out), { recursive: true });
+          const at = videoFrameTimes(Math.max(Number(n.video_duration) || 0, 0));
+          const tiles = at.map((_, i) => `[${i}:v]${VIDEO_TILE}[t${i}]`).join(';');
+          const stack = `${at.map((_, i) => `[t${i}]`).join('')}vstack=inputs=${at.length}`;
+          const src = lib.abs(n.path);
+          // A seek past the last video frame (video track shorter than the file, sub-second clips) yields
+          // no image at all: retry earlier, then from the first frame
+          for (const times of [at, at.map((t) => t / 2), at.map(() => 0)]) {
+            // CPU decode: four GPU decoder sessions for one strip cost more memory and time than they save
+            await ctx.ff.run([
+              ...['-v', 'error', '-y'],
+              ...times.flatMap((t) => ctx.ff.input(src, { video: true, seek: t.toFixed(2), hw: false })),
+              ...['-filter_complex', `${tiles};${stack}`, '-frames:v', '1', '-q:v', '3', out],
+            ]);
+            if (fs.existsSync(out)) return out;
+          }
+          return null;
+        }).finally(() => stripping.delete(out)),
+      );
+    return stripping.get(out);
   }
 
   async function faceCrop(face) {
@@ -262,7 +268,9 @@ export function registerAi(router, ctx) {
     if (!base) return null;
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const vf = faceCropFilter(face);
-    await run(ctx.ff.ffmpeg, ['-v', 'error', '-y', '-i', base, '-vf', vf, '-frames:v', '1', '-q:v', '3', out]);
+    await ctx.ff.run(['-v', 'error', '-y', '-i', base, '-vf', vf, '-frames:v', '1', '-q:v', '3', out], {
+      urgent: true,
+    });
     return fs.existsSync(out) ? out : null;
   }
 

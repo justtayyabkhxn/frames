@@ -17,6 +17,7 @@ import { HttpError, json, Router, sendFile } from './lib/http.mjs';
 import { Indexer } from './lib/indexer.mjs';
 import { Library } from './lib/library.mjs';
 import { Previews } from './lib/previews.mjs';
+import { describe, resources } from './lib/resources.mjs';
 import { renderShell } from './lib/shell.mjs';
 import { registerImmich } from './lib/immich/server.mjs';
 import { APP_ROOT, findExiftool, findFfmpeg, GALLERY_BUILD } from './lib/tools.mjs';
@@ -92,6 +93,7 @@ const ctx = {
   clustersOf: {},
 };
 if (!ctx.ff) console.warn('ffmpeg not found: thumbnails and video previews will be missing.');
+for (const line of describe(resources())) console.log(`   ${c.dim(line)}`);
 ctx.db = openDb(path.join(DATA, 'frames.db'));
 const KEY = pairKey(ctx.db);
 ctx.lib = new Library(ctx);

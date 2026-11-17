@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { resources } from './resources.mjs';
 import { APP_ROOT, cacheEnv, TOOLS } from './tools.mjs';
 
 export const LENS_DIR = path.join(APP_ROOT, 'lens');
@@ -31,6 +32,8 @@ export const PINS = {
 
 /** Environment for the lens daemon (and for the model fetch during setup). */
 export function lensEnv({ url, token, qdrantPath, offline = true }) {
+  const { ai } = resources();
+  const env = process.env;
   return {
     ...process.env,
     ...PINS,
@@ -41,7 +44,13 @@ export function lensEnv({ url, token, qdrantPath, offline = true }) {
     QDRANT_PATH: qdrantPath,
     MODEL_CACHE_DIR: MODELS_DIR,
     SCAN_INTERVAL: '600',
-    INDEX_BATCH_SIZE: '8',
+    // Sized to this machine (resources.mjs); an explicit environment value wins
+    INDEX_BATCH_SIZE: env.INDEX_BATCH_SIZE ?? String(ai.batch.min),
+    INDEX_BATCH_MAX: env.INDEX_BATCH_MAX ?? String(ai.batch.max),
+    MEM_RESERVE_MB: env.MEM_RESERVE_MB ?? String(ai.reserveMb),
+    TORCH_NUM_THREADS: env.TORCH_NUM_THREADS ?? String(ai.threads),
+    FETCH_TIMEOUT: env.FETCH_TIMEOUT ?? String(ai.fetchTimeout),
+    WARM_SEARCH: env.WARM_SEARCH ?? (ai.warmSearch ? '1' : '0'),
     PYTHONNOUSERSITE: '1',
     PYTHONUTF8: '1',
     ...cacheEnv(),

@@ -119,6 +119,11 @@ class Config:
     torch_num_threads: int | None
     index_batch_size: int
     scan_interval: int
+    fetch_timeout: float
+    warm_search: bool
+    adaptive: bool
+    index_batch_max: int
+    mem_reserve_mb: int
 
 
 def _face_config() -> FaceConfig:
@@ -193,6 +198,14 @@ def load_config() -> Config:
     if batch_size < 1 or batch_size > 32:
         raise RuntimeError("INDEX_BATCH_SIZE must be between 1 and 32")
 
+    batch_max = _int("INDEX_BATCH_MAX", batch_size)
+    if batch_max < batch_size or batch_max > 32:
+        raise RuntimeError("INDEX_BATCH_MAX must be between INDEX_BATCH_SIZE and 32")
+
+    fetch_timeout = _float("FETCH_TIMEOUT", 30.0)
+    if fetch_timeout <= 0:
+        raise RuntimeError("FETCH_TIMEOUT must be positive")
+
     scan_interval = _int("SCAN_INTERVAL", 900)
     if scan_interval < 1:
         raise RuntimeError("SCAN_INTERVAL must be positive")
@@ -256,6 +269,11 @@ def load_config() -> Config:
         torch_num_threads=int(threads) if threads else None,
         index_batch_size=batch_size,
         scan_interval=scan_interval,
+        fetch_timeout=fetch_timeout,
+        warm_search=os.environ.get("WARM_SEARCH", "1") != "0",
+        adaptive=os.environ.get("ADAPTIVE", "1") != "0",
+        index_batch_max=batch_max,
+        mem_reserve_mb=_int("MEM_RESERVE_MB", 1024),
     )
 
 

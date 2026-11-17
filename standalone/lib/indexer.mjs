@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { dims, takenFrom } from '../util.mjs';
 import { limiter } from './previews.mjs';
+import { resources } from './resources.mjs';
 import { exiftool } from './tools.mjs';
 
 export const MIMES = {
@@ -149,7 +149,7 @@ export class Indexer {
   constructor(ctx) {
     this.ctx = ctx;
     this.db = ctx.db;
-    this.thumbs = limiter(Math.max(2, Math.floor(os.cpus().length / 2)));
+    this.thumbs = limiter(resources().ffmpegJobs.max);
   }
 
   /** Ensure a node exists for this relative path (and its parents); returns its id. */

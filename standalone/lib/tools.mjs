@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { FFMPEG_JOB, pool, probeHwaccel, resources } from './resources.mjs';
 
 export const APP_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const TOOLS = path.join(APP_ROOT, 'tools');
@@ -83,11 +84,35 @@ export async function findExiftool() {
   return local;
 }
 
-/** ffmpeg + ffprobe: bundled tools/ffmpeg, then PATH. */
+/** ffmpeg + ffprobe: bundled tools/ffmpeg, then PATH; with `input`/`run` sized to this machine. */
 export function findFfmpeg() {
   const exe = process.platform === 'win32' ? '.exe' : '';
   const bundled = firstExisting(path.join(TOOLS, 'ffmpeg', 'bin', `ffmpeg${exe}`));
-  if (bundled) return { ffmpeg: bundled, ffprobe: path.join(path.dirname(bundled), `ffprobe${exe}`) };
-  if (works('ffmpeg', '-version')) return { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
+  if (bundled) return limitFfmpeg({ ffmpeg: bundled, ffprobe: path.join(path.dirname(bundled), `ffprobe${exe}`) });
+  if (works('ffmpeg', '-version')) return limitFfmpeg({ ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' });
   return null;
+}
+
+/**
+ * Background ffmpeg work shares one pool: `ffmpegJobs` processes (more while RAM is free), each capped at
+ * `ffmpegThreads`. Videos decode on the GPU when one works.
+ */
+function limitFfmpeg(ff) {
+  const r = resources();
+  r.hwaccel ??= probeHwaccel(ff.ffmpeg, r.gpus);
+  const threads = String(r.ffmpegThreads);
+  const limit = pool(r.ffmpegJobs, r.reserve, FFMPEG_JOB);
+  return {
+    ...ff,
+    input: (src, { video = false, seek, hw = true } = {}) => [
+      '-threads',
+      threads,
+      ...(video && hw && r.hwaccel ? ['-hwaccel', r.hwaccel] : []),
+      ...(seek != null ? ['-ss', String(seek)] : []),
+      '-i',
+      src,
+    ],
+    run: (args, { urgent = false } = {}) =>
+      limit(() => run(ff.ffmpeg, ['-filter_threads', threads, ...args]), { urgent }),
+  };
 }

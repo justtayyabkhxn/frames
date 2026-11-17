@@ -1,7 +1,7 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { exiftool, run } from './tools.mjs';
+import { resources } from './resources.mjs';
+import { exiftool } from './tools.mjs';
 
 const FIT = [256, 512, 1024, 2048, 4096];
 const SQUARE = [64, 128, 256, 512, 1024];
@@ -42,7 +42,7 @@ export class Previews {
     this.dir = dir;
     this.ff = ff;
     this.et = et;
-    this.limit = limiter(Math.max(2, os.cpus().length));
+    this.limit = limiter(resources().ffmpegJobs.max);
     this.pending = new Map();
   }
 
@@ -61,12 +61,12 @@ export class Previews {
   }
 
   /** ffmpeg args to read one frame of `src` (a bit into videos, avoiding black first frames). */
-  input(src, video) {
-    return ['-v', 'error', '-y', ...(video ? ['-ss', '1'] : []), '-i', src];
+  input(src, video, hw = true) {
+    return ['-v', 'error', '-y', ...this.ff.input(src, { video, seek: video ? 1 : undefined, hw })];
   }
 
-  /** Index-time generation: base (fit 1024) + timeline sizes in one decode. */
-  async generate(id, src, video) {
+  /** Index-time generation: base (fit 1024) + timeline sizes in one decode; `urgent` when a viewer waits on it. */
+  async generate(id, src, video, urgent = false) {
     if (!this.ff) return false;
     fs.mkdirSync(path.dirname(this.file(id, 'b')), { recursive: true });
     const outs = [
@@ -77,15 +77,17 @@ export class Previews {
     const graph =
       `[0:v]split=${outs.length}${outs.map((_, i) => `[i${i}]`).join('')};` +
       outs.map(([, f], i) => `[i${i}]${f}[o${i}]`).join(';');
-    const args = (s, v) => [
-      ...this.input(s, v),
+    const args = (s, v, hw) => [
+      ...this.input(s, v, hw),
       '-filter_complex',
       graph,
       ...outs.flatMap(([k], i) => ['-map', `[o${i}]`, '-frames:v', '1', '-q:v', '3', this.file(id, k)]),
     ];
+    const ff = (a) => this.ff.run(a, { urgent });
 
-    let r = await run(this.ff.ffmpeg, args(src, video));
-    if (r.code !== 0 && video) r = await run(this.ff.ffmpeg, args(src, false)); // shorter than 1s
+    let r = await ff(args(src, video));
+    if (r.code !== 0 && video) r = await ff(args(src, true, false)); // GPU decoder refused this codec
+    if (r.code !== 0 && video) r = await ff(args(src, false)); // shorter than 1s
     if (r.code !== 0 && !video) {
       // RAW / unsupported HEIC: use the camera's embedded preview
       const tmp = this.file(id, 'embedded');
@@ -93,7 +95,7 @@ export class Previews {
         const { out } = await exiftool(this.et, ['-b', tag, src]);
         if (!out.length) continue;
         fs.writeFileSync(tmp, out);
-        r = await run(this.ff.ffmpeg, args(tmp, false));
+        r = await ff(args(tmp, false));
         if (r.code === 0) break;
       }
       fs.rmSync(tmp, { force: true });
@@ -115,21 +117,24 @@ export class Previews {
         job,
         this.limit(async () => {
           const base = this.file(id, 'base');
-          if (!fs.existsSync(base)) await this.generate(id, src, video);
+          if (!fs.existsSync(base)) await this.generate(id, src, video, true);
           if (fs.existsSync(out)) return;
           const from = t <= BASE && fs.existsSync(base) ? base : src;
           const useVideo = from === src && video;
           fs.mkdirSync(path.dirname(out), { recursive: true });
-          const r = await run(this.ff.ffmpeg, [
-            ...this.input(from, useVideo),
-            '-vf',
-            square ? sqFilter(t) : fitFilter(t),
-            '-frames:v',
-            '1',
-            '-q:v',
-            '3',
-            out,
-          ]);
+          const r = await this.ff.run(
+            [
+              ...this.input(from, useVideo),
+              '-vf',
+              square ? sqFilter(t) : fitFilter(t),
+              '-frames:v',
+              '1',
+              '-q:v',
+              '3',
+              out,
+            ],
+            { urgent: true },
+          );
           // Original not decodable by ffmpeg (RAW/HEIC): best effort from base
           if (r.code !== 0 && from !== base && fs.existsSync(base)) fs.copyFileSync(base, out);
         }).finally(() => this.pending.delete(job)),

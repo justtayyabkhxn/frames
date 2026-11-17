@@ -3,6 +3,7 @@
 import asyncio
 
 from config import config
+from index import adapt
 
 
 class IndexQueue:
@@ -138,7 +139,7 @@ class IndexQueue:
         """Pull batches and hand them to the indexer; the queue owns scheduling only."""
 
         while True:
-            batch = await self.next_batch(config.index_batch_size)
+            batch = await self.next_batch(adapt.plan())
 
             # The single index worker and scanner must not overwrite each other's mutations.
             async with self.mutation_lock:

@@ -152,6 +152,8 @@ class FaceModel:
         # Both graphs declare fixed output shapes but run with dynamic ones; silence those warnings.
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
+        if config.torch_num_threads:
+            opts.intra_op_num_threads = config.torch_num_threads
         self._det = ort.InferenceSession(det_path, opts, providers=providers)
         self._rec = ort.InferenceSession(rec_path, opts, providers=providers)
         self._det_input = self._det.get_inputs()[0].name

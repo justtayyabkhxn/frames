@@ -13,7 +13,7 @@ from config import config
 
 log = logging.getLogger("lens.nextcloud")
 
-TIMEOUT = 30.0
+TIMEOUT = config.fetch_timeout
 cookie_jar = CookieJar()
 # Frames (local mode) only accepts writes carrying its request token.
 HEADERS = {"requesttoken": config.nc_token} if config.local else {}
