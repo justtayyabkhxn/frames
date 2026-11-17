@@ -26,6 +26,9 @@ String dayTitle(DateTime d) {
   return d.year == now.year ? short : '$short ${d.year}';
 }
 
+/// "Show in Photos": the home screen switches to the Photos tab and scrolls to this photo's day.
+final revealInPhotos = ValueNotifier<Asset?>(null);
+
 class Bucket {
   Bucket(this.month, this.count, [this.assets]);
   final DateTime month;
@@ -36,10 +39,10 @@ class Bucket {
 
 /// A date-ordered set of photos (the whole library, an album, a person...), loaded a month at a time.
 class Timeline extends ChangeNotifier {
-  Timeline(this.query, {this.kind = Kind.library});
+  Timeline(this.query, {this.kind = Kind.library, this.home = false});
 
   /// A fixed list (search results, a memory): already loaded, grouped by month.
-  Timeline.fixed(List<Asset> assets, {this.kind = Kind.library}) : query = null {
+  Timeline.fixed(List<Asset> assets, {this.kind = Kind.library}) : query = null, home = false {
     for (final a in assets) {
       final m = DateTime.utc(a.date.year, a.date.month);
       if (buckets.isEmpty || buckets.last.month != m) buckets.add(Bucket(m, 0, []));
@@ -50,7 +53,19 @@ class Timeline extends ChangeNotifier {
 
   final String? query;
   final Kind kind;
+
+  /// The Photos tab itself.
+  final bool home;
   final buckets = <Bucket>[];
+
+  /// A photo the grid should scroll to once its month is laid out.
+  Asset? target;
+
+  void reveal(Asset a) {
+    target = a;
+    notifyListeners();
+  }
+
   bool ready = false;
   String? error;
 
@@ -307,6 +322,24 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
     }
   }
 
+  /// Scrolls to `t.target`, or to its day if it isn't here (archived); waits for its month if that isn't loaded.
+  void _reveal(Duration _) {
+    final a = t.target;
+    if (a == null || !mounted || !_scroll.hasClients || _rows.isEmpty) return;
+    final b = t.buckets.indexWhere((b) => b.month.year == a.date.year && b.month.month == a.date.month);
+    final loaded = b >= 0 && t.buckets[b].assets != null;
+    var i = _rows.indexWhere((r) => r.assets?.any((x) => x.id == a.id) ?? false);
+    if (i < 0 && loaded) {
+      i = _rows.indexWhere((r) => r.bucket == b && (r.assets?.any((x) => !x.date.isAfter(a.date)) ?? false));
+    }
+    if (i < 0) i = _rows.indexWhere((r) => r.bucket == b);
+    if (i < 0 || loaded) t.target = null;
+    if (!loaded) t.load(b);
+    if (i < 0) return;
+    final view = _scroll.position.viewportDimension;
+    _scroll.jumpTo((_offsets[i] + _top - view / 3).clamp(0, _scroll.position.maxScrollExtent));
+  }
+
   void _tap(Asset a) {
     if (_selected.isEmpty) {
       _open(a);
@@ -390,6 +423,7 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     WidgetsBinding.instance.addPostFrameCallback(_measure);
+    if (t.target != null) WidgetsBinding.instance.addPostFrameCallback(_reveal);
     return LayoutBuilder(
       builder: (context, box) {
         if (_rows.isEmpty || _width != box.maxWidth) _build(box.maxWidth);

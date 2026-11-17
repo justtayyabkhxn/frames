@@ -12,14 +12,15 @@ The app checks the address and code, then remembers them. *Photos → computer i
 
 The QR code holds `http://<pc-ip>:7310/pair?key=<code>`, so a plain phone camera opens Frames' web UI in the browser too.
 
-## What it does (v0.3)
+## What it does (v0.4)
 
 | Screen | Google Photos pattern |
 |---|---|
 | Connect | Scan QR code (camera, `mobile_scanner`) or type address and code |
 | Photos | Timeline grouped by day; **pinch** to switch between days and compact months (animated; columns follow the screen width, so landscape gets more); fast **scrubber** on the right edge with a month bubble; pull to refresh; "N years ago" memory cards on top |
-| Selection | Long-press a photo and slide across others to select them all (with haptics); tap more or tick a whole day; favourite, download, add to album, archive, move to the Bin |
-| Viewer | Hero animation from the grid; swipe between photos; pinch and double-tap zoom; **swipe down to close**; tap to hide the controls (immersive); favourite, download, delete, info sheet (date, file, camera, place); menu: add to album, archive; videos play with a scrub bar |
+| Selection | Long-press a photo and slide across others to select them all (with haptics); tap more or tick a whole day; favourite, download, add to album, archive, move to the Bin; edit description, date (set or shift), location, add tags, refresh from file |
+| Viewer | Hero animation from the grid; swipe between photos; pinch and double-tap zoom; **swipe down to close**; tap to hide the controls (immersive); favourite, download, delete, info sheet (date, file, camera, place); menu: add to album, archive, edits, slideshow, Show in Photos (from albums, people, search, memories); motion photos play in place; videos play with a scrub bar |
+| Info sheet | Star rating, description, date and time zone, place (map picker with place search), tags (add/remove), albums it's in, faces (tap a person; long-press to move, new person, remove). Edits are written into the file on the PC |
 | Collections | Shortcuts: Favourites, Videos, Map, Folders, Tags, Archive, Bin. People (see all, rename), Places (see all), Albums (new, rename, delete: long-press) |
 | Map | Your photos on Frames' own offline map tiles, grouped into thumbnails that split as you zoom; tap a group to see its photos |
 | Folders | The library's folders on the PC: subfolders, then that folder's photos |
@@ -30,7 +31,7 @@ The QR code holds `http://<pc-ip>:7310/pair?key=<code>`, so a plain phone camera
 | Albums | Menu: rename, oldest/newest first, delete; select photos to remove them or use one as the cover |
 | People | Menu: name, merge with another person, hide; Hidden people to show them again; select a photo as their profile picture |
 | Share | Android share sheet for one or many photos (originals are downloaded first) |
-| Settings | Library status with live scan/index progress, Rescan library, theme (system/light/dark), memories on/off, disconnect |
+| Settings | Library status with live scan/index progress, Rescan library, theme (system/light/dark), memories on/off, slideshow speed, disconnect |
 | Videos | The original plays when the phone can decode it; otherwise Frames converts it on the PC (HLS) |
 | Download | Saves the original into the phone's gallery (Pictures/Frames, Movies/Frames); HEIC/RAW arrive as Frames' JPEG |
 
@@ -68,7 +69,9 @@ lib/
   actions.dart    favourite, download, album, archive, Bin, restore: shared by the grid and the viewer
   collections.dart Collections tab, people, places, folders, tags, Bin, albums
   map.dart        map with clustered photo pins
-  viewer.dart     full-screen pager, zoom, swipe to dismiss, video, info sheet
+  viewer.dart     full-screen pager, zoom, swipe to dismiss, video, motion photos, slideshow
+  info.dart       info sheet: rating, description, date, place, tags, albums, faces
+  edit.dart       metadata edits (description, date, location picker, tags, refresh) for one photo or a selection
 ```
 
 Dependencies: `mobile_scanner` (QR), `video_player` (videos), `shared_preferences` (saved connection), `flutter_map` + `latlong2` (map). Images use Flutter's own `Image.network` with the auth header (in-memory cache). Downloads use a small native hook in `MainActivity.kt` (channel `frames/save`, MediaStore, no storage permission), which is why the app needs Android 10 or newer.
@@ -85,6 +88,11 @@ Frames serves an Immich-compatible API under `/api`. Every request from the phon
 | `GET /assets/:id/thumbnail?size=thumbnail\|preview` | Grid (250 px) and viewer (1440 px) images |
 | `GET /assets/:id/video/playback` | Video stream (supports Range) |
 | `GET /assets/:id` | Info sheet |
+| `PUT /assets/:id`, `PUT /assets` (rating, description, date, time zone, GPS) | Edits, written into the file's EXIF by the PC |
+| `GET /search/places?name=` | Place search in the location picker |
+| `PUT /tags`, `PUT /tags/assets`, `DELETE /tags/:id/assets` | Add and remove tags |
+| `GET /albums?assetId=`, `GET /faces?id=`, `PUT`/`DELETE /faces/:id`, `POST /people` | Info sheet albums and faces; move a face |
+| `POST /assets/jobs` | Refresh from file |
 | `PUT /assets/favorites`, `DELETE /assets` | Favourite, move to Bin |
 | `GET /memories`, `/people`, `/albums` | Memories, People, Albums |
 | `POST /search/smart`, `POST /search/metadata` | Search |

@@ -87,6 +87,7 @@ class Api {
     final prefs = await SharedPreferences.getInstance();
     Settings.theme.value = ThemeMode.values.byName(prefs.getString('theme') ?? 'system');
     Settings.memories.value = prefs.getBool('memories') ?? true;
+    Settings.slideshow.value = prefs.getInt('slideshow') ?? 5;
     final base = prefs.getString('base'), key = prefs.getString('key');
     current = base == null || key == null ? null : Api(base, key);
     active = current != null;
@@ -119,6 +120,9 @@ class Settings {
   static final theme = ValueNotifier(ThemeMode.system);
   static final memories = ValueNotifier(true);
 
+  /// Seconds per photo in a slideshow.
+  static final slideshow = ValueNotifier(5);
+
   static Future<void> setTheme(ThemeMode m) async {
     theme.value = m;
     await (await SharedPreferences.getInstance()).setString('theme', m.name);
@@ -127,6 +131,11 @@ class Settings {
   static Future<void> setMemories(bool on) async {
     memories.value = on;
     await (await SharedPreferences.getInstance()).setBool('memories', on);
+  }
+
+  static Future<void> setSlideshow(int seconds) async {
+    slideshow.value = seconds;
+    await (await SharedPreferences.getInstance()).setInt('slideshow', seconds);
   }
 }
 
@@ -146,13 +155,17 @@ class Asset {
     required this.isVideo,
     this.duration,
     this.favorite = false,
+    this.live,
   });
   final String id;
   final double ratio;
-  final DateTime date;
+  DateTime date;
   final bool isVideo;
   final int? duration;
   bool favorite;
+
+  /// The video half of a motion (live) photo.
+  final String? live;
 
   /// Frames' own file id, encoded in the UUID (see standalone/lib/immich/ids.mjs).
   int get fileId {
@@ -169,6 +182,7 @@ class Asset {
       isVideo: j['type'] == 'VIDEO',
       duration: (j['duration'] as num?)?.toInt(),
       favorite: j['isFavorite'] == true,
+      live: j['livePhotoVideoId'],
     );
   }
 
@@ -183,6 +197,7 @@ class Asset {
         isVideo: c['isImage'][i] == false,
         duration: (c['duration'][i] as num?)?.toInt(),
         favorite: c['isFavorite'][i] == true,
+        live: (c['livePhotoVideoId'] as List?)?[i],
       ),
   ];
 }

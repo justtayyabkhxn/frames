@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'edit.dart';
 import 'timeline.dart';
 
 /// What a selection can do depends on where it is: the library, the Archive or the Bin.
@@ -20,10 +21,10 @@ class Act {
 /// The first three show as buttons (the viewer's bottom bar), the rest in the menu.
 List<Act> actionsFor(Timeline t) => switch (t.kind) {
   Kind.bin => const [_restore, _deleteForever],
-  Kind.archive => const [_unarchive, _share, _bin, _download, _album],
-  Kind.album => const [_favorite, _share, _removeFromAlbum, _download, _albumCover, _bin, _archive],
-  Kind.person => const [_favorite, _share, _bin, _download, _album, _personCover, _archive],
-  Kind.library => const [_favorite, _share, _bin, _download, _album, _archive],
+  Kind.archive => const [_unarchive, _share, _bin, _download, _album, ...editActs],
+  Kind.album => const [_favorite, _share, _removeFromAlbum, _download, _albumCover, _bin, _archive, ...editActs],
+  Kind.person => const [_favorite, _share, _bin, _download, _album, _personCover, _archive, ...editActs],
+  Kind.library => const [_favorite, _share, _bin, _download, _album, _archive, ...editActs],
 };
 
 void snack(BuildContext context, String text) {
@@ -155,8 +156,17 @@ Future<void> addToAlbum(BuildContext context, Timeline t, List<Asset> a) async {
   }
 }
 
-Future<String?> askText(BuildContext context, String title, String label, [String initial = '']) {
+/// A one-line (or multi-line) text dialog. Null when cancelled; empty only with `allowEmpty`.
+Future<String?> askText(
+  BuildContext context,
+  String title,
+  String label, [
+  String initial = '',
+  bool multiline = false,
+  bool allowEmpty = false,
+]) {
   final c = TextEditingController(text: initial);
+  String? result(String v) => v.trim().isEmpty && !allowEmpty ? null : v.trim();
   return showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
@@ -164,16 +174,15 @@ Future<String?> askText(BuildContext context, String title, String label, [Strin
       content: TextField(
         controller: c,
         autofocus: true,
+        minLines: 1,
+        maxLines: multiline ? 6 : 1,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(labelText: label),
-        onSubmitted: (v) => Navigator.pop(context, v.trim().isEmpty ? null : v.trim()),
+        onSubmitted: multiline ? null : (v) => Navigator.pop(context, result(v)),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, c.text.trim().isEmpty ? null : c.text.trim()),
-          child: const Text('Save'),
-        ),
+        FilledButton(onPressed: () => Navigator.pop(context, result(c.text)), child: const Text('Save')),
       ],
     ),
   );

@@ -198,6 +198,20 @@ class _SettingsPageState extends State<SettingsPage> {
               onChanged: Settings.setMemories,
             ),
           ),
+          ValueListenableBuilder(
+            valueListenable: Settings.slideshow,
+            builder: (context, s, _) => ListTile(
+              leading: const Icon(Icons.slideshow_outlined),
+              title: const Text('Slideshow'),
+              subtitle: Text('$s seconds per photo'),
+              trailing: DropdownButton<int>(
+                value: s,
+                underline: const SizedBox.shrink(),
+                items: [for (final n in const [3, 5, 8, 15]) DropdownMenuItem(value: n, child: Text('${n}s'))],
+                onChanged: (v) => Settings.setSlideshow(v!),
+              ),
+            ),
+          ),
           head('Connection'),
           ListTile(
             leading: Icon(Icons.link_off, color: scheme.error),

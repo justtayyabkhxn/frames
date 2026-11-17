@@ -17,7 +17,28 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   var _tab = 0;
-  final _photos = Timeline('visibility=timeline&order=desc');
+  final _photos = Timeline('visibility=timeline&order=desc', home: true);
+
+  @override
+  void initState() {
+    super.initState();
+    revealInPhotos.addListener(_reveal);
+  }
+
+  @override
+  void dispose() {
+    revealInPhotos.removeListener(_reveal);
+    super.dispose();
+  }
+
+  void _reveal() {
+    final a = revealInPhotos.value;
+    if (a == null) return;
+    revealInPhotos.value = null;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() => _tab = 0);
+    _photos.reveal(a);
+  }
 
   @override
   Widget build(BuildContext context) {

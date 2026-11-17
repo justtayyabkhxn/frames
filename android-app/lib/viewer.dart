@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import 'actions.dart';
 import 'api.dart';
+import 'info.dart';
 import 'timeline.dart';
 
 /// Opens on `id`; pops with the id of the photo the user ended on (so the grid can scroll to it).
@@ -36,6 +39,10 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
   var _drag = 0.0;
   var _dragFrom = 0.0;
 
+  /// The photo whose motion (live) video is playing.
+  String? _live;
+  Timer? _slides;
+
   int _index(String id) => _items.indexWhere((a) => a.id == id).clamp(0, _items.length - 1);
   Asset get _current => _items[_index(_id)];
 
@@ -49,6 +56,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     widget.timeline.removeListener(_changed);
+    _slides?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _back.dispose();
     _pages.dispose();
@@ -66,8 +74,28 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
   }
 
   void _toggleChrome() {
-    setState(() => _chrome = !_chrome);
-    SystemChrome.setEnabledSystemUIMode(_chrome ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky);
+    if (_slides != null) return _stopSlides();
+    _setChrome(!_chrome);
+  }
+
+  void _setChrome(bool on) {
+    setState(() => _chrome = on);
+    SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky);
+  }
+
+  /// Full screen, the next photo every few seconds (Settings); a tap stops it.
+  void _startSlides() {
+    _setChrome(false);
+    _slides = Timer.periodic(Duration(seconds: Settings.slideshow.value), (_) {
+      if (_index(_id) + 1 >= _items.length) return _stopSlides();
+      _pages.nextPage(duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
+    });
+  }
+
+  void _stopSlides() {
+    _slides?.cancel();
+    _slides = null;
+    _setChrome(true);
   }
 
   void _close() {
@@ -79,6 +107,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
 
   // Swipe down (or up) to close, Google Photos style
   void _dragBy(double dy) {
+    if (_slides != null) _stopSlides();
     _back.stop();
     setState(() => _drag += dy);
   }
@@ -126,7 +155,10 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
                     : const PageScrollPhysics(),
                 itemCount: _items.length,
                 onPageChanged: (i) {
-                  setState(() => _id = _items[i].id);
+                  setState(() {
+                    _id = _items[i].id;
+                    _live = null;
+                  });
                   if (i < 3 || i > _items.length - 4) widget.timeline.around(_id);
                 },
                 itemBuilder: (context, i) {
@@ -141,6 +173,8 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
                       : _PhotoPage(
                           key: ValueKey(item.id),
                           asset: item,
+                          live: _live == item.id,
+                          onLiveEnd: () => setState(() => _live = null),
                           onZoom: (z) => setState(() => _zoomed = z),
                           onDrag: _dragBy,
                           onDragEnd: _dragEnd,
@@ -186,22 +220,24 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
                             ],
                           ),
                         ),
-                        if (acts.length > 3)
-                          PopupMenuButton<Act>(
-                            icon: const Icon(Icons.more_vert, color: Colors.white),
-                            onSelected: _run,
-                            itemBuilder: (_) => [
-                              for (final act in acts.skip(3))
-                                PopupMenuItem(
-                                  value: act,
-                                  child: ListTile(
-                                    leading: Icon(act.icon),
-                                    title: Text(act.label),
-                                    contentPadding: EdgeInsets.zero,
-                                  ),
-                                ),
-                            ],
+                        if (a.live != null)
+                          IconButton(
+                            icon: Icon(
+                              _live == a.id ? Icons.motion_photos_pause_outlined : Icons.motion_photos_on_outlined,
+                            ),
+                            tooltip: 'Play motion photo',
+                            onPressed: () => setState(() => _live = _live == a.id ? null : a.id),
                           ),
+                        PopupMenuButton<VoidCallback>(
+                          icon: const Icon(Icons.more_vert, color: Colors.white),
+                          onSelected: (f) => f(),
+                          itemBuilder: (_) => [
+                            for (final act in acts.skip(3)) _item(act.icon, act.label, () => _run(act)),
+                            if (_items.length > 1) _item(Icons.slideshow_outlined, 'Slideshow', _startSlides),
+                            if (!widget.timeline.home && widget.timeline.kind != Kind.bin)
+                              _item(Icons.photo_outlined, 'Show in Photos', () => revealInPhotos.value = a),
+                          ],
+                        ),
                       ],
                     ),
                     const Spacer(),
@@ -210,7 +246,13 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
                       children: [
                         for (final act in acts.take(3))
                           _Action(icon: act.iconFor([a]), label: act.label, onTap: () => _run(act)),
-                        _Action(icon: Icons.info_outline, label: 'Info', onTap: () => showInfo(context, a.id)),
+                        _Action(
+                          icon: Icons.info_outline,
+                          label: 'Info',
+                          onTap: () => showInfo(context, widget.timeline, a).then((_) {
+                            if (mounted) setState(() {});
+                          }),
+                        ),
                       ],
                     ),
                   ],
@@ -223,6 +265,11 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
     );
   }
 }
+
+PopupMenuItem<VoidCallback> _item(IconData icon, String label, VoidCallback f) => PopupMenuItem(
+  value: f,
+  child: ListTile(leading: Icon(icon), title: Text(label), contentPadding: EdgeInsets.zero),
+);
 
 class _Bar extends StatelessWidget {
   const _Bar({required this.top, required this.children});
@@ -281,11 +328,15 @@ class _PhotoPage extends StatefulWidget {
   const _PhotoPage({
     super.key,
     required this.asset,
+    required this.live,
+    required this.onLiveEnd,
     required this.onZoom,
     required this.onDrag,
     required this.onDragEnd,
   });
   final Asset asset;
+  final bool live;
+  final VoidCallback onLiveEnd;
   final ValueChanged<bool> onZoom;
   final ValueChanged<double> onDrag, onDragEnd;
   @override
@@ -358,17 +409,20 @@ class _PhotoPageState extends State<_PhotoPage> with SingleTickerProviderStateMi
             aspectRatio: a.ratio,
             child: Hero(
               tag: a.id,
-              child: Image.network(
-                api.preview(a.id),
-                headers: api.headers,
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                // The grid's thumbnail is already in memory: show it at once, sharpen when the preview lands
-                frameBuilder: (context, child, frame, sync) => frame != null || sync
-                    ? child
-                    : Image.network(api.thumb(a.id), headers: api.headers, fit: BoxFit.contain),
-                errorBuilder: (_, _, _) => Image.network(api.thumb(a.id), headers: api.headers, fit: BoxFit.contain),
-              ),
+              child: widget.live
+                  ? _Live(key: ValueKey(a.live), id: a.live!, poster: api.preview(a.id), onEnd: widget.onLiveEnd)
+                  : Image.network(
+                      api.preview(a.id),
+                      headers: api.headers,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      // The grid's thumbnail is already in memory: show it at once, sharpen when the preview lands
+                      frameBuilder: (context, child, frame, sync) => frame != null || sync
+                          ? child
+                          : Image.network(api.thumb(a.id), headers: api.headers, fit: BoxFit.contain),
+                      errorBuilder: (_, _, _) =>
+                          Image.network(api.thumb(a.id), headers: api.headers, fit: BoxFit.contain),
+                    ),
             ),
           ),
         ),
@@ -505,66 +559,49 @@ class _VideoPageState extends State<_VideoPage> {
   }
 }
 
-/// Details sheet: date, file, camera and place.
-Future<void> showInfo(BuildContext context, String id) {
-  // Fetched once: the sheet's builder runs again on every rebuild
-  final info = Api.current!.get('/assets/$id');
-  return showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => FutureBuilder(
-      future: info,
-      builder: (context, snap) {
-        if (snap.hasError) {
-          return SizedBox(height: 200, child: Center(child: Text('${snap.error}')));
-        }
-        if (!snap.hasData) {
-          return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
-        }
-        final j = snap.data as Map<String, dynamic>;
-        final x = (j['exifInfo'] ?? {}) as Map<String, dynamic>;
-        final d = DateTime.parse(j['localDateTime']);
-        final mb = ((x['fileSizeInByte'] ?? 0) as num) / 1024 / 1024;
-        final camera = [x['make'], x['model']].whereType<String>().join(' ');
-        final settings = [
-          if (x['fNumber'] != null) 'ƒ/${x['fNumber']}',
-          if (x['exposureTime'] != null) '${x['exposureTime']}s',
-          if (x['focalLength'] != null) '${x['focalLength']}mm',
-          if (x['iso'] != null) 'ISO ${x['iso']}',
-        ].join('  ·  ');
-        final place = [x['city'], x['state'], x['country']].whereType<String>().join(', ');
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if ((x['description'] ?? '').toString().isNotEmpty) ListTile(title: Text(x['description'])),
-              ListTile(
-                leading: const Icon(Icons.calendar_today_outlined),
-                title: Text(d.year == DateTime.now().year ? '${dayTitle(d)}, ${d.year}' : dayTitle(d)),
-                subtitle: Text(
-                  '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'
-                  '${x['timeZone'] != null ? '  ${x['timeZone']}' : ''}',
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.image_outlined),
-                title: Text(j['originalFileName'] ?? ''),
-                subtitle: Text('${j['width']} × ${j['height']}  ·  ${mb.toStringAsFixed(1)} MB\n${j['originalPath']}'),
-                isThreeLine: true,
-              ),
-              if (camera.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.camera_outlined),
-                  title: Text(camera),
-                  subtitle: settings.isEmpty ? null : Text(settings),
-                ),
-              if (place.isNotEmpty) ListTile(leading: const Icon(Icons.place_outlined), title: Text(place)),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    ),
+/// The video half of a motion photo, played once in place of the still.
+class _Live extends StatefulWidget {
+  const _Live({super.key, required this.id, required this.poster, required this.onEnd});
+  final String id, poster;
+  final VoidCallback onEnd;
+  @override
+  State<_Live> createState() => _LiveState();
+}
+
+class _LiveState extends State<_Live> {
+  late final _c = VideoPlayerController.networkUrl(
+    Uri.parse(Api.current!.video(widget.id)),
+    httpHeaders: Api.current!.headers,
   );
+  var _ended = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_tick);
+    _c.initialize().then((_) => mounted ? _c.play() : null, onError: (_) => _end());
+  }
+
+  void _tick() {
+    final v = _c.value;
+    if (v.hasError || (v.isInitialized && v.duration > Duration.zero && v.position >= v.duration)) _end();
+    if (mounted) setState(() {});
+  }
+
+  void _end() {
+    if (_ended || !mounted) return;
+    _ended = true;
+    widget.onEnd();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _c.value.isInitialized
+      ? VideoPlayer(_c)
+      : Image.network(widget.poster, headers: Api.current!.headers, fit: BoxFit.contain);
 }
