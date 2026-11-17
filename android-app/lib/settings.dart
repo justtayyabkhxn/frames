@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'actions.dart';
 import 'api.dart';
+import 'settings_backup.dart';
+import 'settings_faces.dart';
+import 'settings_jobs.dart';
+import 'settings_stats.dart';
 
 String formatBytes(num n) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -111,11 +115,27 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final s = IndexStatus.instance;
+  Map? _prefs;
 
   @override
   void initState() {
     super.initState();
     s.watch();
+    Api.current!.get('/users/me/preferences').then((p) {
+      if (mounted) setState(() => _prefs = p as Map);
+    }, onError: (_) {});
+  }
+
+  /// Preferences stored on the PC, shared with the web app.
+  Future<void> _setPref(String group, bool on) async {
+    try {
+      final p = await Api.current!.put('/users/me/preferences', {
+        group: {'enabled': on},
+      });
+      if (mounted) setState(() => _prefs = p as Map);
+    } catch (e) {
+      if (mounted) snack(context, '$e');
+    }
   }
 
   @override
@@ -172,6 +192,40 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
+          head('Library'),
+          for (final (icon, title, subtitle, page) in [
+            (Icons.pie_chart_outline, 'Usage', 'Photos, videos, space and activity', const StatsPage()),
+            (Icons.work_history_outlined, 'Library jobs', 'Indexing, smart search and faces', const JobsPage()),
+            (Icons.backup_outlined, 'Backup and restore', 'Albums, people, tags and more', const BackupPage()),
+            (
+              Icons.face_retouching_natural,
+              'Face cleanup',
+              'Find faces filed under the wrong person',
+              const FaceCleanupPage(),
+            ),
+          ])
+            ListTile(
+              leading: Icon(icon),
+              title: Text(title),
+              subtitle: Text(subtitle),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
+            ),
+          if (_prefs case final p?) ...[
+            SwitchListTile(
+              secondary: const Icon(Icons.history_toggle_off),
+              title: const Text('Make memories'),
+              subtitle: const Text('Frames builds "years ago" memories for the web app and this phone'),
+              value: p['memories']?['enabled'] != false,
+              onChanged: (v) => _setPref('memories', v),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.star_outline_rounded),
+              title: const Text('Star ratings'),
+              subtitle: const Text('Show ratings in the web app'),
+              value: p['ratings']?['enabled'] != false,
+              onChanged: (v) => _setPref('ratings', v),
+            ),
+          ],
           head('Appearance'),
           ValueListenableBuilder(
             valueListenable: Settings.theme,
@@ -192,7 +246,7 @@ class _SettingsPageState extends State<SettingsPage> {
             valueListenable: Settings.memories,
             builder: (context, on, _) => SwitchListTile(
               secondary: const Icon(Icons.auto_awesome_outlined),
-              title: const Text('Memories'),
+              title: const Text('Memories on this phone'),
               subtitle: const Text('"Years ago" cards above your photos'),
               value: on,
               onChanged: Settings.setMemories,
@@ -207,7 +261,9 @@ class _SettingsPageState extends State<SettingsPage> {
               trailing: DropdownButton<int>(
                 value: s,
                 underline: const SizedBox.shrink(),
-                items: [for (final n in const [3, 5, 8, 15]) DropdownMenuItem(value: n, child: Text('${n}s'))],
+                items: [
+                  for (final n in const [3, 5, 8, 15]) DropdownMenuItem(value: n, child: Text('${n}s')),
+                ],
                 onChanged: (v) => Settings.setSlideshow(v!),
               ),
             ),

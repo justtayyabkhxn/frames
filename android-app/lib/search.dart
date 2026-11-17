@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'actions.dart';
 import 'api.dart';
 import 'collections.dart';
+import 'people.dart';
+import 'search_jump.dart';
 import 'timeline.dart';
 
 const _monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -15,9 +17,33 @@ class _Filters {
   DateTimeRange? range;
   String? city;
   String? make;
+  String? lens;
+  int? rating;
+  bool? inAlbum; // true: in an album, false: in none
   final people = <Map>[];
+  final tags = <Map>[];
 
-  bool get any => type != null || favorites || range != null || city != null || make != null || people.isNotEmpty;
+  bool get any =>
+      type != null ||
+      favorites ||
+      range != null ||
+      city != null ||
+      make != null ||
+      lens != null ||
+      rating != null ||
+      inAlbum != null ||
+      people.isNotEmpty ||
+      tags.isNotEmpty;
+
+  void clear() {
+    type = city = make = lens = null;
+    favorites = false;
+    range = null;
+    rating = null;
+    inAlbum = null;
+    people.clear();
+    tags.clear();
+  }
 
   Map<String, Object> body() => {
     'type': ?type,
@@ -26,7 +52,12 @@ class _Filters {
     if (range != null) 'takenBefore': range!.end.add(const Duration(days: 1)).toIso8601String(),
     'city': ?city,
     'make': ?make,
+    'lensModel': ?lens,
+    'rating': ?rating,
+    if (inAlbum == true) 'isInAlbum': true,
+    if (inAlbum == false) 'isNotInAlbum': true,
     if (people.isNotEmpty) 'personIds': [for (final p in people) p['id']],
+    if (tags.isNotEmpty) 'tagIds': [for (final t in tags) t['id']],
   };
 }
 
@@ -42,6 +73,11 @@ class _SearchPageState extends State<SearchPage> {
   Timeline? _results;
   var _busy = false;
   String? _error;
+
+  /// Search text matches descriptions instead of what's in the photo.
+  var _describe = false;
+  Jumps? _jumps;
+  Map? _facets;
   final _suggest = Future.wait([
     Api.current!.get('/people?size=40').catchError((_) => {'people': []}),
     Api.current!.get('/search/cities').catchError((_) => []),
@@ -49,19 +85,39 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _search() async {
     final q = _text.text.trim();
-    if (q.isEmpty && !_f.any) return setState(() => _results = null);
+    if (q.isEmpty && !_f.any) {
+      return setState(() {
+        _results = _facets = null;
+        _jumps = null;
+      });
+    }
     setState(() {
       _busy = true;
       _error = null;
+      _facets = null;
+      if (q.isEmpty) _jumps = null;
     });
     final api = Api.current!;
+    if (q.isNotEmpty) {
+      Jumps.find(q).then((j) {
+        if (mounted && _text.text.trim() == q) setState(() => _jumps = j);
+      });
+    }
     try {
       dynamic res;
       if (q.isEmpty) {
         res = await api.post('/search/metadata', {..._f.body(), 'size': 500});
+      } else if (_describe) {
+        res = await api.post('/search/metadata', {..._f.body(), 'description': q, 'size': 500});
       } else {
         try {
           res = await api.post('/search/smart', {..._f.body(), 'query': q, 'size': 250});
+          api
+              .post('/search/smart/facets', {..._f.body(), 'query': q})
+              .then((f) {
+                if (mounted && _text.text.trim() == q) setState(() => _facets = f as Map);
+              })
+              .catchError((_) {});
         } on ApiError {
           // No AI on the PC: search file names instead
           res = await api.post('/search/metadata', {..._f.body(), 'originalFileName': q, 'size': 500});
@@ -83,12 +139,16 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<String?> _pickValue(String title, String type) async {
     final values = (await Api.current!.get('/search/suggestions?type=$type') as List).map((v) => '$v').toList();
+    return _pick(title, values, (v) => v);
+  }
+
+  Future<T?> _pick<T>(String title, List<T> values, String Function(T) label) async {
     if (!mounted) return null;
     if (values.isEmpty) {
       snack(context, 'Nothing to choose from yet');
       return null;
     }
-    return showModalBottomSheet<String>(
+    return showModalBottomSheet<T>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -101,7 +161,7 @@ class _SearchPageState extends State<SearchPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(title, style: Theme.of(context).textTheme.titleMedium),
             ),
-            for (final v in values) ListTile(title: Text(v), onTap: () => Navigator.pop(context, v)),
+            for (final v in values) ListTile(title: Text(label(v)), onTap: () => Navigator.pop(context, v)),
           ],
         ),
       ),
@@ -178,6 +238,64 @@ class _SearchPageState extends State<SearchPage> {
             if (v != null) _changed(() => _f.make = v);
           },
         ),
+        _chip(
+          label: _f.lens ?? 'Any lens',
+          icon: Icons.camera_outlined,
+          on: _f.lens != null,
+          onTap: () async {
+            if (_f.lens != null) return _changed(() => _f.lens = null);
+            final v = await _pickValue('Lens', 'camera-lens-model');
+            if (v != null) _changed(() => _f.lens = v);
+          },
+        ),
+        _chip(
+          label: _f.rating == null ? 'Any rating' : '${'★' * _f.rating!} or more',
+          icon: Icons.star_half_rounded,
+          on: _f.rating != null,
+          onTap: () async {
+            if (_f.rating != null) return _changed(() => _f.rating = null);
+            final v = await _pick('Rating', [1, 2, 3, 4, 5], (n) => '${'★' * n}${n < 5 ? ' or more' : ''}');
+            if (v != null) _changed(() => _f.rating = v);
+          },
+        ),
+        _chip(
+          label: switch (_f.inAlbum) {
+            true => 'In an album',
+            false => 'Not in any album',
+            null => 'Albums',
+          },
+          icon: Icons.photo_album_outlined,
+          on: _f.inAlbum != null,
+          onTap: () => _changed(
+            () => _f.inAlbum = switch (_f.inAlbum) {
+              null => true,
+              true => false,
+              false => null,
+            },
+          ),
+        ),
+        for (final t in _f.tags)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: InputChip(
+              avatar: const Icon(Icons.sell_outlined, size: 18),
+              label: Text('${t['value']}'),
+              onDeleted: () => _changed(() => _f.tags.remove(t)),
+            ),
+          ),
+        _chip(
+          label: 'Tag',
+          icon: Icons.sell_outlined,
+          on: false,
+          onTap: () async {
+            final all = [
+              for (final t in await Api.current!.get('/tags') as List)
+                if (!_f.tags.any((x) => x['id'] == t['id'])) t as Map,
+            ]..sort((a, b) => '${a['value']}'.compareTo('${b['value']}'));
+            final t = await _pick('Tag', all, (t) => '${t['value']}');
+            if (t != null) _changed(() => _f.tags.add(t));
+          },
+        ),
         for (final p in _f.people)
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -211,7 +329,7 @@ class _SearchPageState extends State<SearchPage> {
           padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 16, 4),
           child: SearchBar(
             controller: _text,
-            hintText: 'Search your photos',
+            hintText: _describe ? 'Search descriptions' : 'Search your photos',
             leading: const Icon(Icons.search),
             trailing: [
               if (_text.text.isNotEmpty || _f.any)
@@ -220,16 +338,21 @@ class _SearchPageState extends State<SearchPage> {
                   tooltip: 'Clear',
                   onPressed: () => setState(() {
                     _text.clear();
-                    _f
-                      ..type = null
-                      ..favorites = false
-                      ..range = null
-                      ..city = null
-                      ..make = null
-                      ..people.clear();
-                    _results = null;
+                    _f.clear();
+                    _results = _facets = null;
+                    _jumps = null;
                   }),
                 ),
+              IconButton(
+                icon: Icon(_describe ? Icons.notes : Icons.image_search),
+                tooltip: _describe ? 'Searching descriptions' : 'Search descriptions instead',
+                isSelected: _describe,
+                onPressed: () {
+                  setState(() => _describe = !_describe);
+                  snack(context, _describe ? 'Searching descriptions' : "Searching what's in the photos");
+                  if (_text.text.trim().isNotEmpty) _search();
+                },
+              ),
             ],
             elevation: const WidgetStatePropertyAll(0),
             onChanged: (_) => setState(() {}),
@@ -243,6 +366,19 @@ class _SearchPageState extends State<SearchPage> {
           child: _busy ? const LinearProgressIndicator() : const SizedBox(width: double.infinity),
         ),
         if (_error != null) Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
+        if (_jumps case final j? when !j.isEmpty) JumpRow(jumps: j),
+        if (_facets case final f?)
+          FacetRow(
+            facets: f,
+            onYear: (y) => _changed(() => _f.range = DateTimeRange(start: DateTime(y), end: DateTime(y, 12, 31))),
+            onPerson: (p) => _changed(() {
+              if (!_f.people.any((x) => x['id'] == p['id'])) _f.people.add(p);
+            }),
+            onCity: (c) => _changed(() => _f.city = c),
+            onTag: (t) => _changed(() {
+              if (!_f.tags.any((x) => x['id'] == t['id'])) _f.tags.add(t);
+            }),
+          ),
         Expanded(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),

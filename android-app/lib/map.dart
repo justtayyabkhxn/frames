@@ -11,7 +11,11 @@ typedef _Pin = ({String id, LatLng at});
 
 /// Photos on a map, grouped into thumbnails that split apart as you zoom in. Tiles come from Frames on the PC.
 class MapPage extends StatefulWidget {
-  const MapPage({super.key});
+  const MapPage({super.key, this.title = 'Map', this.source = '/map/markers', this.scope = 'visibility=timeline'});
+  final String title;
+
+  /// Where the pins come from, and the timeline query a tapped group opens within.
+  final String source, scope;
   @override
   State<MapPage> createState() => _MapPageState();
 }
@@ -20,8 +24,8 @@ class _MapPageState extends State<MapPage> {
   final _map = MapController();
   late final Future<List<_Pin>> _pins = _load();
 
-  static Future<List<_Pin>> _load() async {
-    final list = await Api.current!.get('/map/markers') as List;
+  Future<List<_Pin>> _load() async {
+    final list = await Api.current!.get(widget.source) as List;
     return [
       for (final m in list)
         if (m['lat'] != null && m['lon'] != null)
@@ -33,7 +37,7 @@ class _MapPageState extends State<MapPage> {
   Widget build(BuildContext context) {
     final api = Api.current!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Map')),
+      appBar: AppBar(title: Text(widget.title)),
       body: FutureBuilder(
         future: _pins,
         builder: (context, snap) {
@@ -63,7 +67,7 @@ class _MapPageState extends State<MapPage> {
                 tileProvider: NetworkTileProvider(headers: api.headers),
                 userAgentPackageName: 'dev.frames.app',
               ),
-              _Clusters(pins: pins, map: _map),
+              _Clusters(pins: pins, map: _map, scope: widget.scope),
               const Align(
                 alignment: Alignment.bottomLeft,
                 child: Padding(
@@ -80,9 +84,10 @@ class _MapPageState extends State<MapPage> {
 }
 
 class _Clusters extends StatelessWidget {
-  const _Clusters({required this.pins, required this.map});
+  const _Clusters({required this.pins, required this.map, required this.scope});
   final List<_Pin> pins;
   final MapController map;
+  final String scope;
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +164,7 @@ class _Clusters extends StatelessWidget {
     openCollection(
       context,
       g.length == 1 ? '1 photo here' : '${g.length} photos here',
-      'withCoordinates=true&visibility=timeline&order=desc&bbox=${bbox.join(',')}',
+      'withCoordinates=true&$scope&order=desc&bbox=${bbox.join(',')}',
     );
   }
 }

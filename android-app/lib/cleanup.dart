@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'actions.dart';
 import 'api.dart';
+import 'cleanup_locations.dart';
+import 'cleanup_rewind.dart';
 import 'collections.dart';
 import 'settings.dart';
 import 'timeline.dart';
@@ -107,6 +109,36 @@ class _CleanupPageState extends State<CleanupPage> {
                 ListTile(
                   leading: CircleAvatar(
                     backgroundColor: scheme.secondaryContainer,
+                    child: Icon(Icons.history, color: scheme.onSecondaryContainer),
+                  ),
+                  title: const Text('Rewind'),
+                  subtitle: const Text('This day in past years: keep or bin, one photo at a time'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _open(RewindPage(monthDay: monthDayOf(DateTime.now()))),
+                ),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: scheme.secondaryContainer,
+                    child: Icon(Icons.calendar_month_outlined, color: scheme.onSecondaryContainer),
+                  ),
+                  title: const Text('Cleanup calendar'),
+                  subtitle: const Text('Every day of the year; pick one to rewind'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _open(const CleanupCalendarPage()),
+                ),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: scheme.secondaryContainer,
+                    child: Icon(Icons.add_location_alt_outlined, color: scheme.onSecondaryContainer),
+                  ),
+                  title: const Text('Add locations'),
+                  subtitle: const Text('Days with photos that have no place'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _open(const AddLocationsPage()),
+                ),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: scheme.secondaryContainer,
                     child: Icon(Icons.delete_outline, color: scheme.onSecondaryContainer),
                   ),
                   title: const Text('Bin'),
@@ -131,7 +163,8 @@ class _CleanupPageState extends State<CleanupPage> {
   }
 }
 
-Asset _asset(Map j) => Asset(
+/// A cleanup queue item as an [Asset], for the viewer.
+Asset cleanupAsset(Map j) => Asset(
   id: j['id'],
   ratio: (j['width'] ?? 1) / ((j['height'] ?? 1) == 0 ? 1 : (j['height'] ?? 1)),
   date: DateTime.parse(j['localDateTime']),
@@ -181,13 +214,42 @@ class _GroupReviewState extends State<_GroupReview> {
           for (final a in g['assets'])
             if (!_keep[g['groupId']]!.contains(a['id'])) a['id'] as String,
       ];
-      await _commit(widget.queue, trash: trash, keep: keep);
+      if (widget.queue == 'duplicates') {
+        // Like the web's duplicates review: the kept copy also takes over albums and favourites
+        final res = await Api.current!.post('/duplicates/resolve', {
+          'groups': [
+            for (final g in groups)
+              {
+                'duplicateId': g['groupId'],
+                'keepAssetIds': _keep[g['groupId']]!.toList(),
+                'trashAssetIds': [
+                  for (final a in g['assets'])
+                    if (!_keep[g['groupId']]!.contains(a['id'])) a['id'],
+                ],
+              },
+          ],
+        }) as List;
+        final failed = res.where((r) => r['success'] != true).length;
+        if (failed > 0) throw ApiError('$failed groups could not be resolved');
+      } else {
+        await _commit(widget.queue, trash: trash, keep: keep);
+      }
       setState(() => _groups!.removeWhere(groups.contains));
       if (mounted) snack(context, '${trash.length} moved to the Bin');
     } catch (e) {
       if (mounted) snack(context, '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Not look-alikes after all: the group stops being suggested.
+  Future<void> _dismiss(Map g) async {
+    try {
+      await Api.current!.delete('/duplicates/${g['groupId']}', {});
+      setState(() => _groups!.remove(g));
+    } catch (e) {
+      if (mounted) snack(context, '$e');
     }
   }
 
@@ -251,8 +313,9 @@ class _GroupReviewState extends State<_GroupReview> {
                                     keep.remove(a['id']);
                                   }
                                 }),
-                                onLongPress: () => Navigator.of(context)
-                                    .push(viewerRoute(Timeline.fixed([for (final x in assets) _asset(x)]), a['id'])),
+                                onLongPress: () => Navigator.of(
+                                  context,
+                                ).push(viewerRoute(Timeline.fixed([for (final x in assets) cleanupAsset(x)]), a['id'])),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 180),
                                   width: 110,
@@ -305,14 +368,21 @@ class _GroupReviewState extends State<_GroupReview> {
                             },
                           ),
                         ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: _busy ? null : () => _resolve([g]),
-                            child: Text(
-                              keep.length == assets.length ? 'Keep all' : 'Bin ${assets.length - keep.length}',
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (widget.queue == 'duplicates')
+                              TextButton(
+                                onPressed: _busy ? null : () => _dismiss(g),
+                                child: const Text('Not duplicates'),
+                              ),
+                            TextButton(
+                              onPressed: _busy ? null : () => _resolve([g]),
+                              child: Text(
+                                keep.length == assets.length ? 'Keep all' : 'Bin ${assets.length - keep.length}',
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
@@ -426,7 +496,7 @@ class _ListReviewState extends State<_ListReview> {
                   onTap: () => setState(() => on ? _picked.remove(a['id']) : _picked.add(a['id'])),
                   onLongPress: () =>
                       Navigator.of(context)
-                          .push(viewerRoute(Timeline.fixed([for (final x in items) _asset(x)]), a['id'])),
+                          .push(viewerRoute(Timeline.fixed([for (final x in items) cleanupAsset(x)]), a['id'])),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [

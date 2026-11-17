@@ -2,7 +2,7 @@
 
 Goal: everything that works in the web app (Gallery, served at `http://<pc>:7310/`) also works in the Android app, in the Android app's own look (Material 3, Parkinsans, bottom sheets, the existing viewer and selection patterns).
 
-Status: Phase 1 built (2026-11-17), being tested on the phone; Phases 2–6 not started.
+Status: Phases 1–6 built (2026-11-17). Phase 1 tested on the phone; 2–6 installed, testing. Not done: "Recently added" (the timeline API can't order by date added; web has it off too).
 
 ## Ground rules
 

@@ -12,7 +12,7 @@ The app checks the address and code, then remembers them. *Photos → computer i
 
 The QR code holds `http://<pc-ip>:7310/pair?key=<code>`, so a plain phone camera opens Frames' web UI in the browser too.
 
-## What it does (v0.4)
+## What it does (v0.5)
 
 | Screen | Google Photos pattern |
 |---|---|
@@ -26,12 +26,13 @@ The QR code holds `http://<pc-ip>:7310/pair?key=<code>`, so a plain phone camera
 | Folders | The library's folders on the PC: subfolders, then that folder's photos |
 | Archive / Bin | Unarchive; restore or delete forever; empty the Bin |
 | Search | Smart search ("dogs on the beach") when the PC has the AI engine, file names otherwise; people, places and suggestions before you type |
-| Free up space | Duplicates and bursts (tap the ones to keep, the rest go to the Bin), large files, screenshots; shows how much space it frees |
-| Search filters | Photos/videos, favourites, date range, place, camera, people; work with or without search text |
-| Albums | Menu: rename, oldest/newest first, delete; select photos to remove them or use one as the cover |
-| People | Menu: name, merge with another person, hide; Hidden people to show them again; select a photo as their profile picture |
+| Free up space | Duplicates (resolved like the web's review; "Not duplicates") and bursts, large files, screenshots; Rewind (this day in past years: keep, favourite or Bin each photo), cleanup calendar, Add locations (days with photos that have no place) |
+| Memories | Tap a card for a full-screen story: progress bars, auto-advance, tap left/right, hold to pause, swipe down to close |
+| Search filters | Photos/videos, favourites, date range, place, camera, lens, people, tags, rating, in an album / not in any; work with or without search text; description search mode; quick-jump chips to matching people, albums and places; result chips (years, people, places, tags) for smart search |
+| Albums | Description under the title (tap to edit); menu: rename, description, map of the album, oldest/newest first, delete; select photos to remove them or use one as the cover |
+| People | Favourites first (star on the person page); age from a birthday; "N possible matches" to review one face at a time (yes / no / skip); menu: name (offers to merge when the name is taken), birthday, cover face, merge, hide; Hidden people; select photos to move them to another or a new person, or use one as the profile picture |
 | Share | Android share sheet for one or many photos (originals are downloaded first) |
-| Settings | Library status with live scan/index progress, Rescan library, theme (system/light/dark), memories on/off, slideshow speed, disconnect |
+| Settings | Library status with live scan/index progress, Rescan library, theme (system/light/dark), memories on/off, slideshow speed, disconnect; Library: usage and activity calendar, library jobs, backup and restore, face cleanup; memories and star ratings switches stored on the PC |
 | Videos | The original plays when the phone can decode it; otherwise Frames converts it on the PC (HLS) |
 | Download | Saves the original into the phone's gallery (Pictures/Frames, Movies/Frames); HEIC/RAW arrive as Frames' JPEG |
 
@@ -67,7 +68,13 @@ lib/
   home.dart       bottom navigation; Photos tab, memories, Collections, Search
   timeline.dart   Timeline (month buckets, lazy loading) and TimelineView (grid, pinch, scrubber, selection)
   actions.dart    favourite, download, album, archive, Bin, restore: shared by the grid and the viewer
-  collections.dart Collections tab, people, places, folders, tags, Bin, albums
+  collections.dart Collections tab, places, folders, tags, Bin, albums
+  people.dart     people lists, person page, face suggestions, cover face, move photos
+  albums.dart     album page: description, map, order, cover
+  memories.dart   full-screen memory story
+  search_jump.dart quick-jump chips in search
+  cleanup_*.dart  Rewind, cleanup calendar, Add locations
+  settings_*.dart usage, library jobs, backup and restore, face cleanup
   map.dart        map with clustered photo pins
   viewer.dart     full-screen pager, zoom, swipe to dismiss, video, motion photos, slideshow
   info.dart       info sheet: rating, description, date, place, tags, albums, faces
@@ -93,13 +100,22 @@ Frames serves an Immich-compatible API under `/api`. Every request from the phon
 | `PUT /tags`, `PUT /tags/assets`, `DELETE /tags/:id/assets` | Add and remove tags |
 | `GET /albums?assetId=`, `GET /faces?id=`, `PUT`/`DELETE /faces/:id`, `POST /people` | Info sheet albums and faces; move a face |
 | `POST /assets/jobs` | Refresh from file |
+| `PATCH /albums/:id` `{description}`, `GET /albums/:id/map-markers` | Album description and map |
+| `POST /search/metadata` (`lensModel`, `rating`, `isInAlbum`/`isNotInAlbum`, `tagIds`, `description`), `GET /search/suggestions?type=camera-lens-model`, `GET /albums/names`, `GET /search/person?name=`, `POST /search/smart/facets` | Search filters, quick jump, result chips |
+| `GET /cleanup/rewind/:md[/:year]`, `POST /cleanup/commit`, `GET /cleanup/calendar`, `POST /duplicates/resolve`, `DELETE /duplicates/:id` | Rewind, cleanup calendar, duplicates |
+| `GET /server/statistics`, `GET /users/me/calendar-heatmap`, `GET /queues`, `PUT /jobs/library` | Usage, library jobs |
+| `GET /frames/exports`, `POST /frames/export`, `POST /frames/import?name=`, `DELETE /frames/exports/:name` | Backup and restore |
+| `/admin/face-repair/*` | Face cleanup |
+| `GET`/`PUT /users/me/preferences` | Memories and ratings switches |
 | `PUT /assets/favorites`, `DELETE /assets` | Favourite, move to Bin |
 | `GET /memories`, `/people`, `/albums` | Memories, People, Albums |
 | `POST /search/smart`, `POST /search/metadata` | Search |
 | `GET /assets/:id/original` | Download to the phone |
 | `PUT /assets` (visibility), `POST /trash/restore/assets`, `POST /trash/empty` | Archive, restore, empty Bin |
 | `POST /albums`, `PUT /albums/:id/assets`, `PATCH`/`DELETE /albums/:id` | New album, add to album, rename, delete |
-| `PUT /people/:id` | Name a person |
+| `PUT /people/:id` | Name, birthday, favourite, hide a person |
+| `GET /people/:id/face-suggestions`, `POST …/face-suggestions/:faceId/confirm\|reject\|ignore` | Possible matches |
+| `GET /people/:id/faces`, `PUT /people/:id/representative-face`, `PUT /people/:id/reassign`, `POST /people/:id/merge` | Cover face, move photos, merge |
 | `GET /search/cities`, `/view/folder/unique-paths`, `/view/folder`, `/tags`, `/map/markers` | Places, Folders, Tags, Map |
 | `GET /apps/memories/api/map/tiles/{z}/{x}/{y}.png` | Map tiles (rendered by Frames, works offline) |
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'api.dart';
 import 'edit.dart';
+import 'people.dart';
 import 'timeline.dart';
 
 /// What a selection can do depends on where it is: the library, the Archive or the Bin.
@@ -23,7 +24,7 @@ List<Act> actionsFor(Timeline t) => switch (t.kind) {
   Kind.bin => const [_restore, _deleteForever],
   Kind.archive => const [_unarchive, _share, _bin, _download, _album, ...editActs],
   Kind.album => const [_favorite, _share, _removeFromAlbum, _download, _albumCover, _bin, _archive, ...editActs],
-  Kind.person => const [_favorite, _share, _bin, _download, _album, _personCover, _archive, ...editActs],
+  Kind.person => const [_favorite, _share, _bin, _download, _album, moveToPerson, _personCover, _archive, ...editActs],
   Kind.library => const [_favorite, _share, _bin, _download, _album, _archive, ...editActs],
 };
 
@@ -251,5 +252,6 @@ Future<void> _setAlbumCover(BuildContext context, Timeline t, List<Asset> a) asy
 const _personCover = Act('Use as profile photo', Icons.face_retouching_natural_outlined, _setPersonCover);
 Future<void> _setPersonCover(BuildContext context, Timeline t, List<Asset> a) async {
   await Api.current!.put('/people/${t.param('personId')}', {'featureFaceAssetId': a.first.id});
+  evictAvatar(t.param('personId')!);
   if (context.mounted) snack(context, 'Profile photo changed');
 }

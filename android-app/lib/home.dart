@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'collections.dart';
 import 'connect.dart';
+import 'memories.dart';
 import 'search.dart';
 import 'settings.dart';
 import 'timeline.dart';
-import 'viewer.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.onDisconnect});
@@ -115,7 +115,6 @@ class _MemoriesState extends State<_Memories> {
     builder: (context, snap) {
       final list = (snap.data as List? ?? []).where((m) => (m['assets'] as List).isNotEmpty).toList();
       if (list.isEmpty) return const SizedBox.shrink();
-      final now = DateTime.now().year;
       return SizedBox(
         height: 196,
         child: ListView.separated(
@@ -124,14 +123,11 @@ class _MemoriesState extends State<_Memories> {
           itemCount: list.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
-            final assets = [for (final a in list[i]['assets']) Asset.fromJson(a)];
-            final year = list[i]['data']?['year'] as int?;
-            final ago = year == null ? 'Memories' : (now - year == 1 ? '1 year ago' : '${now - year} years ago');
             return Cover(
-              id: assets.first.id,
+              id: list[i]['assets'][0]['id'],
               width: 128,
-              label: ago,
-              onTap: () => Navigator.of(context).push(viewerRoute(Timeline.fixed(assets), assets.first.id)),
+              label: memoryTitle(list[i]),
+              onTap: () => Navigator.of(context).push(memoryRoute(list, i)),
             );
           },
         ),

@@ -5,6 +5,7 @@ import 'actions.dart';
 import 'api.dart';
 import 'collections.dart';
 import 'edit.dart';
+import 'people.dart';
 import 'timeline.dart';
 
 /// Details sheet: rating, description, date, file, camera, place, tags, albums and faces. Most of it is editable.
@@ -32,6 +33,7 @@ class _Info extends StatefulWidget {
 class _InfoState extends State<_Info> {
   Map<String, dynamic>? _j;
   List _albums = const [], _faces = const [];
+  var _ratings = true;
   Object? _error;
 
   Api get api => Api.current!;
@@ -49,12 +51,14 @@ class _InfoState extends State<_Info> {
         api.get('/assets/${a.id}'),
         api.get('/albums?assetId=${a.id}'),
         api.get('/faces?id=${a.id}').catchError((_) => []),
+        api.get('/users/me/preferences').catchError((_) => {}),
       ]);
       if (!mounted) return;
       setState(() {
         _j = r[0];
         _albums = r[1];
         _faces = r[2];
+        _ratings = r[3]?['ratings']?['enabled'] != false;
       });
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -99,19 +103,20 @@ class _InfoState extends State<_Info> {
       controller: widget.scroll,
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            children: [
-              for (var i = 1; i <= 5; i++)
-                IconButton(
-                  icon: Icon(i <= rating ? Icons.star_rounded : Icons.star_outline_rounded, color: Colors.amber),
-                  tooltip: '$i',
-                  onPressed: () => _edit(() => api.put('/assets/${a.id}', {'rating': i == rating ? 0 : i})),
-                ),
-            ],
+        if (_ratings)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                for (var i = 1; i <= 5; i++)
+                  IconButton(
+                    icon: Icon(i <= rating ? Icons.star_rounded : Icons.star_outline_rounded, color: Colors.amber),
+                    tooltip: '$i',
+                    onPressed: () => _edit(() => api.put('/assets/${a.id}', {'rating': i == rating ? 0 : i})),
+                  ),
+              ],
+            ),
           ),
-        ),
         ListTile(
           leading: const Icon(Icons.notes),
           title: Text(
