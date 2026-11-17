@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'actions.dart';
 import 'api.dart';
 import 'cleanup.dart';
+import 'motion.dart';
 import 'timeline.dart';
 import 'viewer.dart';
 
@@ -308,7 +309,7 @@ class _CleanupCalendarPageState extends State<CleanupCalendarPage> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Cleanup calendar')),
-      body: FutureBuilder(
+      body: FadeFutureBuilder(
         future: _data,
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text('${snap.error}'));

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'actions.dart';
 import 'api.dart';
+import 'motion.dart';
 import 'viewer.dart';
 
 const _months = [
@@ -464,7 +465,20 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                             ? IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_selected.clear))
                             : null,
                         automaticallyImplyLeading: !selecting,
-                        title: selecting ? Text('${_selected.length} selected') : widget.title,
+                        title: AnimatedSwitcher(
+                          duration: durShort,
+                          switchInCurve: emphasized,
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween(begin: const Offset(0, 0.3), end: Offset.zero).animate(anim),
+                              child: child,
+                            ),
+                          ),
+                          child: selecting
+                              ? Text('${_selected.length} selected', key: const ValueKey('selecting'))
+                              : KeyedSubtree(key: const ValueKey('title'), child: widget.title ?? const SizedBox()),
+                        ),
                         actions: selecting ? _selectionActions() : widget.actions,
                       ),
                       SliverToBoxAdapter(
@@ -682,79 +696,106 @@ class Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final api = Api.current!;
-    return GestureDetector(
-      onTap: onTap,
-      onLongPressStart: onLongPressStart,
-      onLongPressMoveUpdate: onLongPressMove,
-      child: ColoredBox(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AnimatedPadding(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.all(selected ? 12 : 0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(selected ? 10 : 0),
-                child: Hero(
-                  tag: asset.id,
-                  child: Image.network(
-                    api.thumb(asset.id),
-                    headers: api.headers,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    frameBuilder: (context, child, frame, sync) => sync
-                        ? child
-                        : AnimatedOpacity(
-                            opacity: frame == null ? 0 : 1,
-                            duration: const Duration(milliseconds: 200),
-                            child: child,
-                          ),
-                    errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, color: scheme.outline),
+    return RepaintBoundary(
+      child: GestureDetector(
+        onTap: onTap,
+        onLongPressStart: onLongPressStart,
+        onLongPressMoveUpdate: onLongPressMove,
+        child: AnimatedContainer(
+          duration: durShort,
+          curve: emphasized,
+          color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnimatedPadding(
+                duration: durShort,
+                curve: emphasized,
+                padding: EdgeInsets.all(selected ? 12 : 0),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: selected ? 10 : 0),
+                  duration: durShort,
+                  curve: emphasized,
+                  builder: (context, r, child) => ClipRRect(borderRadius: BorderRadius.circular(r), child: child),
+                  child: Hero(
+                    tag: asset.id,
+                    child: Image.network(
+                      api.thumb(asset.id),
+                      headers: api.headers,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      frameBuilder: (context, child, frame, sync) => sync
+                          ? child
+                          : AnimatedOpacity(
+                              opacity: frame == null ? 0 : 1,
+                              duration: durMedium,
+                              curve: emphasized,
+                              child: child,
+                            ),
+                      errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, color: scheme.outline),
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (asset.isVideo && !small)
-              Positioned(
-                top: 6,
-                right: 6,
-                child: Row(
-                  children: [
-                    Text(
-                      formatDuration(asset.duration ?? 0),
-                      style: const TextStyle(
+              if (asset.isVideo && !small)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Row(
+                    children: [
+                      Text(
+                        formatDuration(asset.duration ?? 0),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontVariations: semibold,
+                          shadows: [Shadow(blurRadius: 4)],
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.play_circle_fill,
+                        size: 16,
                         color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        fontVariations: semibold,
                         shadows: [Shadow(blurRadius: 4)],
                       ),
-                    ),
-                    const SizedBox(width: 2),
-                    const Icon(Icons.play_circle_fill, size: 16, color: Colors.white, shadows: [Shadow(blurRadius: 4)]),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            if (asset.favorite && !small)
-              const Positioned(
-                left: 6,
-                bottom: 6,
-                child: Icon(Icons.star, size: 16, color: Colors.white, shadows: [Shadow(blurRadius: 4)]),
-              ),
-            if (selecting)
+              if (!small)
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: AnimatedScale(
+                    scale: asset.favorite ? 1 : 0,
+                    duration: durShort,
+                    curve: Curves.easeOutBack,
+                    child: const Icon(Icons.star, size: 16, color: Colors.white, shadows: [Shadow(blurRadius: 4)]),
+                  ),
+                ),
               Positioned(
                 left: 6,
                 top: 6,
-                child: Icon(
-                  selected ? Icons.check_circle : Icons.radio_button_unchecked,
-                  size: 22,
-                  color: selected ? scheme.primary : Colors.white,
-                  shadows: const [Shadow(blurRadius: 4)],
+                child: AnimatedScale(
+                  scale: selecting ? 1 : 0,
+                  duration: durShort,
+                  curve: emphasized,
+                  child: AnimatedSwitcher(
+                    duration: durShort,
+                    transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                    child: Icon(
+                      selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                      key: ValueKey(selected),
+                      size: 22,
+                      color: selected ? scheme.primary : Colors.white,
+                      shadows: const [Shadow(blurRadius: 4)],
+                    ),
+                  ),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

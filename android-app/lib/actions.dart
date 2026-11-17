@@ -56,11 +56,22 @@ const _favorite = Act('Favourite', Icons.star_border, _setFavorite, on: _allFavo
 bool _allFavorite(List<Asset> a) => a.isNotEmpty && a.every((x) => x.favorite);
 Future<void> _setFavorite(BuildContext context, Timeline t, List<Asset> a) async {
   final fav = !_allFavorite(a);
-  await Api.current!.put('/assets/favorites', {'ids': _ids(a), 'isFavorite': fav});
+  HapticFeedback.lightImpact();
+  // Shown at once; put back if the PC refuses
+  final before = [for (final x in a) x.favorite];
   for (final x in a) {
     x.favorite = fav;
   }
   t.touch();
+  try {
+    await Api.current!.put('/assets/favorites', {'ids': _ids(a), 'isFavorite': fav});
+  } catch (_) {
+    for (final (i, x) in a.indexed) {
+      x.favorite = before[i];
+    }
+    t.touch();
+    rethrow;
+  }
 }
 
 const _bin = Act('Delete', Icons.delete_outline, _toBin);

@@ -125,6 +125,7 @@ class _MemoriesState extends State<_Memories> {
           itemBuilder: (context, i) {
             return Cover(
               id: list[i]['assets'][0]['id'],
+              hero: 'memory-$i',
               width: 128,
               label: memoryTitle(list[i]),
               onTap: () => Navigator.of(context).push(memoryRoute(list, i)),

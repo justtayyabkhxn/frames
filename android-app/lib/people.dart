@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'actions.dart';
 import 'api.dart';
 import 'collections.dart';
+import 'motion.dart';
 import 'timeline.dart';
 
 String? personName(Map p) => (p['name'] as String?)?.isNotEmpty == true ? p['name'] as String : null;
@@ -13,12 +15,19 @@ List sortPeople(List people) => [
   ...people.where((p) => p['isFavorite'] != true),
 ];
 
-Widget personAvatar(Map p, double r) {
+/// With `hero`, the avatar flies into the person's page title (only one per person on a screen).
+Widget personAvatar(Map p, double r, {bool hero = false}) {
   final api = Api.current!;
-  final face = CircleAvatar(
-    radius: r,
-    backgroundImage: NetworkImage(api.person(p['id']), headers: api.headers),
+  Widget face = ClipOval(
+    child: SizedBox.square(
+      dimension: r * 2,
+      child: ColoredBox(
+        color: Colors.black12,
+        child: NetImage(api.person(p['id']), headers: api.headers),
+      ),
+    ),
   );
+  if (hero) face = Hero(tag: 'person-${p['id']}', child: face);
   if (p['isFavorite'] != true) return face;
   return Stack(
     children: [
@@ -174,11 +183,30 @@ class _PersonPageState extends State<PersonPage> {
     return Scaffold(
       body: TimelineView(
         timeline: _timeline,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(personName(p) ?? 'Add a name'),
-            if (born != null) Text('Age ${_age(born)}', style: Theme.of(context).textTheme.bodySmall),
+            Hero(
+              tag: 'person-$_id',
+              child: ClipOval(
+                child: SizedBox.square(dimension: 36, child: NetImage(api.person(_id), headers: api.headers)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(personName(p) ?? 'Add a name', overflow: TextOverflow.ellipsis),
+                  AnimatedSize(
+                    duration: durShort,
+                    curve: emphasized,
+                    child: born == null
+                        ? const SizedBox.shrink()
+                        : Text('Age ${_age(born)}', style: Theme.of(context).textTheme.bodySmall),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
         header: FutureBuilder(
@@ -208,9 +236,21 @@ class _PersonPageState extends State<PersonPage> {
         ),
         actions: [
           IconButton(
-            icon: Icon(fav ? Icons.star_rounded : Icons.star_outline_rounded),
+            icon: AnimatedSwitcher(
+              duration: durShort,
+              transitionBuilder: (child, anim) => ScaleTransition(
+                scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+                child: child,
+              ),
+              child: Icon(
+                fav ? Icons.star_rounded : Icons.star_outline_rounded,
+                key: ValueKey(fav),
+                color: fav ? Colors.amber : null,
+              ),
+            ),
             tooltip: fav ? 'Remove from favourites' : 'Favourite',
             onPressed: () => _run(() async {
+              HapticFeedback.lightImpact();
               await api.put('/people/$_id', {'isFavorite': !fav});
               p['isFavorite'] = !fav;
             }),
@@ -241,7 +281,7 @@ class _CoverPicker extends StatelessWidget {
     final api = Api.current!;
     return Scaffold(
       appBar: AppBar(title: const Text('Choose cover face')),
-      body: FutureBuilder(
+      body: FadeFutureBuilder(
         future: api.get('/people/${person['id']}/faces?size=300'),
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text('${snap.error}'));
@@ -486,8 +526,9 @@ Future<void> _move(BuildContext context, Timeline t, List<Asset> a) async {
 }
 
 class PeopleRow extends StatelessWidget {
-  const PeopleRow({super.key, required this.people});
+  const PeopleRow({super.key, required this.people, this.hero = false});
   final List people;
+  final bool hero;
   @override
   Widget build(BuildContext context) {
     if (people.isEmpty) return const SizedBox.shrink();
@@ -506,22 +547,25 @@ class PeopleRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemCount: list.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, i) => InkWell(
-              borderRadius: BorderRadius.circular(40),
-              onTap: () => openPerson(context, list[i]),
-              child: SizedBox(
-                width: 76,
-                child: Column(
-                  children: [
-                    personAvatar(list[i], 38),
-                    const SizedBox(height: 6),
-                    Text(
-                      personName(list[i]) ?? 'Add a name',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+            itemBuilder: (context, i) => Entrance(
+              index: i,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(40),
+                onTap: () => openPerson(context, list[i]),
+                child: SizedBox(
+                  width: 76,
+                  child: Column(
+                    children: [
+                      personAvatar(list[i], 38, hero: hero),
+                      const SizedBox(height: 6),
+                      Text(
+                        personName(list[i]) ?? 'Add a name',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -559,28 +603,33 @@ class PeoplePage extends StatelessWidget {
             ),
         ],
       ),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 120,
-          mainAxisExtent: 140,
-          crossAxisSpacing: 8,
-        ),
-        itemCount: list.length,
-        itemBuilder: (context, i) => InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => openPerson(context, list[i]),
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
-              personAvatar(list[i], 44),
-              const SizedBox(height: 8),
-              Text(personName(list[i]) ?? 'Add a name', maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(
-                '${list[i]['numberOfAssets'] ?? ''}',
-                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      body: EntranceScope(
+        child: GridView.builder(
+          padding: const EdgeInsets.all(12),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 120,
+            mainAxisExtent: 140,
+            crossAxisSpacing: 8,
+          ),
+          itemCount: list.length,
+          itemBuilder: (context, i) => Entrance(
+            index: i,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => openPerson(context, list[i]),
+              child: Column(
+                children: [
+                  const SizedBox(height: 8),
+                  personAvatar(list[i], 44, hero: true),
+                  const SizedBox(height: 8),
+                  Text(personName(list[i]) ?? 'Add a name', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    '${list[i]['numberOfAssets'] ?? ''}',
+                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

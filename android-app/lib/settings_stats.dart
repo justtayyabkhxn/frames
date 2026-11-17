@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'motion.dart';
 import 'settings.dart';
 
 /// Photos, videos and space on the PC, plus a year of activity as a calendar heatmap.
@@ -24,7 +25,7 @@ class StatsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Usage')),
-    body: FutureBuilder(
+    body: FadeFutureBuilder(
       future: _load(),
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text('${snap.error}'));

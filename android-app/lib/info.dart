@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'actions.dart';
 import 'api.dart';
 import 'collections.dart';
 import 'edit.dart';
+import 'motion.dart';
 import 'people.dart';
 import 'timeline.dart';
 
@@ -76,7 +78,11 @@ class _InfoState extends State<_Info> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FadeSwitch(
+    child: KeyedSubtree(key: ValueKey(_j != null || _error != null), child: _content(context)),
+  );
+
+  Widget _content(BuildContext context) {
     if (_error != null) return SizedBox(height: 200, child: Center(child: Text('$_error')));
     final j = _j;
     if (j == null) return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
@@ -110,9 +116,27 @@ class _InfoState extends State<_Info> {
               children: [
                 for (var i = 1; i <= 5; i++)
                   IconButton(
-                    icon: Icon(i <= rating ? Icons.star_rounded : Icons.star_outline_rounded, color: Colors.amber),
+                    icon: AnimatedScale(
+                      scale: i <= rating ? 1.15 : 1,
+                      duration: durShort,
+                      curve: Curves.easeOutBack,
+                      child: AnimatedSwitcher(
+                        duration: durShort,
+                        transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                        child: Icon(
+                          i <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                          key: ValueKey(i <= rating),
+                          color: Colors.amber,
+                        ),
+                      ),
+                    ),
                     tooltip: '$i',
-                    onPressed: () => _edit(() => api.put('/assets/${a.id}', {'rating': i == rating ? 0 : i})),
+                    onPressed: () {
+                      final next = i == rating ? 0 : i;
+                      HapticFeedback.selectionClick();
+                      setState(() => x['rating'] = next);
+                      _edit(() => api.put('/assets/${a.id}', {'rating': next}));
+                    },
                   ),
               ],
             ),

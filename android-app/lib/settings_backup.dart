@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'actions.dart';
 import 'api.dart';
+import 'motion.dart';
 import 'settings.dart';
 
 /// Backups of what Frames knows beyond the files (favourites, albums, tags, people...), kept on the PC.
@@ -95,7 +96,7 @@ class _BackupPageState extends State<BackupPage> {
               return 'Backed up ${c['files']} files, ${c['albums']} albums, ${c['people']} people';
             }),
     ),
-    body: FutureBuilder(
+    body: FadeFutureBuilder(
       future: _list,
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text('${snap.error}'));

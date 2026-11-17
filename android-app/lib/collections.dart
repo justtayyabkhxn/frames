@@ -5,6 +5,7 @@ import 'albums.dart';
 import 'api.dart';
 import 'cleanup.dart';
 import 'map.dart';
+import 'motion.dart';
 import 'people.dart';
 import 'timeline.dart';
 
@@ -41,8 +42,10 @@ class Cover extends StatelessWidget {
     this.sub,
     required this.onTap,
     this.onLongPress,
+    this.hero,
   });
   final String? id;
+  final Object? hero;
   final double? width;
   final String label;
   final String? sub;
@@ -51,50 +54,58 @@ class Cover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final api = Api.current!;
-    return SizedBox(
-      width: width,
-      child: Material(
-        clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(16),
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (id != null) Image.network(api.thumb(id!), headers: api.headers, fit: BoxFit.cover),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.center,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Colors.black54],
+    return RepaintBoundary(
+      child: SizedBox(
+        width: width,
+        child: Material(
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(16),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (id != null)
+                  hero == null
+                      ? NetImage(api.thumb(id!), headers: api.headers)
+                      : Hero(
+                          tag: hero!,
+                          child: NetImage(api.thumb(id!), headers: api.headers),
+                        ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.center,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black54],
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 10,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontVariations: semibold,
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 10,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontVariations: semibold,
+                        ),
                       ),
-                    ),
-                    if (sub != null) Text(sub!, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                  ],
+                      if (sub != null) Text(sub!, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -142,7 +153,10 @@ class PlacesRow extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
               final city = places[i]['exifInfo']['city'] as String;
-              return Cover(id: places[i]['id'], width: 128, label: city, onTap: () => _openPlace(context, city));
+              return Entrance(
+                index: i,
+                child: Cover(id: places[i]['id'], width: 128, label: city, onTap: () => _openPlace(context, city)),
+              );
             },
           ),
         ),
@@ -176,7 +190,10 @@ class PlacesPage extends StatelessWidget {
       itemCount: places.length,
       itemBuilder: (context, i) {
         final city = places[i]['exifInfo']['city'] as String;
-        return Cover(id: places[i]['id'], label: city, onTap: () => _openPlace(context, city));
+        return Entrance(
+          index: i,
+          child: Cover(id: places[i]['id'], label: city, onTap: () => _openPlace(context, city)),
+        );
       },
     ),
   );
@@ -206,7 +223,7 @@ class _FolderPageState extends State<FolderPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
+  Widget build(BuildContext context) => FadeFutureBuilder(
     future: _load,
     builder: (context, snap) {
       if (snap.hasError) {
@@ -249,7 +266,7 @@ class TagsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Tags')),
-    body: FutureBuilder(
+    body: FadeFutureBuilder(
       future: Api.current!.get('/tags'),
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text('${snap.error}'));
@@ -258,11 +275,14 @@ class TagsPage extends StatelessWidget {
         if (tags.isEmpty) return const Center(child: Text('No tags yet. Add them in Frames on your PC.'));
         return ListView(
           children: [
-            for (final t in tags)
-              ListTile(
-                leading: const Icon(Icons.sell_outlined),
-                title: Text('${t['value']}'),
-                onTap: () => openCollection(context, '${t['name']}', 'tagId=${t['id']}&order=desc'),
+            for (final (i, t) in tags.indexed)
+              Entrance(
+                index: i,
+                child: ListTile(
+                  leading: const Icon(Icons.sell_outlined),
+                  title: Text('${t['value']}'),
+                  onTap: () => openCollection(context, '${t['name']}', 'tagId=${t['id']}&order=desc'),
+                ),
               ),
           ],
         );
@@ -403,97 +423,104 @@ class _CollectionsPageState extends State<CollectionsPage> {
                 [],
                 [],
               ];
-          return CustomScrollView(
-            slivers: [
-              const SliverAppBar(floating: true, title: Text('Collections')),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                sliver: SliverGrid.count(
-                  crossAxisCount: 4,
-                  childAspectRatio: 0.95,
-                  children: [
-                    for (final (icon, label, onTap) in shortcuts)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: onTap,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: scheme.secondaryContainer,
-                                borderRadius: BorderRadius.circular(16),
+          return EntranceScope(
+            key: ValueKey(snap.connectionState == ConnectionState.done),
+            child: CustomScrollView(
+              slivers: [
+                const SliverAppBar(floating: true, title: Text('Collections')),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  sliver: SliverGrid.count(
+                    crossAxisCount: 4,
+                    childAspectRatio: 0.95,
+                    children: [
+                      for (final (icon, label, onTap) in shortcuts)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: onTap,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: scheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Icon(icon, color: scheme.onSecondaryContainer),
                               ),
-                              child: Icon(icon, color: scheme.onSecondaryContainer),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(label, style: Theme.of(context).textTheme.labelMedium),
-                          ],
+                              const SizedBox(height: 6),
+                              Text(label, style: Theme.of(context).textTheme.labelMedium),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              if (snap.connectionState != ConnectionState.done)
-                const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                )
-              else ...[
-                SliverToBoxAdapter(child: PeopleRow(people: (people as Map)['people'] as List)),
-                SliverToBoxAdapter(child: PlacesRow(places: places as List)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 8, 0),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text('Albums', style: Theme.of(context).textTheme.titleMedium)),
-                        TextButton.icon(
-                          onPressed: _newAlbum,
-                          icon: const Icon(Icons.add),
-                          label: const Text('New album'),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-                if ((albums as List).isEmpty)
+                if (snap.connectionState != ConnectionState.done)
                   const SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('No albums yet. Select photos and choose "Add to album", or tap New album.'),
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
                     ),
                   )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    sliver: SliverGrid.builder(
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 220,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
+                else ...[
+                  SliverToBoxAdapter(child: PeopleRow(people: (people as Map)['people'] as List, hero: true)),
+                  SliverToBoxAdapter(child: PlacesRow(places: places as List)),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 8, 0),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('Albums', style: Theme.of(context).textTheme.titleMedium)),
+                          TextButton.icon(
+                            onPressed: _newAlbum,
+                            icon: const Icon(Icons.add),
+                            label: const Text('New album'),
+                          ),
+                        ],
                       ),
-                      itemCount: albums.length,
-                      itemBuilder: (context, i) {
-                        final a = albums[i];
-                        final n = a['assetCount'];
-                        return Cover(
-                          id: a['albumThumbnailAssetId'],
-                          label: a['albumName'],
-                          sub: '$n item${n == 1 ? '' : 's'}',
-                          onTap: () => openAlbum(context, a, onChanged: _reload),
-                          onLongPress: () => _albumMenu(a),
-                        );
-                      },
                     ),
                   ),
+                  if ((albums as List).isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('No albums yet. Select photos and choose "Add to album", or tap New album.'),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 220,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                        ),
+                        itemCount: albums.length,
+                        itemBuilder: (context, i) {
+                          final a = albums[i];
+                          final n = a['assetCount'];
+                          return Entrance(
+                            index: i,
+                            child: Cover(
+                              id: a['albumThumbnailAssetId'],
+                              hero: 'album-${a['id']}',
+                              label: a['albumName'],
+                              sub: '$n item${n == 1 ? '' : 's'}',
+                              onTap: () => openAlbum(context, a, onChanged: _reload),
+                              onLongPress: () => _albumMenu(a),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+                SliverToBoxAdapter(child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom)),
               ],
-              SliverToBoxAdapter(child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom)),
-            ],
+            ),
           );
         },
       ),

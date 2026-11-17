@@ -5,6 +5,7 @@ import 'api.dart';
 import 'cleanup_locations.dart';
 import 'cleanup_rewind.dart';
 import 'collections.dart';
+import 'motion.dart';
 import 'settings.dart';
 import 'timeline.dart';
 import 'viewer.dart';
@@ -62,7 +63,7 @@ class _CleanupPageState extends State<CleanupPage> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Free up space')),
-      body: FutureBuilder(
+      body: FadeFutureBuilder(
         future: _counts,
         builder: (context, snap) {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());

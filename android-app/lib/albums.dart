@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'actions.dart';
 import 'api.dart';
 import 'map.dart';
+import 'motion.dart';
 import 'timeline.dart';
 
 void openAlbum(BuildContext context, Map a, {VoidCallback? onChanged}) =>
@@ -79,20 +80,40 @@ class _AlbumPageState extends State<AlbumPage> {
   @override
   Widget build(BuildContext context) {
     final description = '${a['description'] ?? ''}';
+    final cover = a['albumThumbnailAssetId'] as String?;
+    final api = Api.current!;
     return Scaffold(
       body: TimelineView(
         key: ObjectKey(_timeline),
         timeline: _timeline,
-        title: Text(a['albumName']),
-        header: description.isEmpty
-            ? null
-            : InkWell(
-                onTap: () => _menu('description'),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: Text(description, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        title: Row(
+          children: [
+            if (cover != null) ...[
+              Hero(
+                tag: 'album-${a['id']}',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox.square(dimension: 36, child: NetImage(api.thumb(cover), headers: api.headers)),
                 ),
               ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(child: Text(a['albumName'], overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+        header: AnimatedSize(
+          duration: durMedium,
+          curve: emphasized,
+          child: description.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : InkWell(
+                  onTap: () => _menu('description'),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: Text(description, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  ),
+                ),
+        ),
         actions: [
           PopupMenuButton<String>(
             onSelected: _menu,

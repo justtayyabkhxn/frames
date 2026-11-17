@@ -14,9 +14,13 @@ String memoryTitle(Map m) {
 
 Route<void> memoryRoute(List memories, int start) => PageRouteBuilder(
   opaque: false,
-  transitionDuration: const Duration(milliseconds: 280),
+  transitionDuration: const Duration(milliseconds: 380),
+  reverseTransitionDuration: const Duration(milliseconds: 300),
   pageBuilder: (_, _, _) => MemoryStory(memories: memories, start: start),
-  transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+  transitionsBuilder: (_, anim, _, child) => FadeTransition(
+    opacity: CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+    child: child,
+  ),
 );
 
 /// Full-screen story through "years ago" memories: tap sides to step, hold to pause, swipe down to close.
@@ -120,14 +124,20 @@ class _MemoryStoryState extends State<MemoryStory> with SingleTickerProviderStat
                     animation: _clock,
                     // A slow push-in, like a Ken Burns pan
                     builder: (context, child) => Transform.scale(scale: 1 + _clock.value * 0.06, child: child),
-                    child: Image.network(
-                      api.preview(a.id),
-                      headers: api.headers,
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
-                      frameBuilder: (context, child, frame, sync) => frame != null || sync
-                          ? child
-                          : Image.network(api.thumb(a.id), headers: api.headers, fit: BoxFit.contain),
+                    child: HeroMode(
+                      enabled: _i == 0,
+                      child: Hero(
+                        tag: 'memory-$_m',
+                        child: Image.network(
+                          api.preview(a.id),
+                          headers: api.headers,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          frameBuilder: (context, child, frame, sync) => frame != null || sync
+                              ? child
+                              : Image.network(api.thumb(a.id), headers: api.headers, fit: BoxFit.contain),
+                        ),
+                      ),
                     ),
                   ),
                 ),

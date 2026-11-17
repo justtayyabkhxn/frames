@@ -192,13 +192,15 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
             ),
             AnimatedOpacity(
               opacity: _chrome && _drag == 0 ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
               child: IgnorePointer(
                 ignoring: !_chrome,
                 child: Column(
                   children: [
                     _Bar(
                       top: true,
+                      shown: _chrome && _drag == 0,
                       children: [
                         IconButton(icon: const Icon(Icons.arrow_back), onPressed: _close),
                         Expanded(
@@ -243,6 +245,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
                     const Spacer(),
                     _Bar(
                       top: false,
+                      shown: _chrome && _drag == 0,
                       children: [
                         for (final act in acts.take(3))
                           _Action(icon: act.iconFor([a]), label: act.label, onTap: () => _run(act)),
@@ -272,28 +275,33 @@ PopupMenuItem<VoidCallback> _item(IconData icon, String label, VoidCallback f) =
 );
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.top, required this.children});
-  final bool top;
+  const _Bar({required this.top, required this.children, this.shown = true});
+  final bool top, shown;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    return Container(
-      padding: EdgeInsets.only(top: top ? pad.top : 8, bottom: top ? 8 : pad.bottom + 8, left: 4, right: 4),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: top ? Alignment.topCenter : Alignment.bottomCenter,
-          end: top ? Alignment.bottomCenter : Alignment.topCenter,
-          colors: [Colors.black54, Colors.transparent],
+    return AnimatedSlide(
+      offset: shown ? Offset.zero : Offset(0, top ? -0.35 : 0.35),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      child: Container(
+        padding: EdgeInsets.only(top: top ? pad.top : 8, bottom: top ? 8 : pad.bottom + 8, left: 4, right: 4),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+            end: top ? Alignment.bottomCenter : Alignment.topCenter,
+            colors: [Colors.black54, Colors.transparent],
+          ),
         ),
-      ),
-      child: IconTheme(
-        data: const IconThemeData(color: Colors.white),
-        child: DefaultTextStyle(
-          style: const TextStyle(color: Colors.white),
-          child: Row(
-            mainAxisAlignment: top ? MainAxisAlignment.start : MainAxisAlignment.spaceEvenly,
-            children: children,
+        child: IconTheme(
+          data: const IconThemeData(color: Colors.white),
+          child: DefaultTextStyle(
+            style: const TextStyle(color: Colors.white),
+            child: Row(
+              mainAxisAlignment: top ? MainAxisAlignment.start : MainAxisAlignment.spaceEvenly,
+              children: children,
+            ),
           ),
         ),
       ),
@@ -315,7 +323,14 @@ class _Action extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (child, anim) => ScaleTransition(
+              scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+              child: child,
+            ),
+            child: Icon(icon, key: ValueKey(icon)),
+          ),
           const SizedBox(height: 4),
           Text(label, style: const TextStyle(fontSize: 12)),
         ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'actions.dart';
 import 'api.dart';
+import 'motion.dart';
 import 'people.dart';
 
 const _repair = '/admin/face-repair';
@@ -75,7 +76,7 @@ class _FaceCleanupPageState extends State<FaceCleanupPage> {
           ),
         ],
       ),
-      body: FutureBuilder(
+      body: FadeFutureBuilder(
         future: _scan,
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text('${snap.error}'));
@@ -361,7 +362,7 @@ class _ResolutionsState extends State<_Resolutions> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Decisions')),
-    body: FutureBuilder(
+    body: FadeFutureBuilder(
       future: _list,
       builder: (context, snap) {
         if (snap.hasError) return Center(child: Text('${snap.error}'));
