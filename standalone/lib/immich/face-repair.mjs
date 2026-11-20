@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { videoBox } from '../ai.mjs';
 import { badRequest, notFound, readJson, sendFile } from '../http.mjs';
 import { fromUuid, maybeId, toUuid } from './ids.mjs';
 
@@ -24,16 +25,19 @@ export function registerFaceRepair(router, ctx, A) {
   const faceUuid = (id) => toUuid('face', id);
   const now = () => Math.floor(Date.now() / 1000);
 
-  const FACE = 'SELECT f.*, m.w AS iw, m.h AS ih, m.datetaken FROM faces f JOIN media m ON m.id = f.fileid';
-  const photo = (f) => ({
-    localDateTime: iso(f.datetaken ?? 0),
-    boundingBoxX1: Math.round(f.x * f.iw),
-    boundingBoxY1: Math.round(f.y * f.ih),
-    boundingBoxX2: Math.round((f.x + f.w) * f.iw),
-    boundingBoxY2: Math.round((f.y + f.h) * f.ih),
-    imageWidth: f.iw,
-    imageHeight: f.ih,
-  });
+  const FACE = 'SELECT f.*, m.w AS iw, m.h AS ih, m.datetaken, m.isvideo FROM faces f JOIN media m ON m.id = f.fileid';
+  const photo = (f) => {
+    const b = f.isvideo ? videoBox(f, f.iw, f.ih) : f;
+    return {
+      localDateTime: iso(f.datetaken ?? 0),
+      boundingBoxX1: Math.round(b.x * f.iw),
+      boundingBoxY1: Math.round(b.y * f.ih),
+      boundingBoxX2: Math.round((b.x + b.w) * f.iw),
+      boundingBoxY2: Math.round((b.y + b.h) * f.ih),
+      imageWidth: f.iw,
+      imageHeight: f.ih,
+    };
+  };
   const faceCount = (cluster) => db.q('SELECT count(*) AS n FROM faces WHERE cluster = ?').get(cluster).n;
   const name = (cluster) => db.q('SELECT name FROM people WHERE id = ?').get(cluster)?.name || null;
   const thumb = (cluster) => {
@@ -41,6 +45,14 @@ export function registerFaceRepair(router, ctx, A) {
     const f =
       (cover && db.q('SELECT id FROM faces WHERE id = ? AND cluster = ?').get(cover, cluster)) || F().bestFace(cluster);
     return f ? faceUuid(f.id) : null;
+  };
+  /** name, faceCount and thumb computed once per cluster for one response (one owner is suspected by many people). */
+  const lookups = () => {
+    const once = (fn) => {
+      const m = new Map();
+      return (c) => (m.has(c) ? m.get(c) : m.set(c, fn(c)).get(c));
+    };
+    return { name: once(name), faceCount: once(faceCount), thumb: once(thumb) };
   };
   const faceOf = (uuid) => db.q('SELECT * FROM faces WHERE id = ?').get(maybeId(uuid, 'face') ?? 0);
 
@@ -71,7 +83,7 @@ export function registerFaceRepair(router, ctx, A) {
     const p = { ...DEFAULTS, ...params };
     const base = { id: randomUUID(), createdAt: iso(now()), params: p, flagged: [], eligible: {}, overCap: [] };
     try {
-      const flagged = (await F().audit()).map((it) => ({
+      const flagged = (await F().audit({ maxDistance: p.maxDistance, minFaces: p.minFaces })).map((it) => ({
         face: it.face.id,
         cluster: it.face.cluster,
         owner: it.suspected,
@@ -122,7 +134,7 @@ export function registerFaceRepair(router, ctx, A) {
     );
   }
 
-  function personOut(s, cluster, list) {
+  function personOut(s, cluster, list, { name, faceCount, thumb }) {
     const owners = countBy(list, (x) => x.owner);
     const personName = name(cluster);
     const count = faceCount(cluster);
@@ -168,7 +180,10 @@ export function registerFaceRepair(router, ctx, A) {
   A.get('/admin/face-repair/scan/latest', () => {
     const s = saved();
     if (!s) return null;
-    const persons = [...live(s)].map(([c, list]) => personOut(s, c, list)).sort((a, b) => b.flagged - a.flagged);
+    const cached = lookups();
+    const persons = [...live(s)]
+      .map(([c, list]) => personOut(s, c, list, cached))
+      .sort((a, b) => b.flagged - a.flagged);
     const total = s.totals?.eligibleFaces ?? 0;
     return {
       ...{ id: s.id, status: s.status, error: s.error, totals: s.totals, persons },
@@ -324,6 +339,7 @@ export function registerFaceRepair(router, ctx, A) {
   A.get('/admin/face-repair/resolutions', (req, _, q) => {
     const size = Math.min(200, Math.max(1, Number(q.get('size')) || 50));
     const page = Math.max(1, Number(q.get('page')) || 1);
+    const { name, thumb } = lookups();
     const rows = db
       .q(`SELECT r.*, f.id AS faceid ${RESOLUTIONS} ORDER BY r.created DESC, r.rowid DESC LIMIT ? OFFSET ?`)
       .all(size, (page - 1) * size);

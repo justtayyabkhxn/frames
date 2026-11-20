@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { badRequest, notFound, readJson, sendFile } from '../http.mjs';
 import { videoBox } from '../ai.mjs';
 import { fromUuid, maybeId, toUuid } from './ids.mjs';
@@ -22,7 +23,12 @@ export function registerPeople(router, ctx, A) {
     db
       .q(`${ROWS} ${where} GROUP BY f.cluster ORDER BY hidden, favorite DESC, p.name IS NULL, assets DESC, f.cluster`)
       .all(args);
-  const one = (id) => rows('AND f.cluster = :id', { id })[0] ?? fail(notFound('Person not found'));
+  // People rows without faces (all trashed, moved away, or not rescanned yet) still exist and hold their name
+  const FACELESS = 'SELECT id, name, hidden, favorite, birthdate, 0 AS assets, 0 AS faces FROM people';
+  const one = (id) =>
+    rows('AND f.cluster = :id', { id })[0] ??
+    db.q(`${FACELESS} WHERE id = ?`).get(id) ??
+    fail(notFound('Person not found'));
 
   const dto = (r) => ({
     id: toUuid('person', r.id),
@@ -38,7 +44,9 @@ export function registerPeople(router, ctx, A) {
     sharedBy: [],
     sharedWith: [],
   });
-  ctx.personDto = (id) => dto(one(id));
+  // Per asset and face: the people row only (one() counts every face of the person)
+  ctx.personDto = (id) =>
+    dto({ id, ...db.q('SELECT name, hidden, favorite, birthdate FROM people WHERE id = ?').get(id) });
 
   /** Upsert the person row (unnamed clusters have none until something is set). */
   function setPerson(id, b) {
@@ -96,7 +104,14 @@ export function registerPeople(router, ctx, A) {
   });
   A.get('/search/person', (req, _, q) => {
     const name = (q.get('name') ?? '').toLowerCase();
-    return rows()
+    const list = rows();
+    // A name lookup also finds named people without faces, so renaming someone to that name can merge them
+    if (name) {
+      const have = new Set(list.map((r) => r.id));
+      const named = db.q(`${FACELESS} WHERE name IS NOT NULL`).all();
+      list.push(...named.filter((r) => !have.has(r.id)));
+    }
+    return list
       .filter((r) => (q.get('withHidden') === 'true' || !r.hidden) && r.name?.toLowerCase().includes(name))
       .map(dto);
   });
@@ -147,7 +162,12 @@ export function registerPeople(router, ctx, A) {
       (cover && db.q('SELECT * FROM faces WHERE id = ? AND cluster = ?').get(cover, pid)) || F().bestFace(pid);
     const file = face && (await F().faceCrop(face));
     if (!file) throw notFound('No thumbnail');
-    sendFile(req, res, file, { type: 'image/jpeg', cache: 'private, max-age=86400' });
+    // The URL stays the same when the cover face changes (updatedAt is fixed): revalidate every time
+    sendFile(req, res, file, {
+      type: 'image/jpeg',
+      cache: 'private, no-cache',
+      headers: { ETag: `"${path.basename(file)}"` },
+    });
   });
   A.post('/people/:id/merge', async (req, { id }) => {
     const into = fromUuid(id, 'person');

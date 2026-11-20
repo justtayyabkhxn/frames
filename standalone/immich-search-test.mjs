@@ -56,6 +56,7 @@ assert.deepEqual(ids(await search({ description: 'eiffel' })), U(b));
 assert.deepEqual(ids(await search({ city: 'Munich' })), U(a));
 assert.deepEqual(ids(await search({ country: 'France', type: 'IMAGE' })), U(b));
 assert.deepEqual(ids(await search({ type: 'VIDEO' })), U(c));
+assert.deepEqual(ids(await search({ ocr: 'invoice' })), []);
 assert.deepEqual(ids(await search({ isNotInAlbum: true, takenAfter: '2024-05-15T00:00:00Z' })), U(c, b));
 const p1 = await search({ size: 2 });
 assert.deepEqual([ids(p1), p1.assets.nextPage, p1.assets.count], [U(c, b), '2', 2]);
@@ -81,6 +82,8 @@ assert.equal(sf.total, 1);
 assert.deepEqual(sf.cameraMakes, ['Canon', 'Sony']);
 assert.deepEqual(sf.countries, ['France']);
 assert.deepEqual(sf.timeBuckets, [{ timeBucket: '2024-06-01', count: 1 }]);
+const sfg = await api('POST', '/api/search/smart/facets', { query: 'tower', country: 'Germany' });
+assert.deepEqual([sfg.total, sfg.cameraMakes, sfg.countries], [1, ['Canon'], ['France', 'Germany']]);
 const lens = ctx.lens;
 ctx.lens = undefined;
 assert.equal((await call('POST', '/api/search/smart', { query: 'x' })).status, 503);
@@ -107,6 +110,11 @@ assert.deepEqual(sony.cameraMakes, ['Canon', 'Sony']);
 assert.deepEqual(sony.countries, ['France']);
 assert.deepEqual([sony.people, sony.hasFavorites, sony.mediaTypes], [[], false, ['IMAGE']]);
 assert.deepEqual([sony.hasAssetsInAlbum, sony.hasAssetsNotInAlbum], [false, true]);
+const de = await api('GET', '/api/search/suggestions/filters?country=Germany');
+assert.deepEqual(
+  [de.countries, de.cameraMakes, de.people, de.hasFavorites],
+  [['France', 'Germany'], ['Canon'], all.people, true],
+);
 
 /* map markers */
 const markers = await api('GET', '/api/map/markers');
@@ -153,10 +161,23 @@ assert.equal(await count('city=Paris'), 1);
 assert.equal(await count('country=Germany'), 1);
 assert.equal(await count('originalFileName=IMG_0002'), 1);
 assert.equal(await count('description=eiffel'), 1);
+assert.equal(await count('ocr=invoice'), 0);
 db.exec(
   `INSERT INTO albums (id, name, created, updated) VALUES (5, 'A', 0, 0); INSERT INTO album_files VALUES (5, ${a}, 0)`,
 );
 assert.equal(await count('isInAlbum=true'), 1);
 assert.equal(await count('isNotInAlbum=true'), 2);
+
+// A named person with no faces left is still found by name, so renaming someone to that name can merge them
+db.exec(`INSERT INTO people (id, name) VALUES (9, 'Bob')`);
+assert.deepEqual(
+  (await api('GET', '/api/search/person?name=bo&withHidden=true')).map((p) => [p.name, p.numberOfAssets]),
+  [['Bob', 0]],
+);
+assert.deepEqual(
+  (await api('GET', '/api/search/person')).map((p) => p.name),
+  ['Alice'],
+);
+assert.equal((await api('GET', `/api/people/${toUuid('person', 9)}`)).name, 'Bob');
 
 console.log('ok');

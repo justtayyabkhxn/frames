@@ -99,6 +99,13 @@ assert.deepEqual(people[P(10)].reviewReasons, ['named']);
 assert.deepEqual(people[P(30)].reviewReasons, ['over-cap']);
 assert.deepEqual(people[P(40)].reviewReasons, ['multiple-owners', 'bad-target']);
 assert.equal(people[P(40)].recommendation, 'review-first');
+// One response looks each person up once, however many flagged people suspect them (4 clusters here)
+const bestFace = ctx.faces.bestFace;
+let looked = 0;
+ctx.faces.bestFace = (c) => (looked++, bestFace(c));
+await latest();
+ctx.faces.bestFace = bestFace;
+assert.equal(looked, 4);
 
 // Large clusters go to review (threshold tuned for one run)
 await api('POST', `${R}/scan`, { params: { largeClusterThreshold: 2 } });
@@ -153,6 +160,8 @@ assert.deepEqual(
 );
 const { id: zed } = await api('POST', `${R}/owner/${owner}/people`, { name: 'Zed' });
 assert.equal((await api('GET', `${R}/person/${zed}`)).name, 'Zed');
+const { id: year } = await api('POST', `${R}/owner/${owner}/people`, { name: '2024' });
+assert.equal((await api('GET', `${R}/person/${year}`)).name, '2024');
 
 // Resolve: move, stay, lock, unknown, detach; a face from another person is skipped
 assert.equal((await call('POST', `${R}/resolve`, { personId: P(40) })).status, 400);
@@ -236,5 +245,20 @@ assert.equal(failed.status, 'failed');
 assert.deepEqual(failed.persons, []);
 assert.ok(failed.error);
 ctx.lens.state = 'ready';
+
+// A video face (found in the 3rd frame of the strip lens saw) is boxed on the frame, as on the person page
+const clip = media('clip.mp4', '2024-02-01T10:00:00', { video: true, w: 1920, h: 1080 });
+db.q(
+  "INSERT INTO faces (point, fileid, cluster, x, y, w, h, score) VALUES ('v1', ?, 50, 0.4, 0.55, 0.1, 0.05, 0.9)",
+).run(clip);
+const box = (f) => [f.boundingBoxX1, f.boundingBoxY1, f.boundingBoxX2, f.boundingBoxY2];
+const [video] = (await api('POST', `${R}/scan/person/${P(50)}/cluster-faces`, {})).faces;
+assert.deepEqual(box(video), [852, 216, 960, 432]);
+assert.deepEqual(box(video), box((await api('GET', `/api/people/${P(50)}/faces`)).faces[0]));
+
+// Advanced scan settings reach lens
+await api('POST', `${R}/scan`, { params: { maxDistance: 0.6, minFaces: 5 } });
+const tuned = lensCalls.findLast(([, p]) => p === '/v1/faces/audit')[2];
+assert.deepEqual([tuned.max_distance, tuned.min_faces], [0.6, 5]);
 
 console.log('ok');

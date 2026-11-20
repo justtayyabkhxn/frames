@@ -18,7 +18,8 @@ const shared = new WeakMap();
 export function duplicatesOf(ctx) {
   if (shared.has(ctx)) return shared.get(ctx);
   const { db, lib } = ctx;
-  let cache = null; // { distance, groups, at }
+  const cache = new Map(); // distance -> last finished scan { at, indexed, groups }
+  const pending = new Map(); // distance -> the scan in flight, shared by every caller
 
   const dismissed = () => new Set(JSON.parse(db.getKv('dup.dismissed', '[]')));
   const fileRow = db.prepare(
@@ -45,17 +46,32 @@ export function duplicatesOf(ctx) {
     return out;
   }
 
-  async function scan(distance = SENSITIVITY.normal, refresh = false) {
-    if (!cache || cache.distance !== distance || refresh) {
-      if (ctx.lens?.state !== 'ready') throw new HttpError(503, 'AI engine is not running');
-      const { groups } = await ctx.lens.get(`/v1/duplicates?max_distance=${distance}`, 15 * 60_000);
-      cache = { distance, groups, at: Date.now() };
+  /**
+   * Lens groups at `distance`: rescanned on `refresh`, or once the AI index changed and the last scan is 10 minutes old
+   * (every edit bumps the index). `reuse` keeps the last scan regardless (resolve/dismiss must find the groups the
+   * client was shown).
+   */
+  async function scan(distance = SENSITIVITY.normal, { refresh = false, reuse = false } = {}) {
+    const indexed = ctx.indexer.status.ai?.indexed;
+    let c = cache.get(distance);
+    if (!c || refresh || (!reuse && c.indexed !== indexed && Date.now() - c.at > 10 * 60_000)) {
+      if (!pending.has(distance)) {
+        if (ctx.lens?.state !== 'ready') throw new HttpError(503, 'AI engine is not running');
+        pending.set(
+          distance,
+          ctx.lens
+            .get(`/v1/duplicates?max_distance=${distance}`, 15 * 60_000)
+            .then(({ groups }) => cache.set(distance, { at: Date.now(), indexed, groups }).get(distance))
+            .finally(() => pending.delete(distance)),
+        );
+      }
+      c = await pending.get(distance);
     }
-    return { scannedAt: cache.at, groups: present(cache.groups) };
+    return { scannedAt: c.at, groups: present(c.groups) };
   }
 
   /** Keep some files, trash the rest; a single kept file inherits favorite, albums and tags. Returns trashed ids. */
-  function resolve(keep, trash) {
+  async function resolve(keep, trash) {
     if (keep.length === 1) {
       const [k] = keep.map(Number);
       db.tx(() => {
@@ -71,7 +87,7 @@ export function duplicatesOf(ctx) {
     const trashed = [];
     for (const t of trash) {
       try {
-        lib.trash(t);
+        await lib.trash(t);
         trashed.push(t);
       } catch (e) {
         console.error(`duplicates: cannot trash ${t}:`, e?.message ?? e);
@@ -97,13 +113,13 @@ export function registerDuplicates(router, ctx) {
 
   router.add('GET', `${API}/duplicates`, async (req, res, _, url) => {
     const p = url.searchParams;
-    json(res, await dups.scan(SENSITIVITY[p.get('sensitivity')] ?? SENSITIVITY.normal, p.has('refresh')));
+    json(res, await dups.scan(SENSITIVITY[p.get('sensitivity')] ?? SENSITIVITY.normal, { refresh: p.has('refresh') }));
   });
 
   router.add('POST', `${API}/duplicates/resolve`, async (req, res) => {
     const { keep = [], trash = [] } = await readJson(req);
     if (!Array.isArray(keep) || !Array.isArray(trash) || !trash.length) throw badRequest('Nothing to trash');
-    json(res, { trashed: dups.resolve(keep, trash).length });
+    json(res, { trashed: (await dups.resolve(keep, trash)).length });
   });
 
   router.add('POST', `${API}/duplicates/dismiss`, async (req, res) => {

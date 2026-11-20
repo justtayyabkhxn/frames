@@ -15,7 +15,7 @@ const ALL_MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].flatMap(
 const MD = "CAST(strftime('%m%d', m.datetaken, 'unixepoch') AS INTEGER)";
 const SCOPE = 'FROM media m JOIN nodes n ON n.id = m.id WHERE m.livevideo = 0';
 const COLS = `n.id, n.name, n.size, n.favorite, m.w, m.h, m.datetaken, m.isvideo, m.video_duration,
-  EXISTS (SELECT 1 FROM album_files af WHERE af.fileid = n.id) AS in_album`;
+  n.id IN (SELECT fileid FROM album_files) AS in_album`;
 const NOT_KEPT = 'n.id NOT IN (SELECT value FROM json_each(:kept))';
 // Gallery's rule: screenshot-like names, or PNGs without a camera make/model
 const SCREENSHOT = `m.isvideo = 0 AND (n.name LIKE '%screenshot%' OR n.name LIKE '%screen shot%'
@@ -46,8 +46,11 @@ export function registerUtilities(router, ctx, A) {
 
   // Duplicates: Frames' lens groups at its "normal" SigLIP preset (0.03 cosine distance)
   const dupId = (g) => toUuid('stack', Math.min(...g.files.map((f) => f.fileid)));
-  const dupGroups = async () => (ctx.lens?.state === 'ready' ? (await dups.scan()).groups : []);
-  const findGroups = async (uuids) => (await dupGroups()).filter((g) => uuids.includes(dupId(g)));
+  // Reads rescan once the AI index changed (at most every 10 minutes); resolve and dismiss reuse the last scan, so
+  // the client's ids still match
+  const dupGroups = async (reuse = false) =>
+    ctx.lens?.state === 'ready' ? (await dups.scan(undefined, { reuse })).groups : [];
+  const findGroups = async (uuids) => (await dupGroups(true)).filter((g) => uuids.includes(dupId(g)));
 
   A.get('/duplicates', async () =>
     (await dupGroups()).map((g) => ({
@@ -59,20 +62,27 @@ export function registerUtilities(router, ctx, A) {
   A.post('/duplicates/resolve', async (req) => {
     const { groups = [] } = await readJson(req);
     const found = await findGroups(groups.map((g) => g.duplicateId));
-    return groups.map(({ duplicateId: id, keepAssetIds, trashAssetIds }) => {
+    const results = [];
+    for (const { duplicateId: id, keepAssetIds, trashAssetIds } of groups) {
       const g = found.find((x) => dupId(x) === id);
-      if (!g) return { id, success: false, error: 'not_found' };
+      if (!g) {
+        results.push({ id, success: false, error: 'not_found' });
+        continue;
+      }
       const inGroup = new Set(g.files.map((f) => f.fileid));
       const keep = ids(keepAssetIds).filter((n) => inGroup.has(n));
       const trash = ids(trashAssetIds).filter((n) => inGroup.has(n) && !keep.includes(n));
-      if (!keep.length) return { id, success: false, error: 'validation' };
+      if (!keep.length) results.push({ id, success: false, error: 'validation' });
       // Keeping every copy resolves the group without trashing anything
-      if (!trash.length) return (dups.dismiss([g.key]), { id, success: true });
-      const trashed = dups.resolve(keep, trash);
-      return trashed.length === trash.length
-        ? { id, success: true }
-        : { id, success: false, error: 'unknown', errorMessage: 'Some files could not be trashed' };
-    });
+      else if (!trash.length) results.push((dups.dismiss([g.key]), { id, success: true }));
+      else
+        results.push(
+          (await dups.resolve(keep, trash)).length === trash.length
+            ? { id, success: true }
+            : { id, success: false, error: 'unknown', errorMessage: 'Some files could not be trashed' },
+        );
+    }
+    return results;
   });
   const dismiss = async (uuids) => (dups.dismiss((await findGroups(uuids)).map((g) => g.key)), null);
   A.del('/duplicates', async (req) => dismiss((await readJson(req)).ids ?? []));
@@ -133,10 +143,15 @@ export function registerUtilities(router, ctx, A) {
     if (queue === 'blurry') return { where: '0', order: 'n.id', args: {} };
   };
 
-  /** Runs of BURST_MIN+ photos, each within BURST_GAP seconds of the previous one. */
+  /** Runs of BURST_MIN+ photos, each within BURST_GAP seconds of the previous one (dated by DateTimeOriginal only). */
   const bursts = () => {
     const rows = db
-      .prepare(`SELECT ${COLS} ${SCOPE} AND m.isvideo = 0 AND ${NOT_KEPT} ORDER BY m.datetaken, n.id`)
+      .prepare(
+        `SELECT ${COLS} ${SCOPE} AND m.isvideo = 0 AND ${NOT_KEPT}
+         AND substr(json_extract(m.exif, '$.DateTimeOriginal'), 1, 19)
+           = strftime('%Y:%m:%d %H:%M:%S', m.datetaken, 'unixepoch')
+         ORDER BY m.datetaken, n.id`,
+      )
       .all({ kept: JSON.stringify(keptOf('bursts')) });
     const out = [];
     let run = [];
@@ -218,7 +233,16 @@ export function registerUtilities(router, ctx, A) {
     };
   });
 
-  A.get('/cleanup/trash', () => db.q('SELECT count(*) AS count, coalesce(sum(size), 0) AS bytes FROM trash').get());
+  // A live photo's video (meta.still) is no item of its own while its photo is in the Bin; its bytes still count
+  A.get('/cleanup/trash', () =>
+    db
+      .q(
+        `SELECT count(*) FILTER (WHERE json_extract(meta, '$.still') IS NULL
+           OR json_extract(meta, '$.still') NOT IN (SELECT id FROM trash)) AS count,
+         coalesce(sum(size), 0) AS bytes FROM trash`,
+      )
+      .get(),
+  );
 
   A.get('/cleanup/rewind/:md', (req, { md }) => ({
     years: db
@@ -256,16 +280,16 @@ export function registerUtilities(router, ctx, A) {
         if (!skipped.some((s) => s.id === u)) skipped.push({ id: u, reason: 'not_found' });
         return false;
       });
-    const trashed = valid(trashIds).filter((u) => {
+    const trashed = [];
+    for (const u of valid(trashIds)) {
       try {
-        lib.trash(fromUuid(u, 'asset'));
-        return true;
+        await lib.trash(fromUuid(u, 'asset'));
+        trashed.push(u);
       } catch (e) {
         skipped.push({ id: u, reason: 'not_found' });
         console.error(`cleanup: cannot trash ${u}:`, e?.message ?? e);
-        return false;
       }
-    });
+    }
     const fav = valid(others('favoriteIds')).map((u) => fromUuid(u, 'asset'));
     const keep = [...new Set([...fav, ...valid(others('keepIds')).map((u) => fromUuid(u, 'asset'))])];
     for (const n of fav) db.q('UPDATE nodes SET favorite = 1 WHERE id = ?').run(n);

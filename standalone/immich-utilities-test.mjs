@@ -5,7 +5,7 @@ import { toUuid } from './lib/immich/ids.mjs';
 import { registerUtilities } from './lib/immich/utilities.mjs';
 
 let groups = [];
-const { api, media, db, lensCalls } = setup({
+const { api, media, db, ctx, lensCalls } = setup({
   register: (router, ctx, A) => registerUtilities(router, ctx, A),
   lensGet: (p) => (p.startsWith('/v1/duplicates') ? { groups } : {}),
 });
@@ -20,9 +20,16 @@ const big = media('big.mp4', '2021-05-04T10:00:00', { size: 200 * MB, video: tru
 const shot = media('Screenshot 2022-01-01.jpg', '2022-01-01T10:00:00', { size: 50 });
 const png = media('IMG_0001.PNG', '2022-01-02T10:00:00', { size: 60 });
 const camPng = media('scan.png', '2022-01-03T10:00:00', { size: 60, exif: { Make: 'Canon' } });
-const burst = [0, 1, 3].map((s) => media(`burst/${s}.jpg`, `2023-07-04T10:00:0${s}`, { size: 10 + s }));
-media('pair/1.jpg', '2023-07-05T10:00:00');
-media('pair/2.jpg', '2023-07-05T10:00:01');
+const camera = (rel, t, o = {}) =>
+  media(rel, t, { ...o, exif: { DateTimeOriginal: t.replace(/-/g, ':').replace('T', ' ') } });
+const burst = [0, 1, 3].map((s) => camera(`burst/${s}.jpg`, `2023-07-04T10:00:0${s}`, { size: 10 + s }));
+camera('pair/1.jpg', '2023-07-05T10:00:00');
+camera('pair/2.jpg', '2023-07-05T10:00:01');
+// Saved seconds apart without a camera date, or with a zeroed one (dated by file time): never a burst
+for (const s of [0, 1, 2]) {
+  media(`saved/${s}.jpg`, `2023-07-06T10:00:0${s}`);
+  media(`saved/zero${s}.jpg`, `2023-07-07T10:00:0${s}`, { exif: { DateTimeOriginal: '0000:00:00 00:00:00' } });
+}
 groups = [
   [a, b],
   [c, d],
@@ -68,6 +75,39 @@ await api('DELETE', `/api/duplicates/${g2.duplicateId}`);
 assert.deepEqual(await api('GET', '/api/duplicates'), []);
 assert.equal((await api('GET', '/api/cleanup/queues/duplicates/count')).count, 0);
 
+// Concurrent reads share one lens scan; reads rescan once the AI index changed and the scan is 10 min old;
+// resolve keeps the scan it was shown
+const scans = () => lensCalls.filter(([m, p]) => m === 'GET' && p.startsWith('/v1/duplicates')).length;
+const before = scans();
+const now = Date.now;
+let skew = 0;
+Date.now = () => now() + skew;
+groups = [[b, c, d]];
+ctx.indexer.status.ai.indexed = 1;
+await api('GET', '/api/duplicates');
+assert.equal(scans(), before);
+skew += 11 * 60_000;
+const [shown] = await Promise.all([
+  api('GET', '/api/duplicates'),
+  api('GET', '/api/cleanup/queues/duplicates/count'),
+  api('GET', '/api/cleanup/queues/duplicates'),
+]);
+assert.equal(scans(), before + 1);
+assert.deepEqual(shown[0].assets.map((x) => x.id).sort(), [U(b), U(c), U(d)].sort());
+groups = [];
+ctx.indexer.status.ai.indexed = 2;
+skew += 11 * 60_000;
+const keepAll = { duplicateId: shown[0].duplicateId, keepAssetIds: [U(b), U(c), U(d)], trashAssetIds: [] };
+assert.deepEqual(await api('POST', '/api/duplicates/resolve', { groups: [keepAll] }), [
+  { id: keepAll.duplicateId, success: true },
+]);
+assert.equal(scans(), before + 1);
+assert.deepEqual(await api('GET', '/api/duplicates'), []);
+skew += 11 * 60_000;
+await api('GET', '/api/duplicates');
+assert.equal(scans(), before + 2);
+Date.now = now;
+
 // Large files: largest first, minFileSize and size
 const large = await api('POST', '/api/search/large-assets?minFileSize=100&size=3');
 assert.deepEqual(
@@ -87,10 +127,16 @@ assert.deepEqual(
 const count = (q, qs = '') => api('GET', `/api/cleanup/queues/${q}/count${qs}`);
 assert.deepEqual(await count('space_hogs'), { count: 1, bytes: 200 * MB });
 assert.equal((await count('space_hogs', '?minSize=450&type=image')).count, 1);
+db.exec(
+  `INSERT INTO albums (id, name, created, updated) VALUES (1, 'A', 0, 0); INSERT INTO album_files VALUES (1, ${a}, 0)`,
+);
 const hogs = await api('GET', '/api/cleanup/queues/space_hogs?minSize=0&limit=2');
 assert.deepEqual(
-  hogs.items.map((x) => x.id),
-  [U(big), U(a)],
+  hogs.items.map((x) => [x.id, x.inAlbum]),
+  [
+    [U(big), false],
+    [U(a), true],
+  ],
 );
 assert.equal(hogs.items[0].type, 'VIDEO');
 assert.equal(hogs.items[0].fileSize, 200 * MB);

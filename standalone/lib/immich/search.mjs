@@ -48,27 +48,41 @@ export function registerSearch(router, ctx, A) {
     try {
       rows = db
         .prepare(
-          `SELECT p.fileid, e.name, e.other_names FROM places p JOIN planet e ON e.osm_id = p.osm_id
+          `SELECT p.fileid, p.osm_id FROM places p JOIN planet e ON e.osm_id = p.osm_id
            WHERE p.fileid IN (${sub}) ORDER BY p.fileid, e.admin_level DESC`,
         )
         .all(args);
     } catch {
       return out; // no planet tables until places are set up
     }
+    // Each place is translated once: its names JSON is large and repeats across every file there
+    const names = new Map();
+    const nameOf = (id) =>
+      names.get(id) ?? names.set(id, tr(db.q('SELECT name, other_names FROM planet WHERE osm_id = ?').get(id))).get(id);
     for (const r of rows) {
       const a = out.get(r.fileid) ?? out.set(r.fileid, []).get(r.fileid);
-      const n = tr(r);
+      const n = nameOf(r.osm_id);
       if (a.at(-1) !== n) a.push(n);
     }
     return out;
   }
 
-  /** Gallery's search filters -> { from, args } over media m / nodes n; `drop` skips some filters (facets). */
-  function where(q, drop = [], scope = '', scopeArgs = {}) {
+  /** Ids (JSON) of the files `sub` selects whose address matches p's values for `keys`. */
+  const addrIds = (p, keys, sub, args) =>
+    JSON.stringify(
+      [...addresses(sub, args)].filter(([, a]) => keys.every((k) => split(a)[k] === p.get(k))).map(([id]) => id),
+    );
+
+  /**
+   * Gallery's search filters -> { from, args } over media m / nodes n; `drop` skips some filters (facets).
+   * `memo` (one per request) matches each set of place filters once over the whole scope instead of per call.
+   */
+  function where(q, drop = [], scope = '', scopeArgs = {}, memo) {
     const p = new URLSearchParams();
     for (const [k, v] of q) if (!drop.includes(k)) p.append(k, k === 'personIds' ? v.replace(/^person:/, '') : v);
     if (p.has('mediaType')) p.set('type', p.get('mediaType'));
-    const { f, from } = assetFilter(ctx, p);
+    // Places are matched below on translated names; assetFilter's SQL match would re-parse every place's names
+    const { f, from } = assetFilter(ctx, new URLSearchParams([...p].filter(([k]) => !ADDR.includes(k))));
     const args = { ...f.args, ...scopeArgs };
     const w = [];
     const add = (sql, a = {}) => (w.push(sql), Object.assign(args, a));
@@ -86,20 +100,20 @@ export function registerSearch(router, ctx, A) {
     const addr = ADDR.filter((k) => p.get(k));
     if (addr.length) {
       // ponytail: address filters resolve in JS over all candidates; an SQL join on planet if libraries get huge
-      const ok = [...addresses(`SELECT n.id ${sql}`, args)]
-        .filter(([, a]) => addr.every((k) => split(a)[k] === p.get(k)))
-        .map(([id]) => id);
+      const key = addr.join();
+      const inScope = `SELECT n.id FROM media m JOIN nodes n ON n.id = m.id WHERE 1${scope}`;
+      if (memo && !memo.has(key)) memo.set(key, addrIds(p, addr, inScope, scopeArgs));
+      args.qaddr = memo?.get(key) ?? addrIds(p, addr, `SELECT n.id ${sql}`, args);
       sql += ' AND n.id IN (SELECT value FROM json_each(:qaddr))';
-      args.qaddr = JSON.stringify(ok);
     }
     return { from: sql, args };
   }
 
   const all = (w, sql) => db.prepare(sql(w.from)).all(w.args);
-  const suggest = (q, type, scope, scopeArgs) => {
+  const suggest = (q, type, scope, scopeArgs, memo) => {
     const [src, drop] = SUGGEST[type] ?? [];
     if (!src) throw badRequest(`Unknown suggestion type ${type}`);
-    const w = where(q, drop, scope, scopeArgs);
+    const w = where(q, drop, scope, scopeArgs, memo);
     if (ADDR.includes(src))
       return [...new Set([...addresses(`SELECT n.id ${w.from}`, w.args).values()].map((a) => split(a)[src]))]
         .filter(Boolean)
@@ -109,7 +123,8 @@ export function registerSearch(router, ctx, A) {
 
   /** Filter panel facets; each one is narrowed by every active filter except its own. */
   function facets(q, scope = '', scopeArgs = {}) {
-    const w = (drop) => where(q, drop, scope, scopeArgs);
+    const memo = new Map();
+    const w = (drop) => where(q, drop, scope, scopeArgs, memo);
     const exists = (drop, cond) => all(w(drop), (f) => `SELECT 1 ${f} AND ${cond} LIMIT 1`).length > 0;
     const people = all(
       w(['personIds', 'personId']),
@@ -119,8 +134,8 @@ export function registerSearch(router, ctx, A) {
     );
     const album = 'n.id IN (SELECT fileid FROM album_files)';
     return {
-      countries: suggest(q, 'country', scope, scopeArgs),
-      cameraMakes: suggest(q, 'camera-make', scope, scopeArgs),
+      countries: suggest(q, 'country', scope, scopeArgs, memo),
+      cameraMakes: suggest(q, 'camera-make', scope, scopeArgs, memo),
       people: people.filter((r) => r.name).map((r) => ({ id: toUuid('person', r.id), name: r.name })),
       hasUnnamedPeople: people.some((r) => !r.name),
       tags: all(
@@ -177,11 +192,7 @@ export function registerSearch(router, ctx, A) {
     if (ctx.lens?.state !== 'ready') throw new HttpError(503, 'Smart search is not available');
     const text = String(b.query ?? '').trim();
     if (!text) throw badRequest('Search text must not be empty');
-    const folders = db
-      .q('SELECT id FROM nodes WHERE dir = 1')
-      .all()
-      .map((r) => r.id);
-    const { hits = [] } = await ctx.lens.post('/v1/search', { text, folders, limit: 500 }, SEARCH_TIMEOUT);
+    const { hits = [] } = await ctx.lens.post('/v1/search', { text, limit: 500 }, SEARCH_TIMEOUT);
     return JSON.stringify(hits.map((h) => Number(h.fileid)));
   }
   const HITS = ' AND n.id IN (SELECT value FROM json_each(:qhits))';
