@@ -167,11 +167,12 @@ async function apply(kind: 'move' | 'stay') {
         ? { move: faces.map((f) => ({ faceid: f.faceid, to: f.suspected })) }
         : { stay: faces.map((f) => f.faceid) };
     await axios.post(generateUrl('/apps/memories/api/faces/cleanup/apply'), body);
-    p.faces = p.faces.filter((f) => !picked.value.has(f.faceid));
+    const sent = new Set(faces.map((f) => f.faceid));
+    p.faces = p.faces.filter((f) => !sent.has(f.faceid));
     if (!p.faces.length) {
       people.value = people.value.filter((x) => x !== p);
       select(people.value[0] ?? null);
-    } else picked.value = new Set();
+    } else select(selected.value); // the grid shrank: clear the picks and the Shift-click anchor
     utils.showSuccess(
       kind === 'move'
         ? n('memories', 'Moved {n} face', 'Moved {n} faces', faces.length, { n: faces.length })

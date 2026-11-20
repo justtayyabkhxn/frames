@@ -27,6 +27,7 @@
           bind:checked={configToEdit.trash.enabled}
         />
 
+        {#if false}
         <hr />
 
         <SettingInputField
@@ -38,6 +39,7 @@
           disabled={disabled || !configToEdit.trash.enabled}
           isEdited={configToEdit.trash.days !== config.trash.days}
         />
+        {/if}
 
         <SettingButtonsRow bind:configToEdit keys={['trash']} {disabled} />
       </div>

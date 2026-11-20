@@ -1,7 +1,7 @@
 <!-- Frames' live activity pill (top bar): library scan and photo reading, and what the AI engine is doing right now. -->
 <script lang="ts">
   import { Icon } from '@immich/ui';
-  import { mdiCheck, mdiFaceRecognition, mdiFolderSearchOutline, mdiImageSearchOutline, mdiMapMarkerOutline, mdiRefresh, mdiShimmer } from '@mdi/js';
+  import { mdiAlertCircleOutline, mdiCheck, mdiFaceRecognition, mdiFolderSearchOutline, mdiImageSearchOutline, mdiMapMarkerOutline, mdiRefresh, mdiShimmer } from '@mdi/js';
   import { onDestroy, onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
@@ -11,9 +11,10 @@
     done: number;
     total: number;
     count: number;
+    error?: string;
     ai?: { state: string; stage?: string | null; queued?: number; indexed?: number; faces?: number; error?: string };
   };
-  type Item = { icon: string; text: string; detail?: string; pct?: number };
+  type Item = { icon: string; text: string; detail?: string; pct?: number; error?: boolean };
 
   const AI_STAGE: Record<string, [string, string]> = {
     reading: [mdiImageSearchOutline, 'AI: reading photos'],
@@ -42,6 +43,7 @@
         detail: `${n(s.done)} / ${n(s.total)}`,
         pct: s.total ? s.done / s.total : 0,
       });
+    if (s.error) out.push({ icon: mdiAlertCircleOutline, text: 'Indexing stopped', detail: s.error, error: true });
     const ai = s.ai;
     if (ai?.state === 'starting') out.push({ icon: mdiShimmer, text: 'AI engine starting' });
     if (ai?.state === 'indexing') {
@@ -49,9 +51,11 @@
       // The AI's queue only holds what it was handed so far, so "left" would understate: show what is done
       out.push({ icon, text, detail: `${n(ai.indexed)} done · ${n(ai.faces)} faces` });
     }
+    if (ai?.state === 'error')
+      out.push({ icon: mdiAlertCircleOutline, text: 'AI engine stopped', detail: ai.error, error: true });
     return out;
   });
-  const busy = $derived(items.length > 0);
+  const busy = $derived(items.some((item) => !item.error));
   const fresh = $derived(status && loadedCount !== undefined ? status.count - loadedCount : 0);
 
   async function poll() {
@@ -63,7 +67,7 @@
           const wasBusy = busy;
           status = await res.json();
           loadedCount ??= status!.count;
-          if (wasBusy && !busy) {
+          if (wasBusy && !items.length) {
             doneFlash = true;
             clearTimeout(flashTimer);
             flashTimer = setTimeout(() => (doneFlash = false), 5000);
@@ -84,7 +88,7 @@
   });
 </script>
 
-{#if busy || doneFlash || fresh > 0}
+{#if items.length || doneFlash || fresh > 0}
   <div
     transition:fade={{ duration: 150 }}
     role="status"
@@ -93,8 +97,8 @@
   >
     {#each items as item, i (item.text)}
       {#if i > 0}<span class="h-5 w-px shrink-0 bg-primary/25"></span>{/if}
-      <span class="flex min-w-0 items-center gap-2" title="{item.text}{item.detail ? ` · ${item.detail}` : ''}">
-        <Icon icon={item.icon} size="18" class="shrink-0 motion-safe:animate-pulse" />
+      <span class="flex min-w-0 items-center gap-2" class:text-danger={item.error} title="{item.text}{item.detail ? ` · ${item.detail}` : ''}">
+        <Icon icon={item.icon} size="18" class="shrink-0 {item.error ? '' : 'motion-safe:animate-pulse'}" />
         <span class="hidden truncate font-medium lg:inline">{item.text}</span>
         {#if item.detail}<span class="truncate tabular-nums opacity-80">{item.detail}</span>{/if}
         {#if item.pct !== undefined}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { Button, toastManager } from '@immich/ui';
+  import { Button, modalManager, toastManager } from '@immich/ui';
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
@@ -48,11 +48,14 @@
     }, 'Could not import');
   const importSaved = (name: string) => restore(async () => ({ url: `/api/frames/import?name=${encodeURIComponent(name)}` }));
   const importFile = (file: File) => restore(async () => ({ url: '/api/frames/import', text: await file.text() }));
-  const remove = (name: string) =>
-    run(async () => {
+  const remove = async (name: string) => {
+    const prompt = `${name} will be deleted permanently.`;
+    if (!(await modalManager.showDialog({ title: 'Delete export?', prompt, confirmText: 'Delete' }))) return;
+    await run(async () => {
       await call('DELETE', `/api/frames/exports/${encodeURIComponent(name)}`);
       await load();
     }, 'Could not delete');
+  };
 
   onMount(load);
 </script>

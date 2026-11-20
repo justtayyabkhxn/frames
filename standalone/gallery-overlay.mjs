@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const SETTINGS_LIST = 'web/src/routes/(user)/user-settings/UserSettingsList.svelte';
 const EDITS = [
-  // Upload: header button, drag-and-drop overlay, upload panel, empty-state click, command palette, album action
+  // Upload: header button, drag-and-drop overlay, upload panel, empty-state click, command palette, album/stack actions
   [
     'web/src/lib/components/layouts/UserPageLayout.svelte',
     '<NavigationBar onUploadClick={() => openFileUploadDialog()} ',
@@ -36,6 +36,11 @@ const EDITS = [
     'web/src/lib/services/album.service.ts',
     `    icon: mdiUpload,\n    onAction:`,
     `    icon: mdiUpload,\n    $if: () => false,\n    onAction:`,
+  ],
+  [
+    'web/src/lib/services/stack.service.ts',
+    '    icon: mdiUploadMultiple,\n    $if: () => isAssetOwner,',
+    '    icon: mdiUploadMultiple,\n    $if: () => false,',
   ],
   // Safety net: no code path can open a file picker or send files
   [
@@ -120,6 +125,24 @@ const EDITS = [
     '{#if false}\n<SettingAccordion\n  icon={mdiBellOutline}',
   ],
   [SETTINGS_LIST, '  <SharingSettings />\n</SettingAccordion>', '  <SharingSettings />\n</SettingAccordion>\n{/if}'],
+  // The Bin keeps items until it is emptied: no "deleted after N days"
+  [
+    'web/src/routes/(user)/trash/[[photos=photos]]/[[assetId=id]]/+page.svelte',
+    `{$t('trashed_items_will_be_permanently_deleted_after', {
+          values: { days: config.trash.days },
+        })}`,
+    'Trashed items stay here until you empty the trash.',
+  ],
+  [
+    'web/src/routes/admin/system-settings/TrashSettings.svelte',
+    '        <hr />\n',
+    '        {#if false}\n        <hr />\n',
+  ],
+  [
+    'web/src/routes/admin/system-settings/TrashSettings.svelte',
+    '          isEdited={configToEdit.trash.days !== config.trash.days}\n        />\n',
+    '          isEdited={configToEdit.trash.days !== config.trash.days}\n        />\n        {/if}\n',
+  ],
   // No locked folder (Frames has no PIN-protected area)
   [
     'web/src/lib/components/shared-components/side-bar/UserSidebar.svelte',

@@ -159,15 +159,17 @@ const toPhoto = (f: Face): IPhoto => ({
 const photoUrl = (f: Face) => utils.getPreviewUrl({ photo: toPhoto(f), msize: 1024 });
 
 async function load() {
+  const p = person.value;
   data.value = null;
-  if (!person.value || /^\d+$/.test(person.value)) return; // named people only
+  if (!p || /^\d+$/.test(p)) return; // named people only
   try {
     const snooze = JSON.parse(localStorage.getItem(snoozeKey()) ?? 'null');
     const res = await axios.get<Data>(url(''));
+    if (p !== person.value) return; // the user moved on to another person meanwhile
     data.value = res.data;
     snoozed.value = !!snooze && snooze.until > Date.now() && res.data.total <= snooze.count;
   } catch {
-    data.value = null; // AI engine off: no banner
+    // AI engine off: no banner
   }
   await nextTick();
   emit('load');
@@ -277,7 +279,7 @@ watch(person, load, { immediate: true });
 .sugg-modal {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  z-index: 2005; // above nc-header, below the viewer that 'Open photo' shows
   display: flex;
   align-items: center;
   justify-content: center;

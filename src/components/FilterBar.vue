@@ -267,7 +267,8 @@ async function loadFacets() {
   }
 }
 
-watch([open, active], loadFacets, { immediate: true });
+// By value: every navigation (each viewer slide changes the hash) recomputes `active` as a new object
+watch(() => JSON.stringify([open.value, route.path, active.value]), loadFacets, { immediate: true });
 watch(open, async (isOpen) => {
   if (isOpen) {
     await nextTick();

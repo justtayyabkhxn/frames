@@ -59,7 +59,7 @@ export const getStackActions = (
   const AddUploads: ActionItem = {
     title: $t('add_upload_to_stack', { values: { isStack: !!stack } }),
     icon: mdiUploadMultiple,
-    $if: () => isAssetOwner,
+    $if: () => false,
     onAction: () => handleAddUploadToStack(stack, asset),
   };
 

@@ -1374,7 +1374,7 @@ function keydown(e: KeyboardEvent) {
   }
 
   const photo = currentPhoto.value;
-  if (/^[0-5]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && photo && !photo.isvideo) {
+  if (/^[0-5]$/.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && photo && !photo.isvideo) {
     setRating(photo.fileid, Number(e.key));
   }
 }

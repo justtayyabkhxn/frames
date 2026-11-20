@@ -226,10 +226,19 @@ async function load(refresh: boolean) {
   }
 }
 
-/** Drop the current group and stay at the same position. */
-function advance() {
-  groups.value.splice(index.value, 1);
-  go(index.value);
+/** Drop a resolved group; the user may have moved to another group while it was resolving. */
+function drop(g: Group) {
+  const i = groups.value.indexOf(g);
+  if (i < 0) return;
+  groups.value.splice(i, 1);
+  if (i < index.value) index.value--;
+  else if (i === index.value) go(i);
+}
+
+/** Some files could not be trashed: say so and show what is left. */
+function trashFailed() {
+  utils.showError(t('memories', 'Some photos could not be moved to the trash. Are they open in another app?'));
+  return load(false);
 }
 
 async function resolve() {
@@ -240,10 +249,11 @@ async function resolve() {
   try {
     if (!trash.length) await axios.post(url('/dismiss'), { keys: [g.key] });
     else {
-      await axios.post(url('/resolve'), { keep: [...keep.value], trash });
+      const { data } = await axios.post<{ trashed: number }>(url('/resolve'), { keep: [...keep.value], trash });
+      if (data.trashed < trash.length) return void trashFailed();
       utils.bus.emit('memories:timeline:deleted', g.files.filter((f) => trash.includes(f.fileid)).map(toPhoto));
     }
-    advance();
+    drop(g);
   } catch (e: any) {
     utils.showError(e?.response?.data?.message ?? String(e));
   } finally {
@@ -273,11 +283,14 @@ async function dedupeAll() {
   )
     return;
   busy.value = true;
+  let failed = 0;
   for (const g of [...groups.value]) {
     const trash = g.files.map((f) => f.fileid).filter((id) => id !== g.keep);
-    await axios.post(url('/resolve'), { keep: [g.keep], trash }).catch(() => null);
+    const res = await axios.post<{ trashed: number }>(url('/resolve'), { keep: [g.keep], trash }).catch(() => null);
+    failed += trash.length - (res?.data.trashed ?? 0);
   }
   busy.value = false;
+  if (failed) return void trashFailed();
   groups.value = [];
 }
 

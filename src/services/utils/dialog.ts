@@ -202,7 +202,7 @@ export const dialogs = {
   moveToTrash: (count: number) =>
     confirmDestructive({
       title: n('memories', 'Move {count} item to trash?', 'Move {count} items to trash?', count, { count }),
-      message: t('memories', 'Files in trash may be automatically deleted after a fixed period of time.'),
+      message: t('memories', 'Trashed items stay in the trash until you empty it.'),
     }),
 
   removeFromAlbum: (count: number) =>
