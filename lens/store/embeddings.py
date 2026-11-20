@@ -22,6 +22,7 @@ from store.base import (
 log = logging.getLogger("lens.store")
 
 FAILURE_KIND = "lens_failure"
+META_KIND = "lens_meta"
 RETRY_INITIAL = 60 * 60
 RETRY_MAX = 90 * 24 * 60 * 60
 
@@ -125,14 +126,15 @@ class EmbeddingStore(FileStore):
         await self.client.upsert(self.collection, points=structs, wait=True)
         self._track(structs)
 
-    async def search(self, vector, folders, limit, osm_ids=None):
-        """Nearest image vectors scoped to folders, low scores dropped, score desc."""
+    async def search(self, vector, folders, limit, osm_ids=None, exclude=()):
+        """Nearest image vectors in folders (all when empty) minus excluded ones, low scores dropped, score desc."""
 
-        # Sentinel has no parent_id, so the filter excludes it automatically.
-        must = [models.FieldCondition(
-            key="parent_id",
-            match=models.MatchAny(any=folders),
-        )]
+        # Embedded Qdrant tests each folder of a filter on every point: an exclusion list stays short.
+        must = [models.FieldCondition(key="parent_id", match=models.MatchAny(any=folders))] if folders else []
+        must_not = [models.FieldCondition(key="kind", match=models.MatchAny(any=[FAILURE_KIND, META_KIND]))]
+
+        if exclude:
+            must_not.append(models.FieldCondition(key="parent_id", match=models.MatchAny(any=exclude)))
 
         if osm_ids:
             must.append(models.FieldCondition(
@@ -143,10 +145,7 @@ class EmbeddingStore(FileStore):
         res = await self.client.query_points(
             collection_name=self.collection,
             query=vector,
-            query_filter=models.Filter(
-                must=must,
-                must_not=[models.FieldCondition(key="kind", match=models.MatchValue(value=FAILURE_KIND))],
-            ),
+            query_filter=models.Filter(must=must, must_not=must_not),
             limit=limit,
         )
 
@@ -214,7 +213,7 @@ class EmbeddingStore(FileStore):
         """Sentinel payload describing the current embedding space."""
 
         return {
-            "kind": "lens_meta",
+            "kind": META_KIND,
             "embedding": {
                 "id": config.embedding.model_id,
                 "revision": config.embedding.model_revision,

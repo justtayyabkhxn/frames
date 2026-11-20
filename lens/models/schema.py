@@ -12,7 +12,7 @@ import torch
 from huggingface_hub import snapshot_download
 
 from config import config
-from models.common import inference_sem
+from models.common import inference_sem, with_threads
 
 log = logging.getLogger("lens.schema")
 
@@ -173,7 +173,7 @@ class SchemaModel:
         """Serialize extraction through the shared semaphore."""
 
         async with inference_sem:
-            return await asyncio.to_thread(self.extract, text)
+            return await asyncio.to_thread(with_threads, self.extract, text)
 
     def device(self) -> str:
         """Resolved device, or 'pending' before load."""

@@ -12,7 +12,7 @@ from huggingface_hub import snapshot_download
 from PIL import Image
 
 from config import config
-from models.common import inference_sem
+from models.common import inference_sem, with_threads
 
 pillow_heif.register_heif_opener()
 
@@ -214,19 +214,19 @@ class EmbeddingModel:
         """Serialize image inference through the global semaphore."""
 
         async with inference_sem:
-            return await asyncio.to_thread(self.embed_image, data)
+            return await asyncio.to_thread(with_threads, self.embed_image, data)
 
     async def embed_pil_images_async(self, images: list[Image.Image]) -> list[list[float]]:
         """Serialize one batched image inference through the global semaphore."""
 
         async with inference_sem:
-            return await asyncio.to_thread(self.embed_pil_images, images)
+            return await asyncio.to_thread(with_threads, self.embed_pil_images, images)
 
     async def embed_text_async(self, text: str) -> list[float]:
         """Serialize text inference through the global semaphore."""
 
         async with inference_sem:
-            return await asyncio.to_thread(self.embed_text, text)
+            return await asyncio.to_thread(with_threads, self.embed_text, text)
 
     def dim(self) -> int:
         """Embedding dim D (0 until loaded)."""

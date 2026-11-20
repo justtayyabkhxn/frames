@@ -93,20 +93,18 @@ class PlacesStore(FileStore):
         await self.upsert_many(points)
         await self._delete_stale(fileids, [place_point_id(p.fileid, p.osm_id) for p in points])
 
-    async def search(self, vector, folders, limit):
-        """Nearest per-(file, place) address embeddings in folders, one hit per osm_id."""
+    async def search(self, vector, folders, limit, exclude=()):
+        """Nearest per-(file, place) address embeddings in folders (all when empty) minus excluded, one per osm_id."""
 
-        # Sentinel has no parent_id, so the filter excludes it automatically.
-        filtr = models.Filter(must=[models.FieldCondition(
-            key="parent_id",
-            match=models.MatchAny(any=folders),
-        )])
+        # Sentinel has no osm_id, so grouping leaves it out; no filter at all spares a test per point.
+        must = [models.FieldCondition(key="parent_id", match=models.MatchAny(any=folders))] if folders else None
+        must_not = [models.FieldCondition(key="parent_id", match=models.MatchAny(any=exclude))] if exclude else None
 
         res = await self.client.query_points_groups(
             collection_name=self.collection,
             group_by="osm_id",
             query=vector,
-            query_filter=filtr,
+            query_filter=models.Filter(must=must, must_not=must_not) if must or must_not else None,
             limit=limit,
             group_size=1,
         )

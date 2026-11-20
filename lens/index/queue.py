@@ -1,9 +1,12 @@
 """Bounded index queue with queued-only dedupe and stats."""
 
 import asyncio
+import logging
 
 from config import config
 from index import adapt
+
+log = logging.getLogger("lens.queue")
 
 
 class IndexQueue:
@@ -18,9 +21,13 @@ class IndexQueue:
         self.indexed_total = 0
         self.failed_total = 0
         self.deferred_total = 0
+        # Fileids enqueued since the scanner last fetched the catalog, which cannot list them yet.
+        self.recent = set()
 
     def enqueue(self, fileid, parent_id):
         """Refresh queued entry or append; raise asyncio.QueueFull when full."""
+
+        self.recent.add(fileid)
 
         if fileid in self._queued:
             self._queued[fileid] = parent_id
@@ -114,16 +121,6 @@ class IndexQueue:
             if fileid in pending:
                 pending[fileid] = parent_id
 
-    def fileids_in_range(self, start, end):
-        """Pending fileids in a scan range, including files without stored embeddings."""
-
-        pending = self._queued.keys() | self.in_flight.keys()
-
-        return {
-            fileid for fileid in pending
-            if fileid >= start and (end is None or fileid <= end)
-        }
-
     @property
     def depth(self):
         """Current queue length."""
@@ -151,4 +148,10 @@ class IndexQueue:
                         self._queue.task_done()
 
                 if active:
-                    await handle_batch(active)
+                    try:
+                        await handle_batch(active)
+                    except Exception:
+                        log.exception("index batch failed")
+                        for fileid, _ in active:
+                            if fileid in self.in_flight:
+                                self.done(fileid, ok=False)

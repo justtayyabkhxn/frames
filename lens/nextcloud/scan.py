@@ -4,7 +4,7 @@ import httpx
 from pydantic import BaseModel, Field, model_validator
 
 from config import config
-from nextcloud.client import HEADERS, TIMEOUT, cookie_jar
+from nextcloud.client import HEADERS, SSL, TIMEOUT, TRUST_ENV, cookie_jar
 
 
 class ScanFile(BaseModel):
@@ -15,6 +15,8 @@ class ScanFile(BaseModel):
     mtime: int
     etag: str
     isvideo: bool
+    # The file's places, when the catalog sends them: a location edit keeps the mtime.
+    osm_ids: list[int] | None = None
 
 
 class ScanBatch(BaseModel):
@@ -56,6 +58,8 @@ async def fetch_scan_batch() -> ScanBatch:
         auth=(config.nc_user, config.nc_token),
         cookies=cookie_jar,
         headers=HEADERS,
+        verify=SSL,
+        trust_env=TRUST_ENV,
     ) as client:
         response = await client.post(url)
         response.raise_for_status()

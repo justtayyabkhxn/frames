@@ -1,5 +1,6 @@
 """Shared Qdrant file operations, compatibility guards, and payload indexes."""
 
+import asyncio
 import logging
 import sqlite3
 
@@ -15,7 +16,10 @@ META_ID = 0
 # Index builds on large collections take a while; the client default (5s) trips.
 PAYLOAD_INDEX_TIMEOUT = 120
 
-SYNC_FIELDS = ["fileid", "parent_id", "mtime", "etag", "kind", "stage", "retry_at", "face_version", "video_faces", "mimetype"]
+SYNC_FIELDS = [
+    "fileid", "parent_id", "mtime", "etag", "kind", "stage", "retry_at", "face_version", "video_faces", "mimetype",
+    "osm_ids",
+]
 PAGE = 1000
 
 
@@ -90,13 +94,13 @@ class FileStore:
 
         return self._scroll(models.Filter(must=[condition]))
 
-    def scroll_files(self, fileids: list[int]):
+    def scroll_files(self, fileids: list[int], with_payload=SYNC_FIELDS, with_vectors=False):
         """Yield sync payloads for explicit fileids, including every derived point."""
 
         if self._files is not None:
-            return self._retrieve(fileids)
+            return self._retrieve(fileids, with_payload, with_vectors)
 
-        return self._scroll(self._file_filter(fileids))
+        return self._scroll(self._file_filter(fileids), with_payload, with_vectors)
 
     def all_points(self, with_payload=True, with_vectors=False):
         """Yield every file point (never the metadata sentinel)."""
@@ -114,6 +118,10 @@ class FileStore:
         ids = self._points_of(fileids)
 
         for i in range(0, len(ids), PAGE):
+            if i:
+                # Embedded Qdrant answers synchronously: let other requests in between pages.
+                await asyncio.sleep(0)
+
             for point in await self.client.retrieve(
                 collection_name=self.collection,
                 ids=ids[i : i + PAGE],

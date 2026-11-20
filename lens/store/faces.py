@@ -210,8 +210,11 @@ class FacesStore(FileStore):
         ][:limit]
 
     async def assign_faces(self, pairs: list[tuple[str, int]]):
-        """Move face points to new clusters; owner untouched (same-owner moves only)."""
+        """Move face points to new clusters; owner untouched (same-owner moves only). Removed faces are skipped."""
 
+        ids = [point_id for point_id, _ in pairs]
+        held = {str(p.id) for p in await self.client.retrieve(self.collection, ids=ids, with_payload=False)}
+        pairs = [(point_id, cluster_id) for point_id, cluster_id in pairs if point_id in held]
         by_cluster: dict[int, list] = {}
 
         for point_id, cluster_id in pairs:

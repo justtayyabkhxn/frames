@@ -104,6 +104,13 @@ Lint:
 make lint
 ```
 
+Regression checks (embedded Qdrant and fake models, so no downloads; in Frames
+use `tools\python\python.exe lens\test.py`):
+
+```bash
+.venv/bin/python test.py
+```
+
 Style: short docstrings on every module/function, blank line after each
 docstring, blank lines between logical blocks, keep it flat. Calls that
 don't fit on one line break with one argument per line, naming positional

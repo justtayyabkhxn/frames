@@ -2,7 +2,7 @@
 
 import numpy as np
 
-BLOCK = 2048
+BLOCK = 256
 
 
 def group_duplicates(ids: list[int], vectors: np.ndarray, max_distance: float) -> list[list[int]]:

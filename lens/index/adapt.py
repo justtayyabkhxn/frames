@@ -4,9 +4,9 @@ import logging
 import os
 
 import psutil
-import torch
 
 from config import config
+from models import common
 
 log = logging.getLogger("lens.adapt")
 
@@ -35,9 +35,7 @@ def plan() -> int:
     global _last, _others
     sample = max(0.0, psutil.cpu_percent(None) - _proc.cpu_percent(None) / _cpus) / 100
     _others = 0.7 * _others + 0.3 * sample
-    threads = max(2, min(_cpus - 1, round(_cpus * (1 - _others)) - 1))
-    if threads != torch.get_num_threads():
-        torch.set_num_threads(threads)
+    threads = common.threads = max(2, min(_cpus - 1, round(_cpus * (1 - _others)) - 1))
 
     if (batch, threads) != _last:
         log.info(

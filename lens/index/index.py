@@ -190,6 +190,9 @@ class Indexer:
                     meta = files[fileid]
                     if collection is self.store.embedding:
                         missing.discard(fileid)
+                        # A location edit keeps the mtime: only the places need redoing.
+                        if set(payload.get("osm_ids") or ()) != {place.osm_id for place in meta.places}:
+                            places.add(fileid)
                     if payload.get("mtime") != meta.mtime or (
                         collection is self.store.embedding and faces_stale(payload)
                     ):
@@ -288,6 +291,7 @@ class Indexer:
             fileids=[fileid],
             points=points,
         )
+        await self.store.embedding.set_file_payload([fileid], {"osm_ids": [place.osm_id for place in metadata.places]})
 
     async def _discard_missing(self, fileid):
         """A late enqueue for a deleted file must not recreate a failure marker."""

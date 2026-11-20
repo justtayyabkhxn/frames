@@ -49,11 +49,12 @@ async def match_places(
     sentence_model: "SentenceModel",
     store: "Store",
     folders: list[int],
+    exclude=(),
 ) -> list[int] | None:
-    """osm_ids of top places matching the query in folders; None = visual fallback."""
+    """osm_ids of top places matching the query in folders (all when empty) minus excluded; None = visual fallback."""
 
     query = await sentence_model.embed_query_async(text)
-    hits = await store.places.search(query, folders=folders, limit=config.places.top_k)
+    hits = await store.places.search(query, folders=folders, exclude=exclude, limit=config.places.top_k)
 
     if not hits:
         return None

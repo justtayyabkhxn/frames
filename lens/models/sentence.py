@@ -11,7 +11,7 @@ import torch
 from huggingface_hub import snapshot_download
 
 from config import config
-from models.common import inference_sem
+from models.common import inference_sem, with_threads
 
 log = logging.getLogger("lens.sentence")
 
@@ -162,13 +162,13 @@ class SentenceModel:
         """Serialize passage inference through the shared semaphore."""
 
         async with inference_sem:
-            return await asyncio.to_thread(self.embed_passages, texts)
+            return await asyncio.to_thread(with_threads, self.embed_passages, texts)
 
     async def embed_query_async(self, text: str) -> list[float]:
         """Serialize query inference through the shared semaphore."""
 
         async with inference_sem:
-            return await asyncio.to_thread(self.embed_query, text)
+            return await asyncio.to_thread(with_threads, self.embed_query, text)
 
     def dim(self) -> int:
         """Sentence dim D (0 until loaded)."""

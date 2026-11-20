@@ -4,7 +4,7 @@ import asyncio
 
 import numpy as np
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from config import config
 from process.face_review import audit, suggest
@@ -64,7 +64,7 @@ async def _faces_matrix():
     async for point in store.all_points(with_payload=["cluster_id"], with_vectors=True):
         ids.append(str(point.id))
         clusters.append(int(point.payload.get("cluster_id") or 0))
-        vectors.append(point.vector)
+        vectors.append(np.asarray(point.vector, dtype=np.float32))
 
     dim = store.dim or 1
     matrix = np.array(vectors, dtype=np.float32).reshape(len(vectors), -1 if vectors else dim)
@@ -94,9 +94,11 @@ async def suggestions(body: SuggestRequest):
 
 
 class AuditRequest(BaseModel):
-    """Faces the user already confirmed where they are."""
+    """Faces the user already confirmed where they are, and the scan's neighbour distance and vote minimum."""
 
     exclude: list[str] = []
+    max_distance: float = Field(default=0.5, gt=0, le=2)
+    min_faces: int = Field(default=3, ge=1)
 
 
 @router.post("/v1/faces/audit")
@@ -105,7 +107,9 @@ async def audit_faces(body: AuditRequest):
 
     require_ready()
     ids, clusters, vectors = await _faces_matrix()
-    flagged = await asyncio.to_thread(audit, vectors, clusters)
+    flagged = await asyncio.to_thread(
+        audit, vectors, clusters, max_distance=body.max_distance, min_faces=body.min_faces
+    )
     skip = set(body.exclude)
 
     return {

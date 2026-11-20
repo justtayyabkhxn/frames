@@ -2,7 +2,7 @@
 
 import numpy as np
 
-BLOCK = 2048
+BLOCK = 256
 
 
 def suggest(vectors, clusters, person, exclude, samples=20, min_distance=0.5, max_distance=0.7):

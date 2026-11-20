@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from process.geo import match_places, split_query
@@ -15,10 +15,11 @@ router = APIRouter()
 
 
 class SearchRequest(BaseModel):
-    """Text query scoped to parent folders."""
+    """Text query in parent folders (every folder when empty), minus excluded folders."""
 
     text: str
-    folders: list[int]
+    folders: list[int] = []
+    exclude: list[int] = []
     limit: int = Field(default=50, gt=0)
 
 
@@ -27,12 +28,6 @@ async def search(body: SearchRequest):
     """Split search: geo spans feed the place filter, the rest feeds visual."""
 
     require_ready()
-
-    if not body.folders:
-        raise HTTPException(
-            status_code=400,
-            detail="folders must not be empty",
-        )
 
     osm_ids = None
     visual = body.text
@@ -47,6 +42,7 @@ async def search(body: SearchRequest):
                 sentence_model=sentence_model,
                 store=state.store,
                 folders=body.folders,
+                exclude=body.exclude,
             )
     except Exception:
         log.warning("geo split failed, full-text fallback", exc_info=True)
@@ -58,6 +54,7 @@ async def search(body: SearchRequest):
         folders=body.folders,
         limit=body.limit,
         osm_ids=osm_ids,
+        exclude=body.exclude,
     )
 
     return {"hits": hits}

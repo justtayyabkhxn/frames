@@ -17,6 +17,10 @@ TIMEOUT = config.fetch_timeout
 cookie_jar = CookieJar()
 # Frames (local mode) only accepts writes carrying its request token.
 HEADERS = {"requesttoken": config.nc_token} if config.local else {}
+# Built once: each client would load the CA bundle again (two clients per photo).
+SSL = httpx.create_ssl_context()
+# Local mode only calls Frames on loopback, which a system or env proxy can't reach.
+TRUST_ENV = not config.local
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,8 @@ def fetch_file(fileid: int, *, metadata_only: bool = False) -> FetchResult:
         auth=(config.nc_user, config.nc_token),
         cookies=cookie_jar,
         headers=HEADERS,
+        verify=SSL,
+        trust_env=TRUST_ENV,
     ) as client:
         with client.stream(method, url) as res:
             if res.status_code == 401:

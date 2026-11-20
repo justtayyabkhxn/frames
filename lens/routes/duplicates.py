@@ -24,7 +24,7 @@ async def duplicates(max_distance: float = Query(0.03, gt=0, le=0.2)):
     async for point in state.store.embedding.all_points(with_payload=["fileid", "kind"], with_vectors=True):
         if point.payload.get("kind") != FAILURE_KIND:
             ids.append(int(point.payload["fileid"]))
-            vectors.append(point.vector)
+            vectors.append(np.asarray(point.vector, dtype=np.float32))
 
     if not ids:
         return {"groups": []}

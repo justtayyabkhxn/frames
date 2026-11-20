@@ -53,6 +53,7 @@ class Scanner:
 
                     if batch is None:
                         self.stats["status"] = "scanning"
+                        self.queue.recent.clear()
                         batch = await fetch_scan_batch()
 
                         # Uploads may have queued work while the PHP request was in flight.
@@ -133,6 +134,9 @@ class Scanner:
                     # Places and faces are optional; only an image proves the file was indexed.
                     if collection is self.store.embedding:
                         indexed.add(fileid)
+                        # A location edit keeps the mtime: only the places need redoing.
+                        if file.osm_ids is not None and set(file.osm_ids) != set(payload.get("osm_ids") or ()):
+                            stale.add(fileid)
                     image_point = collection is self.store.embedding
                     if payload.get("mtime") != file.mtime or (image_point and faces_stale(payload)):
                         stale.add(fileid)
@@ -141,15 +145,13 @@ class Scanner:
                     if payload.get("parent_id") != file.parentid or payload.get("etag") != file.etag:
                         repairs.add((collection, fileid))
 
-            pending = self.queue.fileids_in_range(batch.start, batch.end)
-            obsolete = found - files.keys()
+            # Uploads enqueued since the catalog was fetched are new, not gone.
+            obsolete = found - files.keys() - self.queue.recent
             missing = files.keys() - indexed
-            for fileid in (found | pending) - files.keys():
-                self.queue.drop(fileid)
-                if fileid in found:
-                    for collection in self.store.collections:
-                        await collection.delete_fileid(fileid)
-                    self.stats["deleted_total"] += 1
+            for fileid in obsolete:
+                for collection in self.store.collections:
+                    await collection.delete_fileid(fileid)
+                self.stats["deleted_total"] += 1
 
             for file in files.values():
                 self.queue.refresh_parent(file.fileid, file.parentid)
@@ -163,10 +165,6 @@ class Scanner:
             deferred.update(places_deferred - (image_stale | missing))
             reindex = sorted((stale | missing) - deferred)
 
-            # Drop work enqueued during the awaited cleanup/repair requests as well.
-            for fileid in self.queue.fileids_in_range(batch.start, batch.end) - files.keys():
-                self.queue.drop(fileid)
-
         # A full queue must be allowed to drain while this batch waits for capacity.
         for fileid in reindex:
             await self.queue.enqueue_wait(fileid, files[fileid].parentid)
@@ -177,7 +175,7 @@ class Scanner:
 
         log.info(
             "scan batch completed: range=[%d,%s] stored_files=%d missing_images=%d stale=%d "
-            "enqueued=%d deferred=%d deleted=%d dropped_pending=%d repaired_files=%d repair_updates=%d "
+            "enqueued=%d deferred=%d deleted=%d repaired_files=%d repair_updates=%d "
             "queue_depth=%d elapsed=%.2fs",
             batch.start,
             batch.end,
@@ -187,7 +185,6 @@ class Scanner:
             len(reindex),
             len(deferred),
             len(obsolete),
-            len(pending - files.keys()),
             len(repaired_files),
             len(repairs),
             self.queue.depth,

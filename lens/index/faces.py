@@ -58,6 +58,22 @@ def new_cluster_id() -> int:
     return secrets.randbelow(2**53 - 2) + 1
 
 
+def carry(vectors, old: list[tuple]) -> list[int | None]:
+    """On re-index, each face keeps the cluster (person, or REJECTED) of its old (vector, cluster): closest first."""
+
+    pairs = sorted(
+        ((float(np.dot(v, o)), i, j) for i, v in enumerate(vectors) for j, (o, _) in enumerate(old)),
+        reverse=True,
+    )
+    match = {}
+
+    for sim, i, j in pairs:
+        if 1 - sim <= config.face.max_distance and i not in match and j not in match.values():
+            match[i] = j
+
+    return [old[match[i]][1] if i in match else None for i in range(len(vectors))]
+
+
 def pick_cluster(hits: list[dict], point_id: str) -> tuple[int | None, list[str]]:
     """
     Cluster for a new face from its nearest neighbors.
@@ -100,6 +116,10 @@ async def index_faces(face_model, store, fileid, parent_id, metadata, image, vid
     else:
         found = await detect(face_model, image)
     faces, vectors = [f for f, _ in found], [v for _, v in found]
+    old = [
+        (p.vector, (p.payload or {}).get("cluster_id"))
+        async for p in store.faces.scroll_files([fileid], ["cluster_id"], True)
+    ]
 
     points = [
         FacePoint(
@@ -115,12 +135,15 @@ async def index_faces(face_model, store, fileid, parent_id, metadata, image, vid
             det_score=face["det_score"],
             mtime=metadata.mtime,
             etag=metadata.etag,
+            cluster_id=cluster_id,
         )
-        for idx, (face, vector) in enumerate(zip(faces, vectors))
+        for idx, (face, vector, cluster_id) in enumerate(zip(faces, vectors, carry(vectors, old)))
     ]
     await store.faces.replace_many([fileid], points)
 
     for point in points:
+        if point.cluster_id is not None:
+            continue
         point_id = face_point_id(point.fileid, point.face_idx)
         hits = await store.faces.search_owner(point.vector, config.nc_user, NEIGHBORS)
         cluster_id, others = pick_cluster(hits, point_id)
@@ -144,4 +167,9 @@ if __name__ == "__main__":
     assert [f["w"] for f, _ in kept] == [0.2, 0.1]
     assert faces_stale({"face_version": config.face.version, "mimetype": "video/mp4"}) == config.local
     assert not faces_stale({"face_version": config.face.version, "mimetype": "image/jpeg"})
+    p, q, x, y = np.eye(4)
+    assert carry([q, p], [(p, REJECTED), (q, 4242)]) == [4242, REJECTED]
+    assert carry([q, x], [(p, REJECTED), (q, 4242)]) == [4242, None]
+    assert carry([0.7 * p + 0.8 * q, 0.6 * p + 0.99 * q], [(p, 1), (q, 2)]) == [1, 2]
+    assert carry([0.98 * y + 0.73 * x], [(y, None), (x, REJECTED)]) == [None]
     print("ok")
