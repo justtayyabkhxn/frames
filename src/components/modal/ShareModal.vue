@@ -80,7 +80,6 @@ import XLoadingIcon from '@components/XLoadingIcon.vue';
 
 import { useModal } from '@services/modal';
 import { t, n } from '@services/l10n';
-import { config } from '@services/user-config';
 import { useRouteIs } from '@services/route-is';
 import { API } from '@services/API';
 import { ignoreAbort, isAbortError, useAbort } from '@services/utils/abort-vue';
@@ -114,8 +113,8 @@ const canDownload = computed(() => photos.value?.every((p) => !p.imageInfo?.perm
 const canShareNative = computed(() => 'share' in navigator || nativex.has());
 
 const canShareLowRes = computed(
-  // Only allow transcoding videos if a single video is selected
-  () => !hasLocal.value && (!hasVideos.value || (!config.vod_disable && isSingle.value)),
+  // Frames has no full-file video transcodes (go-vod's <q>p.mp4): videos share as originals
+  () => !hasLocal.value && !hasVideos.value,
 );
 
 const canShareHighRes = computed(

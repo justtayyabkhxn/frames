@@ -78,7 +78,8 @@ export function renditions(p, codecs, copyable = true) {
   if (copyable && COPYABLE.includes(p.codec) && codecs.includes(p.codec))
     return [{ q: 'direct', copy: true, w: p.w, h: p.h, bw: p.bitrate || 8_000_000 }];
   const short = Math.min(p.w, p.h);
-  const sizes = [...LADDER.filter((t) => t < short), Math.min(short, 1080)];
+  const top = Math.min(short, 1080) & ~1; // x264 4:2:0 needs even sizes
+  const sizes = [...LADDER.filter((t) => t < top), top];
   return sizes.map((t) => {
     const w = even((p.w * t) / short);
     const h = even((p.h * t) / short);
@@ -161,6 +162,7 @@ export function segmentArgs({ src, p, r, segs, n, run: runId }) {
 const deferred = () => {
   let res, rej;
   const promise = new Promise((a, b) => ((res = a), (rej = b)));
+  promise.catch(() => {}); // nobody may be waiting when it fails
   return { promise, res, rej };
 };
 
@@ -230,10 +232,10 @@ export class Vod {
       fs.mkdirSync(dir, { recursive: true });
       s = { key, dir, src: this.ctx.abs(n.path), p, r, segs: this.segs(p, r), done: new Set(), waiters: new Map() };
       Object.assign(s, { job: null, run: 0, init: null, initWait: deferred(), lastReq: Date.now(), lastN: 0 });
-      s.initWait.promise.catch(() => {});
       this.streams.set(key, s);
     }
     s.lastReq = Date.now();
+    s.src = this.ctx.abs(n.path); // a move keeps the id and etag
     return s;
   }
 
@@ -314,6 +316,9 @@ export class Vod {
         for (let k = job.head + 1; k < s.segs.length; k++) s.done.add(k);
         s.init ??= path.join(s.dir, `${s.r.q}-init-${s.run}.mp4`);
         s.initWait.res(s.init);
+      } else if (!s.init) {
+        s.initWait.rej(new HttpError(500, 'Transcode failed'));
+        s.initWait = deferred();
       }
       for (const [k, w] of s.waiters) {
         if (s.done.has(k)) w.res();
@@ -382,25 +387,28 @@ export class Vod {
     if (!this.boards.has(key)) {
       fs.mkdirSync(dir, { recursive: true });
       const vf = `fps=1/${pl.interval.toFixed(6)}:eof_action=pass,scale=${pl.tw}:${pl.th},format=yuv420p,tile=10x${pl.rows}`;
-      const job = run(this.ctx.ff.ffmpeg, [
-        '-v',
-        'error',
-        '-y',
-        '-skip_frame',
-        'nokey',
-        '-i',
-        this.ctx.abs(n.path),
-        '-an',
-        '-vf',
-        vf,
-        '-start_number',
-        '0',
-        '-frames:v',
-        String(pl.sprites),
-        '-q:v',
-        '4',
-        path.join(dir, 'storyboard-%d.jpg'),
-      ]);
+      // Shared ffmpeg pool and thread cap: this decodes every keyframe of the video; urgent, a viewer waits on it
+      const job = this.ctx.ff.run(
+        [
+          '-v',
+          'error',
+          '-y',
+          '-skip_frame',
+          'nokey',
+          ...this.ctx.ff.input(this.ctx.abs(n.path)),
+          '-an',
+          '-vf',
+          vf,
+          '-start_number',
+          '0',
+          '-frames:v',
+          String(pl.sprites),
+          '-q:v',
+          '4',
+          path.join(dir, 'storyboard-%d.jpg'),
+        ],
+        { urgent: true },
+      );
       this.boards.set(key, job);
     }
     const r = await this.boards.get(key);

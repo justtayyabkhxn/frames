@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
-import { applyPixels, gaussianKernel, geometry, parsePam } from './lib/media-edit.mjs';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { sendFile } from './lib/http.mjs';
+import { applyPixels, editImage, gaussianKernel, geometry, parsePam } from './lib/media-edit.mjs';
 import { trailerOffset } from './lib/media.mjs';
+import { run, TOOLS } from './lib/tools.mjs';
 import {
   copySegments,
   parseKeyframes,
@@ -44,6 +50,15 @@ assert.deepEqual([ladder[0].w, ladder[0].h], [480, 854]);
 assert.deepEqual(
   renditions({ ...p, w: 640, h: 360 }, []).map((r) => r.q),
   ['360p'],
+);
+// x264 needs even sizes; 4K gets one 1080p rung
+assert.deepEqual(
+  renditions({ ...p, w: 640, h: 361 }, []).map((r) => [r.q, r.w, r.h]),
+  [['360p', 638, 360]],
+);
+assert.deepEqual(
+  renditions({ ...p, w: 3840, h: 2160 }, []).map((r) => r.q),
+  ['480p', '720p', '1080p'],
 );
 
 // keyframes + segments
@@ -141,5 +156,88 @@ const pam = parsePam(
   ]),
 );
 assert.deepEqual([pam.w, pam.h, pam.data.length], [2, 1, 6]);
+const rgba = parsePam(
+  Buffer.concat([
+    Buffer.from('P7\nWIDTH 2\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n'),
+    Buffer.from([1, 2, 3, 255, 4, 5, 6, 0]),
+  ]),
+);
+assert.deepEqual([rgba.data.length, rgba.alpha, pam.alpha], [8, true, false]);
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-media-'));
+
+// sendFile: 304 for a matching ETag; an aborted download closes the file (else Windows can't move its folder)
+{
+  const dir = path.join(tmp, 'Trip');
+  fs.mkdirSync(dir);
+  const file = path.join(dir, 'clip.mp4');
+  fs.writeFileSync(file, Buffer.alloc(16 << 20));
+  const server = http.createServer((req, res) =>
+    sendFile(req, res, file, { type: 'video/mp4', headers: { ETag: '"e1"' } }),
+  );
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const get = (headers) => new Promise((r) => http.get({ host: '127.0.0.1', port: server.address().port, headers }, r));
+  const cached = await get({ 'If-None-Match': 'W/"e0", "e1"' });
+  assert.deepEqual(
+    [cached.statusCode, cached.headers.etag, cached.headers['cache-control']],
+    [304, '"e1"', 'private, max-age=86400'],
+  );
+  cached.resume();
+  const partial = await get({ Range: 'bytes=0-' });
+  assert.equal(partial.statusCode, 206);
+  await new Promise((r) => partial.once('data', r));
+  partial.destroy();
+  await new Promise((r) => setTimeout(r, 300));
+  fs.renameSync(dir, path.join(tmp, 'Trip 2'));
+  server.close();
+  server.closeAllConnections();
+}
+
+// A transcode that fails before its init segment answers at once, not after the 60 s wait
+{
+  const vod = new Vod({ dataDir: tmp, abs: (rel) => path.join(tmp, rel), ff: { ffmpeg: path.join(tmp, 'no-ffmpeg') } });
+  vod.probes.set('7-e', Promise.resolve(p));
+  const err = await vod.init({ id: 7, etag: 'e', path: 'clip.avi' }, [], '480p').catch((e) => e);
+  assert.equal(err.status, 500);
+}
+
+// Editor with the bundled ffmpeg and exiftool: a transparent PNG keeps its alpha and its day;
+// an original ffmpeg can't read is never overwritten by its preview
+const FF = path.join(TOOLS, 'ffmpeg', 'bin', 'ffmpeg.exe');
+const ET = path.join(TOOLS, 'exiftool', 'exiftool.exe');
+if (fs.existsSync(FF) && fs.existsSync(ET)) {
+  const ctx = {
+    et: ET,
+    ff: { ffmpeg: FF },
+    db: { q: () => ({ get: () => undefined }) },
+    abs: (rel) => path.join(tmp, rel),
+    previews: { get: async () => path.join(tmp, 'preview.jpg') },
+    lib: { freeRel: (rel) => (fs.existsSync(path.join(tmp, rel)) ? rel.replace('.', ' (2).') : rel) },
+    indexer: { indexPath: async (rel) => rel },
+  };
+  const day = Date.parse('2015-06-01T10:00:00Z') / 1000;
+  const node = (name, mime) => ({ id: 1, path: name, name, mime, mtime: day });
+  const ff = (...args) => run(FF, ['-v', 'error', ...args]);
+  const lavfi = (src) => ['-f', 'lavfi', '-i', src];
+  await ff(
+    ...lavfi('color=c=white@0:s=16x16,format=rgba'),
+    ...lavfi('color=c=red:s=8x8,format=rgba'),
+    ...['-filter_complex', '[0][1]overlay=4:4:format=rgb', '-frames:v', '1', path.join(tmp, 'logo.png')],
+  );
+  const edit = { name: 'logo.png', extension: 'png', edits: [{ edit: 'exposure', stops: -1 }] };
+  assert.equal(await editImage(ctx, node('logo.png', 'image/png'), edit), 'logo.png');
+  const px = parsePam(
+    (await ff('-i', path.join(tmp, 'logo.png'), '-c:v', 'pam', '-pix_fmt', 'rgba', '-f', 'image2pipe', '-')).out,
+  ).data;
+  assert.deepEqual([px[3], ...px.subarray((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 4)], [0, 128, 0, 0, 255]);
+  assert.equal(fs.statSync(path.join(tmp, 'logo.png')).mtimeMs, (day + 1) * 1000);
+
+  fs.writeFileSync(path.join(tmp, 'pano.jpg'), 'not a jpeg ffmpeg can read');
+  await ff(...lavfi('testsrc=size=16x8'), '-frames:v', '1', path.join(tmp, 'preview.jpg'));
+  const pano = { name: 'pano.jpg', extension: 'jpg', edits: [{ edit: 'exposure', stops: 0.2 }] };
+  assert.equal(await editImage(ctx, node('pano.jpg', 'image/jpeg'), pano), 'pano (2).jpg');
+  assert.equal(fs.readFileSync(path.join(tmp, 'pano.jpg'), 'utf8'), 'not a jpeg ffmpeg can read');
+}
+fs.rmSync(tmp, { recursive: true, force: true });
 
 console.log('ok');

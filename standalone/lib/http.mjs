@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { pipeline } from 'node:stream';
 import { parseRange } from '../util.mjs';
 
 export class HttpError extends Error {
@@ -77,6 +78,9 @@ export function contentDisposition(name, attachment) {
 export function sendFile(req, res, file, { type, cache = 'private, max-age=86400', headers = {} } = {}) {
   const st = fs.statSync(file, { throwIfNoEntry: false });
   if (!st?.isFile()) throw notFound();
+  const seen = req.headers['if-none-match']?.split(',').map((t) => t.trim().replace(/^W\//, ''));
+  if (headers.ETag && seen?.includes(headers.ETag))
+    return res.writeHead(304, { ETag: headers.ETag, 'Cache-Control': cache }).end();
   const r = parseRange(req.headers.range, st.size);
   if (r === false) return res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }).end();
   const { start, end } = r ?? { start: 0, end: st.size - 1 };
@@ -100,8 +104,7 @@ export function sendFile(req, res, file, { type, cache = 'private, max-age=86400
     ...headers,
   });
   if (req.method === 'HEAD' || st.size === 0) return res.end();
-  // A file that vanished or got locked after the stat ends this response, not the server
-  fs.createReadStream(file, { start, end })
-    .on('error', () => res.destroy())
-    .pipe(res);
+  // A file that vanished or got locked after the stat ends this response, not the server; an aborted
+  // request closes the file (pipe() alone keeps it open, and Windows then can't move its folder)
+  pipeline(fs.createReadStream(file, { start, end }), res, () => {});
 }

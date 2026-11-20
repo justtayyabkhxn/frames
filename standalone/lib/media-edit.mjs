@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { badRequest, HttpError } from './http.mjs';
 import { cleanRel, parentRel } from './library.mjs';
 import { exiftool, run } from './tools.mjs';
@@ -229,7 +230,7 @@ export function geometry(edits, w, h) {
       const rad = (a * Math.PI) / 180;
       const [c, s] = [Math.abs(Math.cos(rad)), Math.abs(Math.sin(rad))];
       [w, h] = [Math.round(w * c + h * s), Math.round(w * s + h * c)];
-      filters.push(`rotate=a=${rad.toFixed(9)}:ow=${w}:oh=${h}:c=black`);
+      filters.push(`rotate=a=${rad.toFixed(9)}:ow=${w}:oh=${h}:c=black@0`);
     } else if (e.edit === 'flip') {
       filters.push(e.direction === 'vertical' ? 'vflip' : 'hflip');
     } else if (e.edit === 'crop') {
@@ -255,15 +256,19 @@ export function validateEdits(edits) {
       throw badRequest(`Unknown edit: ${String(e?.edit).slice(0, 64)}`);
 }
 
-/** Split a PAM (P7) image into size + raw RGB bytes. */
+/** Split a PAM (P7) image into size + raw RGB(A) bytes; `alpha` when any pixel is see-through. */
 export function parsePam(buf) {
   const end = buf.indexOf('ENDHDR\n');
   if (end < 0) return null;
   const head = buf.subarray(0, end).toString();
   const w = +/WIDTH (\d+)/.exec(head)?.[1];
   const h = +/HEIGHT (\d+)/.exec(head)?.[1];
-  const data = buf.subarray(end + 7, end + 7 + w * h * 3);
-  return w && h && data.length === w * h * 3 ? { w, h, data } : null;
+  const depth = +(/DEPTH (\d+)/.exec(head)?.[1] ?? 3);
+  const data = buf.subarray(end + 7, end + 7 + w * h * depth);
+  if (!(w && h && data.length === w * h * depth)) return null;
+  let alpha = false;
+  for (let i = 3; depth === 4 && i < data.length && !alpha; i += 4) alpha = data[i] < 255;
+  return { w, h, data, alpha };
 }
 
 async function decode(ctx, n) {
@@ -285,13 +290,16 @@ async function decode(ctx, n) {
       '-c:v',
       'pam',
       '-pix_fmt',
-      'rgb24',
+      'rgba',
       '-',
     ]).then((r) => (r.code === 0 ? parsePam(r.out) : null));
-  // HEIC/RAW that ffmpeg can't decode: the (already oriented) 4096 preview
-  const img = (await pam(src, orient)) ?? (await pam(await ctx.previews.get(n.id, src, false, 4096, 4096, false)));
-  if (!img) throw new HttpError(415, 'Cannot decode image');
-  return img;
+  const img = await pam(src, orient);
+  if (img) return img;
+  // HEIC/RAW (or anything else ffmpeg can't decode): the (already oriented) 4096 preview
+  const file = await ctx.previews.get(n.id, src, false, 4096, 4096, false);
+  const prev = file && (await pam(file));
+  if (!prev) throw new HttpError(415, 'Cannot decode image');
+  return { ...prev, preview: true };
 }
 
 function encodeArgs(fmt, quality) {
@@ -316,12 +324,13 @@ function encodeArgs(fmt, quality) {
   }
 }
 
-function encode(ffmpeg, { w, h, data }, filters, args, out) {
+function encode(ffmpeg, { w, h, data, alpha }, filters, args, out) {
   return new Promise((resolve, reject) => {
-    const vf = [...filters, 'format=' + (args[1] === 'png' ? 'rgb24' : args[1] === 'mjpeg' ? 'yuvj444p' : 'yuv420p')];
+    const pix = { png: alpha ? 'rgba' : 'rgb24', mjpeg: 'yuvj444p', libwebp: alpha ? 'yuva420p' : 'yuv420p' };
+    const vf = [...filters, `format=${pix[args[1]] ?? 'yuv420p'}`];
     const p = spawn(
       ffmpeg,
-      ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${w}x${h}`, '-i', '-'].concat([
+      ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-i', '-'].concat([
         '-vf',
         vf.join(','),
         '-frames:v',
@@ -357,20 +366,15 @@ export async function editImage(ctx, n, body) {
   const live = !!ctx.db.q('SELECT liveid FROM media WHERE id = ?').get(n.id)?.liveid;
   const dir = parentRel(n.path);
   const join = (f) => (dir ? `${dir}/${f}` : f);
-  // A new format never overwrites the original in place (a .jpg must not end up holding PNG bytes)
+  // ponytail: an AVIF's alpha is a second stream this decode doesn't merge, so such a file saves opaque
+  const img = await decode(ctx, n);
+  // Never in place: a new format (a .jpg must not end up holding PNG bytes) or an image rebuilt from its preview
   const sameFormat = FORMATS[n.name.split('.').pop().toLowerCase()] === fmt;
-  const asCopy = copy || live || name !== n.name || !sameFormat;
+  const asCopy = copy || live || name !== n.name || !sameFormat || img.preview;
   const rel = asCopy ? ctx.lib.freeRel(join(name)) : n.path;
 
-  const img = await decode(ctx, n);
   const pixel = edits.filter((e) => PIXEL.includes(e.edit));
-  if (pixel.length) {
-    const f = new Float32Array(img.data.length);
-    for (let i = 0; i < f.length; i++) f[i] = img.data[i] / 255;
-    applyPixels(f, img.w, img.h, pixel);
-    img.data = Buffer.alloc(f.length);
-    for (let i = 0; i < f.length; i++) img.data[i] = Math.round(clamp(0, f[i], 1) * 255);
-  }
+  if (pixel.length) img.data = await pixelsOffThread({ data: img.data, w: img.w, h: img.h, edits: pixel });
   const geo = geometry(
     edits.filter((e) => GEOMETRY.includes(e.edit)),
     img.w,
@@ -380,21 +384,44 @@ export async function editImage(ctx, n, body) {
   const tmp = ctx.abs(join(`.frames-edit-${randomBytes(4).toString('hex')}.${fmt}`));
   try {
     await encode(ctx.ff.ffmpeg, img, geo.filters, encodeArgs(fmt, quality), tmp);
-    // Carry metadata over; orientation is baked in, stale thumbnails and live-photo links dropped
+    // Carry metadata and the color profile over; orientation is baked in, stale thumbnails and live-photo links dropped
     const drop = ['Orientation', 'ThumbnailImage', 'PreviewImage', 'XMP-GCamera:all', 'XMP-Container:all'];
     if (live) drop.push('MakerNotes:all', 'ContentIdentifier');
-    await exiftool(ctx.et, [
+    const r = await exiftool(ctx.et, [
       '-overwrite_original',
       '-TagsFromFile',
       ctx.abs(n.path),
       '-all:all',
+      '-ICC_Profile',
       ...drop.map((t) => `--${t}`),
       ...(fmt === 'jpg' ? [`-ExifImageWidth=${geo.w}`, `-ExifImageHeight=${geo.h}`] : []),
       tmp,
     ]);
+    if (r.code !== 0) throw new HttpError(500, `exiftool: ${r.err.trim()}`);
+    // Photos without an EXIF date are dated by the file's time: keep its day, one second on so it reads as changed
+    fs.utimesSync(tmp, new Date(), new Date((n.mtime + 1) * 1000));
     fs.renameSync(tmp, ctx.abs(rel));
   } finally {
     fs.rmSync(tmp, { force: true });
   }
   return ctx.indexer.indexPath(rel);
 }
+
+/** Pixel edits on 8-bit RGBA, in place; alpha is left as it is. */
+function renderPixels({ data, w, h, edits }) {
+  const f = new Float32Array(w * h * 3);
+  for (let i = 0; i < f.length; i++) f[i] = data[i + ((i / 3) | 0)] / 255;
+  applyPixels(f, w, h, edits);
+  for (let i = 0; i < f.length; i++) data[i + ((i / 3) | 0)] = Math.round(clamp(0, f[i], 1) * 255);
+  return data;
+}
+
+// A blur on a 12 MP photo takes seconds: run it in a worker so the server keeps answering meanwhile
+const pixelsOffThread = (job) =>
+  new Promise((resolve, reject) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: job });
+    w.once('message', (data) => (resolve(data), w.terminate()))
+      .once('error', reject)
+      .once('exit', (code) => reject(new HttpError(500, `Image worker exited (${code})`)));
+  });
+if (!isMainThread && workerData?.edits) parentPort.postMessage(renderPixels(workerData));

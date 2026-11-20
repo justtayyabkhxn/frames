@@ -121,7 +121,7 @@ export function registerMedia(router, ctx) {
   router.add('GET', `${API}/video/livephoto/:fileid`, async (req, res, { fileid }, url) => {
     const p = url.searchParams;
     const n = lib.mustNode(fileid);
-    const liveid = p.get('liveid') || db.q('SELECT liveid FROM media WHERE id = ?').get(n.id)?.liveid;
+    const liveid = db.q('SELECT liveid FROM media WHERE id = ?').get(n.id)?.liveid;
     if (!liveid) throw badRequest('Not a live photo');
 
     let file;

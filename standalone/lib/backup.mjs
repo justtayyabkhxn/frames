@@ -21,6 +21,17 @@ const iou = (a, b) => {
   return i / (a.w * a.h + b.w * b.h - i || 1);
 };
 const box = (f) => ({ x: f.x, y: f.y, w: f.w, h: f.h });
+// Imports may be hand-edited: skip what would break Albums, Tags or Gallery's settings later
+const named = (x) => typeof x?.name === 'string' && x.name !== '';
+const validSetting = (k, v) => {
+  if (typeof v !== 'string') return false;
+  if (k.startsWith('user.')) return true;
+  try {
+    return JSON.parse(v)?.constructor === Object;
+  } catch {
+    return false;
+  }
+};
 
 export function exportData(ctx) {
   const { db } = ctx;
@@ -186,11 +197,12 @@ export async function importData(ctx, data) {
 
     const now = Math.floor(Date.now() / 1000);
     for (const a of data.albums ?? []) {
+      if (!named(a)) continue;
       const album =
         db.q('SELECT id FROM albums WHERE name = ?').get(a.name)?.id ??
         db
           .q('INSERT INTO albums (id, name, created, updated, location) VALUES (?, ?, ?, ?, ?) RETURNING id')
-          .get(db.nextId('albums'), a.name, a.created ?? now, now, a.location ?? '').id;
+          .get(db.nextId('albums'), a.name, Number.isInteger(a.created) ? a.created : now, now, a.location ?? '').id;
       if (a.description) db.q('UPDATE albums SET description = ? WHERE id = ?').run(a.description, album);
       if (a.order) db.q('UPDATE albums SET asset_order = ? WHERE id = ?').run(a.order, album);
       for (const p of a.files ?? []) {
@@ -203,6 +215,7 @@ export async function importData(ctx, data) {
     }
 
     for (const t of data.tags ?? []) {
+      if (!named(t)) continue;
       const tag =
         db.q('SELECT id FROM tags WHERE name = ?').get(t.name)?.id ??
         db.q('INSERT INTO tags (id, name) VALUES (?, ?) RETURNING id').get(db.nextId('tags'), t.name).id;
@@ -217,18 +230,17 @@ export async function importData(ctx, data) {
     // People keep their ids (so faces point at them); a name already used here wins and absorbs them
     const personId = new Map();
     for (const p of data.people ?? []) {
-      const named = p.name && db.q('SELECT id FROM people WHERE name = ?').get(p.name)?.id;
+      // Unnamed people are exported with name '' (never looked up by name)
+      const byName = p.name ? db.q('SELECT id FROM people WHERE name = ?').get(p.name)?.id : undefined;
       const taken = db.q('SELECT name FROM people WHERE id = ?').get(p.id)?.name;
-      const id = named ?? (taken && taken !== p.name ? ctx.faces.newPersonId() : p.id);
+      const id = byName ?? (taken && taken !== p.name ? ctx.faces.newPersonId() : p.id);
       personId.set(p.id, id);
       db.q('INSERT INTO people (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING').run(id, p.name || null);
       if (p.name) db.q('UPDATE people SET name = ? WHERE id = ? AND name IS NULL').run(p.name, id);
-      db.q('UPDATE people SET hidden = ?, favorite = ?, birthdate = ? WHERE id = ?').run(
-        p.hidden ? 1 : 0,
-        p.favorite ? 1 : 0,
-        p.birthdate ?? null,
-        id,
-      );
+      // Only adds: what is already set here stays
+      db.q(
+        'UPDATE people SET hidden = max(hidden, ?), favorite = max(favorite, ?), birthdate = coalesce(birthdate, ?) WHERE id = ?',
+      ).run(p.hidden ? 1 : 0, p.favorite ? 1 : 0, p.birthdate ?? null, id);
       out.people++;
     }
     const pending = db.q('INSERT INTO face_imports (fileid, person, x, y, w, h, status) VALUES (?, ?, ?, ?, ?, ?, ?)');
@@ -246,7 +258,8 @@ export async function importData(ctx, data) {
         if (id) pending.run(id, personId.get(p.id) ?? p.id, p.cover.x, p.cover.y, p.cover.w, p.cover.h, 'cover');
       }
 
-    for (const [k, v] of Object.entries(data.settings ?? {})) if (SETTINGS.test(k)) (db.setKv(k, v), out.settings++);
+    for (const [k, v] of Object.entries(data.settings ?? {}))
+      if (SETTINGS.test(k) && validSetting(k, v)) (db.setKv(k, v), out.settings++);
   });
 
   // Locations, ratings and descriptions live in the files; only fill in what a file is missing
@@ -258,7 +271,8 @@ export async function importData(ctx, data) {
       console.error(`Import: could not write metadata to file ${id}:`, e?.message ?? e);
     }
   }
-  await applyFaceImports(ctx);
+  // Everything else is saved by now; faces left over apply on the AI engine's next poll
+  await ctx.applyFaceImports().catch((e) => console.warn(`Import: faces apply later (${e?.message ?? e})`));
   return out;
 }
 
@@ -270,26 +284,41 @@ export async function applyFaceImports(ctx) {
   const { db } = ctx;
   if (!ctx.faces || !db.q('SELECT 1 FROM face_imports LIMIT 1').get()) return 0;
   let applied = 0;
+  const done = db.q('DELETE FROM face_imports WHERE rowid = ?');
   const rows = db.q('SELECT rowid, * FROM face_imports').all();
-  const byFile = Map.groupBy(rows, (r) => r.fileid);
-  for (const [fileid, list] of byFile) {
-    const faces = db.q('SELECT * FROM faces WHERE fileid = ?').all(fileid);
-    if (!faces.length) continue; // not scanned yet
-    for (const r of list) {
-      const face = faces.reduce((best, f) => (iou(f, r) > (best ? iou(best, r) : 0.5) ? f : best), null);
-      if (face) {
-        if (!r.status) await ctx.faces.assign([face], r.person);
-        else if (r.status === 'cover') db.q('UPDATE people SET cover = ? WHERE id = ?').run(face.id, r.person);
-        else
-          db.q('INSERT OR REPLACE INTO face_verdicts (point, cluster, status) VALUES (?, ?, ?)').run(
-            face.point,
-            r.person,
-            r.status,
-          );
-        applied++;
+  const assign = [];
+  db.tx(() => {
+    for (const [fileid, list] of Map.groupBy(rows, (r) => r.fileid)) {
+      const faces = db.q('SELECT * FROM faces WHERE fileid = ?').all(fileid);
+      if (!faces.length) continue; // not scanned yet
+      for (const r of list) {
+        const face = faces.reduce((best, f) => (iou(f, r) > (best ? iou(best, r) : 0.5) ? f : best), null);
+        if (face && !r.status) {
+          assign.push({ face, r });
+          continue;
+        }
+        if (face) {
+          if (r.status === 'cover') db.q('UPDATE people SET cover = ? WHERE id = ?').run(face.id, r.person);
+          else
+            db.q('INSERT OR REPLACE INTO face_verdicts (point, cluster, status) VALUES (?, ?, ?)').run(
+              face.point,
+              r.person,
+              r.status,
+            );
+          applied++;
+        }
+        done.run(r.rowid);
       }
-      db.q('DELETE FROM face_imports WHERE rowid = ?').run(r.rowid);
     }
+  });
+  // One AI engine call per person; the rows stay until it took them
+  for (const [person, list] of Map.groupBy(assign, (x) => x.r.person)) {
+    await ctx.faces.assign(
+      list.map((x) => x.face),
+      person,
+    );
+    db.tx(() => list.forEach((x) => done.run(x.r.rowid)));
+    applied += list.length;
   }
   return applied;
 }
@@ -299,7 +328,9 @@ export function registerBackup(router, ctx, A) {
   db.exec(`CREATE TABLE IF NOT EXISTS face_imports (
     fileid INTEGER NOT NULL REFERENCES nodes (id) ON DELETE CASCADE, person INTEGER NOT NULL,
     x REAL, y REAL, w REAL, h REAL, status TEXT)`);
-  ctx.applyFaceImports = () => applyFaceImports(ctx);
+  // One run at a time (the AI poll and an import both call it), each seeing what the last one left
+  let last = Promise.resolve();
+  ctx.applyFaceImports = () => (last = last.catch(() => {}).then(() => applyFaceImports(ctx)));
   const dir = () => path.join(ctx.dataDir, 'exports');
   const safe = (name) => {
     if (!/^frames-export-[\w.-]+\.json$/.test(name ?? '')) throw badRequest('Not an export file');
