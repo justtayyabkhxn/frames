@@ -149,7 +149,17 @@ ctx.previewFile = async (id, x, y, sq) => (asked.push([id, x, y, sq]), { file: p
 let r = await call('GET', `/api/assets/${toUuid('asset', 2)}/thumbnail?size=thumbnail`);
 assert.equal(r.status, 200);
 assert.equal(r.headers['Content-Type'], 'image/jpeg');
+assert.equal(r.headers['Cache-Control'], 'private, no-cache');
+assert.match(r.headers.ETag, /^"e2-\d+"$/);
 assert.deepEqual(asked.at(-1), [2, 250, 250, false]);
+// Revalidation: 304 while the preview is unchanged, 200 with a new ETag once it is regenerated
+const thumb = (etag) =>
+  call('GET', `/api/assets/${toUuid('asset', 2)}/thumbnail`, undefined, { 'if-none-match': etag });
+assert.equal((await thumb(r.headers.ETag)).status, 304);
+fs.utimesSync(path.join(tmp, 'preview.jpg'), new Date(), new Date(Date.now() + 60_000));
+const regenerated = await thumb(r.headers.ETag);
+assert.equal(regenerated.status, 200);
+assert.notEqual(regenerated.headers.ETag, r.headers.ETag);
 await call('GET', `/api/assets/${toUuid('asset', 2)}/thumbnail?size=preview`);
 assert.deepEqual(asked.at(-1), [2, 1440, 1440, false]);
 r = await call('GET', `/api/assets/${toUuid('asset', 2)}/original`, undefined, { range: 'bytes=0-1' });
@@ -276,7 +286,11 @@ assert.deepEqual(
 
 // Explore: one entry per place with a cover photo
 ctx.addressOf = (id) => (id === 22 ? ['Goa', 'India'] : id === 23 ? ['Pune', 'Maharashtra', 'India'] : []);
-db.exec('UPDATE media SET lat = 15, lon = 74 WHERE id IN (22, 23)');
+db.exec(`UPDATE media SET lat = 15, lon = 74 WHERE id IN (22, 23);
+  CREATE TABLE IF NOT EXISTS planet (osm_id INTEGER PRIMARY KEY, admin_level INTEGER NOT NULL, name TEXT NOT NULL, other_names TEXT);
+  CREATE TABLE IF NOT EXISTS places (fileid INTEGER NOT NULL, osm_id INTEGER NOT NULL, mark INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (fileid, osm_id));
+  INSERT INTO planet VALUES (1, 2, 'India', NULL), (2, 4, 'Maharashtra', NULL), (3, 8, 'Goa', NULL), (4, 8, 'Pune', NULL);
+  INSERT INTO places VALUES (22, 1, 0), (22, 3, 1), (23, 1, 0), (23, 2, 0), (23, 4, 1)`);
 const explore = await api('GET', '/api/search/explore');
 assert.equal(explore[0].fieldName, 'exifInfo.city');
 assert.deepEqual(explore[0].items.map((i) => i.value).sort(), ['Goa', 'Pune']);

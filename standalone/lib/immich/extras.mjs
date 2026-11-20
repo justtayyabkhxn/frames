@@ -69,11 +69,15 @@ export function registerExtras(router, ctx, A) {
     return { from, to, series, totalCount: series.reduce((s, d) => s + d.count, 0) };
   });
 
-  // Frames' own status for the UI's top-left pill: library scan/indexing and the AI engine's current stage
-  A.get('/frames/status', () => ({
-    ...ctx.indexer.status,
-    count: db.q('SELECT count(*) AS n FROM media WHERE livevideo = 0').get().n,
-  }));
+  // Frames' own status for the UI's top-left pill: library scan/indexing and the AI engine's current stage.
+  // Open tabs poll it every few seconds, so the photo count is redone only after a database write.
+  let counted = { changes: -1, n: 0 };
+  A.get('/frames/status', () => {
+    const changes = db.q('SELECT total_changes() AS n').get().n;
+    if (changes !== counted.changes)
+      counted = { changes, n: db.q('SELECT count(*) AS n FROM media WHERE livevideo = 0').get().n };
+    return { ...ctx.indexer.status, count: counted.n };
+  });
   A.get('/system-config', () => ctx.immichConfig());
   A.put('/system-config', async (req) => {
     db.setKv('immich.config', JSON.stringify(await readJson(req)));

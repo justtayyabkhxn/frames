@@ -84,7 +84,13 @@ const human = (n) => {
 
 export function registerServer(router, ctx, A) {
   const { db } = ctx;
-  const version = require(pathToUrl(path.join(APP_ROOT, 'gallery', 'web', 'package.json'))).version ?? '0.0.0';
+  // By path: a hand-built file URL broke on '#' or '%' in the folder; portable builds have no such file
+  let version = '0.0.0';
+  try {
+    const pkg = path.join(APP_ROOT, 'gallery', 'web', 'package.json');
+    version = JSON.parse(fs.readFileSync(pkg, 'utf8')).version ?? version;
+  } catch {}
+  ctx.displayName = db.getKv('user.displayName', ctx.displayName);
   const [major, minor, patch] = version.split('.').map(Number);
   const now = new Date(0).toISOString();
 
@@ -240,7 +246,7 @@ export function registerServer(router, ctx, A) {
   A.get('/users/me', user);
   A.put('/users/me', async (req) => {
     const { name } = await readJson(req);
-    if (name) ctx.displayName = name;
+    if (name) db.setKv('user.displayName', (ctx.displayName = name));
     return user();
   });
   A.get('/users/me/preferences', prefs);
@@ -283,8 +289,6 @@ export function registerServer(router, ctx, A) {
   ])
     A.get(p, () => []);
 }
-
-const pathToUrl = (p) => new URL(`file:///${p.replace(/\\/g, '/')}`);
 
 /** Small helper so area modules return data instead of writing responses. */
 export function apiRouter(router) {

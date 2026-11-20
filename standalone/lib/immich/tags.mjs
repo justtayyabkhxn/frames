@@ -43,7 +43,7 @@ export function registerTags(router, ctx, A) {
     let t;
     for (let i = 1; i <= parts.length; i++) {
       const name = parts.slice(0, i).join('/');
-      t = byName(name) ?? db.q('INSERT INTO tags (name) VALUES (?) RETURNING *').get(name);
+      t = byName(name) ?? db.q('INSERT INTO tags (id, name) VALUES (?, ?) RETURNING *').get(db.nextId('tags'), name);
     }
     return t;
   };
@@ -69,7 +69,9 @@ export function registerTags(router, ctx, A) {
     if (!name || name.includes('/')) throw badRequest('Invalid tag name');
     const value = b.parentId ? `${one(b.parentId).name}/${name}` : name;
     if (byName(value)) throw badRequest(`Tag already exists: ${value}`);
-    const t = db.q('INSERT INTO tags (name, color) VALUES (?, ?) RETURNING *').get(value, color(b.color));
+    const t = db
+      .q('INSERT INTO tags (id, name, color) VALUES (?, ?, ?) RETURNING *')
+      .get(db.nextId('tags'), value, color(b.color));
     json(res, dto(t), 201);
   });
   A.put('/tags', async (req) => {

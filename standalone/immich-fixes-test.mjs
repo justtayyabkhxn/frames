@@ -1,15 +1,21 @@
 // Regression checks for the deep-scan findings: node standalone/immich-fixes-test.mjs
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Writable } from 'node:stream';
 import { setup } from './immich-harness.mjs';
-import { sendFile } from './lib/http.mjs';
+import { badRequest, sendFile } from './lib/http.mjs';
 import { toUuid } from './lib/immich/ids.mjs';
+import { ASSET_SELECT } from './lib/immich/timeline.mjs';
 import { Library } from './lib/library.mjs';
+import { TOOLS } from './lib/tools.mjs';
 
 const { api, call, media, db, ctx, tmp } = setup();
 const U = (id) => toUuid('asset', id);
+const fail = (e) => {
+  throw e;
+};
 const exifWrites = [];
 ctx.setExif = async (id, raw) => exifWrites.push([id, raw]);
 
@@ -29,6 +35,26 @@ assert.deepEqual([exifWrites.at(-1)[1].GPSLatitudeRef, exifWrites.at(-1)[1].GPSL
 await api('PUT', '/api/assets', { ids: [U(a)], dateTimeRelative: 90 });
 assert.equal(exifWrites.at(-1)[1].AllDates, '2024:03:05 11:30:00');
 
+// Date edits keep the chosen time zone: the date's own offset, or an IANA zone's offset at the photo's date
+await api('PUT', `/api/assets/${U(a)}`, { dateTimeOriginal: '2024-03-05T10:00:00.000+09:00' });
+assert.deepEqual(exifWrites.at(-1)[1], {
+  AllDates: '2024:03:05 10:00:00',
+  OffsetTimeOriginal: '+09:00',
+  OffsetTime: '+09:00',
+});
+await api('PUT', '/api/assets', { ids: [U(a)], dateTimeRelative: 0, timeZone: 'Europe/Berlin' });
+assert.equal(exifWrites.at(-1)[1].OffsetTimeOriginal, '+01:00');
+
+// Bulk edits go on past a file that cannot be written, then report it
+const gif = media('2024/g.gif', '2024-03-04T10:00:00');
+const editable = ctx.setExif;
+ctx.setExif = async (id, raw) => (id === gif ? fail(badRequest('Cannot edit g.gif')) : editable(id, raw));
+const bulk = await call('PUT', '/api/assets', { ids: [U(gif), U(a)], rating: 5 });
+assert.equal(bulk.status, 400);
+assert.match(String(bulk.body), /1 of 2 not updated: Cannot edit g\.gif/);
+assert.deepEqual(exifWrites.at(-1), [a, { Rating: 5 }]);
+ctx.setExif = editable;
+
 // Minor: dimensions are already display dimensions, so no orientation is sent to be applied twice
 const info = await api('GET', `/api/assets/${U(a)}`);
 assert.deepEqual(
@@ -41,8 +67,9 @@ db.exec(`UPDATE media SET pano = 1 WHERE id = ${a}`);
 assert.equal((await api('GET', `/api/assets/${U(a)}`)).exifInfo.projectionType, 'EQUIRECTANGULAR');
 
 // 3. Place filters match translated names too
-db.exec(`CREATE TABLE IF NOT EXISTS planet (osm_id INTEGER PRIMARY KEY, admin_level INTEGER NOT NULL, name TEXT NOT NULL, other_names TEXT);
-  CREATE TABLE IF NOT EXISTS places (fileid INTEGER NOT NULL, osm_id INTEGER NOT NULL, mark INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (fileid, osm_id));
+const PLACES = `CREATE TABLE IF NOT EXISTS planet (osm_id INTEGER PRIMARY KEY, admin_level INTEGER NOT NULL, name TEXT NOT NULL, other_names TEXT);
+  CREATE TABLE IF NOT EXISTS places (fileid INTEGER NOT NULL, osm_id INTEGER NOT NULL, mark INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (fileid, osm_id));`;
+db.exec(`${PLACES}
   INSERT INTO planet VALUES (3, 8, 'München', '{"en":"Munich","de":"München"}'); INSERT INTO places (fileid, osm_id) VALUES (${a}, 3)`);
 const count = async (q) => (await api('GET', `/api/timeline/buckets?${q}`)).reduce((n, b) => n + b.count, 0);
 assert.equal(await count('city=Munich'), 1);
@@ -174,5 +201,126 @@ assert.ok(destroyed);
   });
   const s = await h.api('GET', '/api/frames/status');
   assert.deepEqual([s.phase, s.done, s.total, s.ai.stage, s.count], ['indexing', 3, 9, 'faces', 1]);
+  // The count is cached between polls, and redone after a write
+  h.media('2024/q.jpg', '2024-01-01T11:00:00');
+  assert.equal((await h.api('GET', '/api/frames/status')).count, 2);
+}
+
+// Motion photos (liveid 'self__trailer') have no companion video; an Apple live photo keeps its MOV
+{
+  const h = setup();
+  const motion = ['l/PXL_1.jpg', 'l/PXL_2.jpg'].map((rel, i) => h.media(rel, `2024-02-01T1${i}:00:00`));
+  const still = h.media('l/IMG_1.HEIC', '2024-02-01T12:00:00');
+  const mov = h.media('l/IMG_1.MOV', '2024-02-01T12:00:00', { video: true });
+  h.db.exec(`UPDATE media SET liveid = 'self__trailer' WHERE id IN (${motion});
+    UPDATE media SET liveid = 'L1' WHERE id IN (${still}, ${mov}); UPDATE media SET livevideo = 1 WHERE id = ${mov}`);
+  assert.deepEqual((await h.api('GET', '/api/timeline/bucket?timeBucket=2024-02-01')).livePhotoVideoId, [
+    U(mov),
+    null,
+    null,
+  ]);
+  // The companion comes from media_liveid, never from walking every hidden video
+  const plan = h.db.prepare(`EXPLAIN QUERY PLAN SELECT ${ASSET_SELECT} FROM media m JOIN nodes n ON n.id = m.id`).all();
+  assert.match(plan.map((r) => r.detail).join('\n'), /SEARCH lv USING INDEX media_liveid/);
+}
+
+// Year and month cards: year buckets, each card's cover is its bucket's first photo (also in the Bin), and
+// buckets are datetaken ranges (the last second of a year stays in it)
+{
+  const h = setup();
+  const y1 = h.media('y/1.jpg', '2023-12-31T23:59:59', { w: 300, h: 400 });
+  const y2 = h.media('y/2.jpg', '2024-01-01T00:00:00');
+  const y3 = h.media('y/3.jpg', '2024-07-10T10:00:00');
+  assert.deepEqual(await h.api('GET', '/api/timeline/buckets?bucketSize=year'), [
+    { timeBucket: '2024-01-01', count: 2 },
+    { timeBucket: '2023-01-01', count: 1 },
+  ]);
+  const covers = (q) => h.api('GET', `/api/timeline/bucket-covers?${q}`);
+  assert.deepEqual(
+    (await covers('bucketSize=year&timeBuckets=2024-01-01&timeBuckets=2023-01-01&timeBuckets=2022-01-01')).map((c) => [
+      c.timeBucket,
+      c.representativeAssetId,
+      c.representativeRatio,
+    ]),
+    [
+      ['2024-01-01', U(y3), 4 / 3],
+      ['2023-01-01', U(y1), 0.75],
+      ['2022-01-01', null, null],
+    ],
+  );
+  assert.equal((await covers('bucketSize=year&order=asc&timeBuckets=2024-01-01'))[0].representativeAssetId, U(y2));
+  assert.deepEqual((await h.api('GET', '/api/timeline/bucket?timeBucket=2023-12-01')).id, [U(y1)]);
+  h.db.exec(`INSERT INTO trash (id, name, orig_path, file, deleted_at, size, mime, meta) VALUES
+    (5, 't.jpg', 't.jpg', 't5', 0, 1, 'image/jpeg', '{"datetaken": 1722506400}'),
+    (6, 'v.mp4', 'v.mp4', 't6', 0, 1, 'video/mp4', '{"datetaken": 1722592800, "w": 4, "h": 2}'),
+    (7, 't.mov', 't.mov', 't7', 0, 1, 'video/quicktime', '{"datetaken": 1722506400, "still": 5}'),
+    (8, 'u.mov', 'u.mov', 't8', 0, 1, 'video/quicktime', '{"still": 99}')`);
+  const [bin] = await covers('isTrashed=true&timeBuckets=2024-08-01');
+  assert.deepEqual([bin.representativeAssetId, bin.representativeRatio], [toUuid('trash', 6), 2]);
+  // Counted like the Bin shows them: a live photo's video only once its photo is gone
+  const shown = (await h.api('GET', '/api/timeline/buckets?isTrashed=true')).reduce((n, b) => n + b.count, 0);
+  assert.deepEqual(await h.api('GET', '/api/assets/statistics?isTrashed=true'), { images: 1, videos: 2, total: shown });
+}
+
+// Explore: the newest photo of each most specific place, never an archived one
+{
+  const h = setup();
+  h.db.exec(`${PLACES} INSERT INTO planet VALUES (1, 2, 'India', NULL), (2, 8, 'Pune', NULL), (3, 10, 'Kothrud', NULL),
+    (4, 8, 'Goa', NULL)`);
+  const at = (rel, taken, osm, archived = 0) => {
+    const id = h.media(rel, taken);
+    h.db
+      .exec(`UPDATE media SET lat = 18.5, lon = 73.8 WHERE id = ${id}; UPDATE nodes SET archived = ${archived} WHERE id = ${id};
+      INSERT INTO places (fileid, osm_id) VALUES ${osm.map((o) => `(${id}, ${o})`)}`);
+    return id;
+  };
+  const newest = at('e/1.jpg', '2024-05-01T10:00:00', [1, 2, 3]);
+  at('e/2.jpg', '2024-04-01T10:00:00', [1, 2, 3]);
+  const city = at('e/3.jpg', '2024-03-01T10:00:00', [1, 2]);
+  at('e/4.jpg', '2024-06-01T10:00:00', [1, 4], 1);
+  const NAMES =
+    'SELECT e.name FROM places p JOIN planet e ON e.osm_id = p.osm_id WHERE p.fileid = ? ORDER BY e.admin_level DESC';
+  h.ctx.addressOf = (id) =>
+    h.db
+      .q(NAMES)
+      .all(id)
+      .map((r) => r.name);
+  const [{ items }] = await h.api('GET', '/api/search/explore');
+  assert.deepEqual(
+    items.map((i) => [i.value, i.data.id]),
+    [
+      ['Kothrud', U(newest)],
+      ['Pune', U(city)],
+    ],
+  );
+}
+
+// Videos browsers can't play (AVI, WMV, MTS, 3GP) stream as MP4 converted by ffmpeg; the Frames app gets the file
+{
+  const ffmpeg = path.join(TOOLS, 'ffmpeg', 'bin', `ffmpeg${process.platform === 'win32' ? '.exe' : ''}`);
+  if (fs.existsSync(ffmpeg)) {
+    const h = setup();
+    h.ctx.ff = { ffmpeg };
+    const v = h.media('v/clip.avi', '2024-01-01T10:00:00', { video: true });
+    h.db.exec(`UPDATE nodes SET mime = 'video/x-msvideo' WHERE id = ${v}`);
+    fs.mkdirSync(path.join(h.tmp, 'v'));
+    // Odd size on purpose: H.264 in yuv420p needs even dimensions
+    const lavfi = ['-f', 'lavfi', '-i', 'testsrc=size=161x121:rate=10:duration=1', '-c:v', 'mpeg4'];
+    spawnSync(ffmpeg, ['-v', 'error', ...lavfi, path.join(h.tmp, 'v/clip.avi')]);
+    const mp4 = await h.call('GET', `/api/assets/${U(v)}/video/playback`);
+    assert.deepEqual(
+      [mp4.status, mp4.headers['Content-Type'], mp4.body.toString('latin1', 4, 8)],
+      [200, 'video/mp4', 'ftyp'],
+    );
+    assert.ok(mp4.body.includes('moof'));
+    const raw = await h.call('GET', `/api/assets/${U(v)}/video/playback`, undefined, { 'x-api-key': 'code' });
+    assert.equal(raw.headers['Content-Type'], 'video/x-msvideo');
+    // The same for one in the Bin
+    h.db.exec(`INSERT INTO trash (id, name, orig_path, file, deleted_at, size, mime)
+      VALUES (9, 'old.avi', 'v/old.avi', 'clip.avi', 0, 1, 'video/x-msvideo')`);
+    h.ctx.lib.trashFile = (t) => path.join(h.tmp, 'v', t.file);
+    const bin = await h.call('GET', `/api/assets/${toUuid('trash', 9)}/video/playback`);
+    assert.deepEqual([bin.status, bin.headers['Content-Type']], [200, 'video/mp4']);
+  } else console.log('skipped the video conversion check (no tools/ffmpeg)');
 }
 console.log('ok');

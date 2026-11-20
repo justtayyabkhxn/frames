@@ -44,21 +44,24 @@ export function registerBrowse(router, ctx, A) {
   /** One card per city (the most specific place name), newest photo as its cover. */
   A.get('/search/explore', () => {
     const cities = new Map();
-    const rows = db
+    // Newest photo per most specific place, in SQL: naming every geotagged photo took seconds
+    const covers = db
       .q(
-        `SELECT ${ASSET_SELECT} FROM media m JOIN nodes n ON n.id = m.id
-          WHERE m.livevideo = 0 AND n.archived = 0 AND m.lat IS NOT NULL ORDER BY m.datetaken DESC`,
+        `SELECT m.id, max(m.datetaken) AS t, (SELECT p.osm_id FROM places p JOIN planet e ON e.osm_id = p.osm_id
+            WHERE p.fileid = m.id ORDER BY e.admin_level DESC LIMIT 1) AS place
+          FROM media m JOIN nodes n ON n.id = m.id WHERE m.livevideo = 0 AND n.archived = 0 AND m.lat IS NOT NULL
+          GROUP BY place HAVING place IS NOT NULL ORDER BY t DESC`,
       )
-      .iterate();
-    for (const r of rows) {
-      const city = ctx.addressOf?.(r.id)?.[0];
-      if (city && !cities.has(city)) cities.set(city, r);
+      .all();
+    for (const { id } of covers) {
+      const city = ctx.addressOf?.(id)?.[0];
+      if (city && !cities.has(city)) cities.set(city, id);
       if (cities.size >= MAX_PLACES) break;
     }
     return [
       {
         fieldName: 'exifInfo.city',
-        items: [...cities].map(([value, r]) => ({ value, data: ctx.assetDtoFromRow(r) })),
+        items: [...cities].map(([value, id]) => ({ value, data: ctx.assetDto(id) })),
       },
     ];
   });
