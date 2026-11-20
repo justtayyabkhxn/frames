@@ -1,30 +1,61 @@
 // First-run installer, run by server.mjs before Frames starts: whatever is missing gets set up, in order,
 // with live progress. Each step is a standalone script (also runnable by hand) and is skipped once done.
+// FRAMES_SKIP_SETUP=1 skips every step (checks that start Frames while the sources are being edited).
 import fs from 'node:fs';
 import path from 'node:path';
-import { READY_MARKER } from './lib/ai-lens.mjs';
+import { aiInstalled } from './lib/ai-lens.mjs';
 import { PLANET_ZIP } from './lib/places-data.mjs';
 import { GALLERY_BUILD, TOOLS } from './lib/tools.mjs';
-import { c, elapsed, info, ok, runLive, step, warn } from './lib/ui.mjs';
+import { c, elapsed, info, ok, progress, runLive, step, warn } from './lib/ui.mjs';
 
 const has = (...p) => fs.existsSync(path.join(...p));
+const mtime = (p) => fs.statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+// What build-gallery.mjs builds from: gallery\ without installed packages and build output (as sync-gallery skips)
+const OUTPUT = new Set([
+  'node_modules',
+  'build',
+  '.svelte-kit',
+  'coverage',
+  'merged',
+  'test-results',
+  'playwright-report',
+]);
+export const newest = (dir) => {
+  let t = 0;
+  for (const e of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : [])
+    if (!OUTPUT.has(e.name)) t = Math.max(t, (e.isDirectory() ? newest : mtime)(path.join(dir, e.name)));
+  return t;
+};
+const built = () => mtime(path.join(GALLERY_BUILD, 'index.html'));
+// gallery plus the Frames overlay that sync-gallery.mjs copies into it
+const sources = () =>
+  Math.max(
+    newest(path.join(GALLERY_BUILD, '..', '..')),
+    newest(path.join(import.meta.dirname, 'gallery-files')),
+    mtime(path.join(import.meta.dirname, 'gallery-overlay.mjs')),
+  );
+
 const STEPS = [
   {
     title: 'Portable tools',
-    note: 'exiftool, ffmpeg and offline place names (about 200 MB)',
+    note: 'exiftool, ffmpeg, offline place names · 200 MB',
     done: () => has(TOOLS, 'exiftool', 'exiftool.exe') && has(TOOLS, 'ffmpeg', 'bin', 'ffmpeg.exe') && has(PLANET_ZIP),
     script: 'setup.mjs',
   },
   {
     title: 'Web interface',
-    note: 'installs the UI libraries and builds the app (a few minutes)',
-    done: () => has(GALLERY_BUILD, 'index.html'),
+    note: 'UI libraries and the app build · a few minutes',
+    // A git pull or a newer copy of Frames updates the sources; the build (not in git) is redone when older
+    done: () => built() > 0 && built() >= sources(),
+    get optional() {
+      return built() > 0 && 'Frames keeps the previous interface and rebuilds it on the next start.';
+    },
     script: 'build-gallery.mjs',
   },
   {
     title: 'AI engine and models',
-    note: 'Python, PyTorch (CPU), face and search models (about 4.5 GB)',
-    done: () => has(READY_MARKER),
+    note: 'Python, PyTorch, face and search models · 4.5 GB',
+    done: aiInstalled,
     script: 'setup-ai.mjs',
     optional: 'People and smart search will be set up the next time you start Frames.',
   },
@@ -32,10 +63,13 @@ const STEPS = [
 
 /** Run the missing steps; `folderStep` adds the photo-folder question as the last numbered step. */
 export async function install({ folderStep = false } = {}) {
-  const todo = process.platform === 'win32' ? STEPS.filter((s) => !s.done()) : [];
+  const todo = process.platform === 'win32' && !process.env.FRAMES_SKIP_SETUP ? STEPS.filter((s) => !s.done()) : [];
   const total = todo.length + (folderStep ? 1 : 0);
   if (todo.length) {
-    console.log(`  ${c.bold('First-time setup')}  ${c.dim('everything stays inside this Frames folder')}\n`);
+    const first = todo.length === STEPS.length;
+    console.log(
+      `  ${c.bold(first ? 'First-time setup' : 'Setup')}  ${c.dim('everything stays inside this Frames folder')}\n`,
+    );
     for (const s of STEPS) {
       const done = !todo.includes(s);
       console.log(
@@ -44,13 +78,14 @@ export async function install({ folderStep = false } = {}) {
     }
     if (folderStep)
       console.log(`   ${c.cyan('·')} ${c.bold('Your photo folder'.padEnd(22))} ${c.dim('one question at the end')}`);
-    console.log(`\n  ${c.dim('Needs internet now; Frames works fully offline afterwards. Finished steps are kept.')}`);
+    console.log(`\n  ${c.dim('Needs internet now; works offline afterwards. Finished steps are kept.')}`);
   }
   const log = path.join(TOOLS, 'install.log');
   fs.mkdirSync(TOOLS, { recursive: true });
   const t0 = Date.now();
   const summary = [];
   for (const [i, s] of todo.entries()) {
+    progress(`setting up ${i + 1}/${total}`, 3);
     step(i + 1, total, s.title);
     info(s.note);
     const t = Date.now();
@@ -59,11 +94,12 @@ export async function install({ folderStep = false } = {}) {
       ok(`${c.bold(s.title)} ready ${c.dim(`in ${elapsed(Date.now() - t)}`)}`);
       summary.push(`${c.green('√')} ${s.title.padEnd(22)} ${c.dim(elapsed(Date.now() - t))}`);
     } catch (e) {
-      if (!s.optional) throw e;
-      warn(`${e.message}\n     ${s.optional}`);
+      if (!s.optional) throw Object.assign(e, { step: s.title });
+      warn(`${e.message}\n${s.optional}`);
       summary.push(`${c.yellow('!')} ${s.title.padEnd(22)} ${c.dim('retried next start')}`);
     }
   }
+  progress();
   if (todo.length) {
     console.log(`\n  ${c.green('√')} ${c.bold('Setup finished')} ${c.dim(`in ${elapsed(Date.now() - t0)}`)}\n`);
     for (const l of summary) console.log(`     ${l}`);
