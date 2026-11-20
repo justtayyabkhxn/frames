@@ -1,15 +1,20 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { resources } from './resources.mjs';
 import { APP_ROOT, cacheEnv, TOOLS } from './tools.mjs';
 
+// The bundled Python must not load another Python's standard library or packages (also for setup-ai.mjs)
+delete process.env.PYTHONHOME;
+delete process.env.PYTHONPATH;
+
 export const LENS_DIR = path.join(APP_ROOT, 'lens');
 export const PYTHON_DIR = path.join(TOOLS, 'python');
 export const PYTHON = path.join(PYTHON_DIR, process.platform === 'win32' ? 'python.exe' : path.join('bin', 'python3'));
 export const MODELS_DIR = path.join(TOOLS, 'models');
-/** Written by setup-ai.mjs once Python, packages and models are all in place. */
+/** Written by setup-ai.mjs once Python, packages and models are all in place; holds aiStamp(). */
 export const READY_MARKER = path.join(PYTHON_DIR, '.frames-ai-ready');
 
 /** The first search loads the search-only models, which can take minutes on a busy machine. */
@@ -29,6 +34,22 @@ export const PINS = {
   FACE_REC_URL: 'https://huggingface.co/immich-app/buffalo_l/resolve/main/recognition/model.onnx',
   FACE_REC_SHA: '4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43',
 };
+
+/** What setup-ai.mjs sets up for: the model pins and lens' packages. An update that changes them sets up again. */
+export const aiStamp = () =>
+  createHash('sha256')
+    .update(JSON.stringify(PINS))
+    .update(fs.readFileSync(path.join(LENS_DIR, 'pyproject.toml'), 'utf8').replaceAll('\r', ''))
+    .digest('hex');
+
+/** setup-ai.mjs finished for this version of Frames. */
+export function aiInstalled() {
+  try {
+    return fs.readFileSync(READY_MARKER, 'utf8') === aiStamp();
+  } catch {
+    return false;
+  }
+}
 
 /** Environment for the lens daemon (and for the model fetch during setup). */
 export function lensEnv({ url, token, qdrantPath, offline = true }) {
@@ -54,7 +75,8 @@ export function lensEnv({ url, token, qdrantPath, offline = true }) {
     PYTHONNOUSERSITE: '1',
     PYTHONUTF8: '1',
     ...cacheEnv(),
-    ...(offline && { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' }),
+    // The daemon only calls Frames on 127.0.0.1: never through the user's (or Windows') proxy
+    ...(offline && { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1', NO_PROXY: '127.0.0.1,localhost' }),
   };
 }
 
@@ -72,7 +94,7 @@ export class LensDaemon {
   state = 'stopped';
   error = '';
 
-  constructor({ appUrl, token, dataDir, log = console.log }) {
+  constructor({ appUrl, token, dataDir, log = console.warn }) {
     Object.assign(this, { appUrl, token, dataDir, log });
   }
 
@@ -80,50 +102,59 @@ export class LensDaemon {
     return fs.existsSync(READY_MARKER) && fs.existsSync(PYTHON) && fs.existsSync(MODELS_DIR);
   }
 
+  /** Resolves true once the daemon answers; false (with `error`) when it can't start. Never rejects. */
   async start() {
-    this.port = await freePort();
-    this.base = `http://127.0.0.1:${this.port}`;
-    const qdrantPath = path.join(this.dataDir, 'lens', 'qdrant');
-    fs.mkdirSync(qdrantPath, { recursive: true });
-    const logFile = fs.openSync(path.join(this.dataDir, 'lens', 'lens.log'), 'a');
-    this.state = 'starting';
-    this.proc = spawn(
-      PYTHON,
-      [
-        '-m',
-        'uvicorn',
-        'app:app',
-        '--app-dir',
-        LENS_DIR,
-        '--host',
-        '127.0.0.1',
-        '--port',
-        String(this.port),
-        '--log-level',
-        'warning',
-      ],
-      {
-        cwd: LENS_DIR,
-        env: lensEnv({ url: this.appUrl, token: this.token, qdrantPath }),
-        stdio: ['pipe', logFile, logFile],
-        windowsHide: true,
-      },
-    );
-    this.proc.on('exit', (code) => {
-      if (this.state !== 'stopped') {
-        this.state = 'error';
-        this.error = `AI engine exited (code ${code}); see ${path.join(this.dataDir, 'lens', 'lens.log')}`;
-        this.log(this.error);
-      }
-    });
+    const logPath = path.join(this.dataDir, 'lens', 'lens.log');
+    try {
+      this.port = await freePort();
+      this.base = `http://127.0.0.1:${this.port}`;
+      const qdrantPath = path.join(this.dataDir, 'lens', 'qdrant');
+      fs.mkdirSync(qdrantPath, { recursive: true });
+      const logFile = fs.openSync(logPath, 'a');
+      this.state = 'starting';
+      this.proc = spawn(
+        PYTHON,
+        [
+          '-m',
+          'uvicorn',
+          'app:app',
+          '--app-dir',
+          LENS_DIR,
+          '--host',
+          '127.0.0.1',
+          '--port',
+          String(this.port),
+          '--log-level',
+          'warning',
+        ],
+        {
+          cwd: LENS_DIR,
+          env: lensEnv({ url: this.appUrl, token: this.token, qdrantPath }),
+          stdio: ['pipe', logFile, logFile],
+          windowsHide: true,
+        },
+      );
+    } catch (e) {
+      // e.g. Smart App Control or an antivirus blocking python.exe (spawn EPERM), or an unwritable data folder
+      return this.fail(`AI engine could not start: ${e.message}`);
+    }
+    const died = (why) => this.state !== 'stopped' && this.fail(why);
+    this.proc.on('error', (e) => died(`AI engine could not start: ${e.message}`));
+    this.proc.on('exit', (code) => died(`AI engine exited (code ${code}); see ${logPath}`));
     process.once('exit', () => this.stop());
     for (let i = 0; i < 600 && this.state === 'starting'; i++) {
       await new Promise((r) => setTimeout(r, 1000));
       const h = await this.get('/v1/health').catch(() => null);
-      if (h?.status === 'ok') this.state = 'ready';
+      if (h?.status === 'ok' && this.state === 'starting') this.state = 'ready';
     }
-    if (this.state === 'starting') ((this.state = 'error'), (this.error = 'AI engine did not start'));
+    if (this.state === 'starting') this.fail(`AI engine did not start in 10 minutes; see ${logPath}`);
     return this.state === 'ready';
+  }
+
+  fail(error) {
+    Object.assign(this, { state: 'error', error });
+    this.log(error);
+    return false;
   }
 
   stop() {

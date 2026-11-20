@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { faceCropFilter, faceIdOf, frameBox, legacyMatches, registerAi, videoBox, videoFrameTimes } from './lib/ai.mjs';
+import { LensDaemon } from './lib/ai-lens.mjs';
 import { registerApi } from './lib/api.mjs';
 import { pickKeep, registerDuplicates } from './lib/duplicates.mjs';
 import { openDb } from './lib/db.mjs';
@@ -96,6 +97,14 @@ assert.deepEqual(
   ctx.clustersOf.recognize(3).map((c) => c.name),
   ['Alice'],
 );
+
+// A name made of digits is still a name, not a cluster id
+await dav('MOVE', 'recognize/me/faces/Alice', 'faces/2024');
+assert.deepEqual(
+  (await people()).map((c) => [c.id, c.name, c.count]),
+  [[alice, '2024', 3]],
+);
+await dav('MOVE', 'recognize/me/faces/2024', 'faces/Alice');
 
 // Timeline filter with face rects
 const f = { n: 0, args: {}, joins: [], where: [], post: [] };
@@ -231,6 +240,46 @@ assert.deepEqual(
 await post('faces/cleanup/apply', { stay: [20] });
 await api('faces/cleanup');
 assert.deepEqual(sent.at(-1)[1].exclude, ['s1']);
+
+// AI engine: a start that can't spawn resolves false instead of crashing Frames
+fs.writeFileSync(path.join(dataDir, 'lens'), '');
+const broken = new LensDaemon({ appUrl: 'http://127.0.0.1', token: 't', dataDir, log: () => {} });
+assert.equal(await broken.start(), false);
+assert.match(broken.error, /^AI engine could not start: /);
+
+// ... and one that dies after 'ready' shows as an error within a poll, not as frozen progress
+LensDaemon.available = () => true;
+LensDaemon.prototype.start = async function () {
+  this.state = 'ready';
+  return true;
+};
+LensDaemon.prototype.req = async (_, p) =>
+  p.startsWith('/v1/faces')
+    ? { version: 1, faces: [{ id: 'n1', fileid: 2, x: 0.1, y: 0.1, w: 0.1, h: 0.1, det_score: 0.9 }] }
+    : { queue_depth: 3, in_flight: [], faces_version: 1, stage: 'faces' };
+const live = {
+  db: openDb(':memory:'),
+  dataDir,
+  dayFilters: [],
+  clustersOf: {},
+  indexer: { status: {}, indexIds() {} },
+};
+// Its first poll syncs faces after a face-model change: new ids continue past the old ones (crops are cached by id)
+registerAi(new Router(), { ...live, lens: {} }); // schema only
+live.db.exec("INSERT INTO faces (id, point, fileid) VALUES (50, 'old', 2)");
+live.db.setKv('ai.facemodel', 'old');
+registerAi(new Router(), live);
+await new Promise(setImmediate);
+assert.deepEqual([live.indexer.status.ai.state, live.indexer.status.ai.stage], ['indexing', 'faces']);
+assert.ok(live.db.q("SELECT id FROM faces WHERE point = 'n1'").get().id > 50);
+live.lens.log = () => {};
+live.lens.fail('AI engine exited (code 9)');
+await new Promise((r) => setTimeout(r, 2100));
+const { state, error, queued, stage } = live.indexer.status.ai;
+assert.deepEqual(
+  { state, error, queued, stage },
+  { state: 'error', error: 'AI engine exited (code 9)', queued: 0, stage: null },
+);
 
 fs.rmSync(dataDir, { recursive: true, force: true });
 console.log('ok');

@@ -4,6 +4,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { aiInstalled } from './lib/ai-lens.mjs';
 import { APP_ROOT, TOOLS } from './lib/tools.mjs';
 
 const OUT = path.join(APP_ROOT, 'dist', 'Frames');
@@ -11,6 +12,8 @@ const exists = (p) => fs.existsSync(path.join(APP_ROOT, p));
 
 if (!exists('js/memories-main.js')) throw new Error('Build the frontend first: npm run build');
 if (!fs.existsSync(path.join(TOOLS, 'node'))) throw new Error('Run standalone/setup.mjs first (tools/node missing)');
+if (fs.existsSync(path.join(TOOLS, 'python')) && !aiInstalled())
+  throw new Error('Run standalone/setup-ai.mjs first (the AI setup is incomplete or older than this version)');
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -25,14 +28,15 @@ const copy = (rel, filter = () => true) =>
 copy('standalone');
 if (exists('js')) copy('js', (p) => !p.endsWith('.map'));
 copy('gallery/web/build', (p) => !p.endsWith('.map'));
+copy('gallery/web/package.json');
 copy('img');
 for (const f of ['package.json', 'frames.cmd', 'COPYING', 'README.md']) copy(f);
 if (exists('lens') && fs.existsSync(path.join(TOOLS, 'python')))
   copy('lens', (p) => !/__pycache__|\.ruff_cache/.test(p));
 
-// Bundled tools
+// Bundled tools, without download caches and this PC's setup log
 for (const t of fs.readdirSync(TOOLS)) {
-  if (/-tmp$/.test(t)) continue;
+  if (/-tmp$|^cache$|\.log$/.test(t)) continue;
   fs.cpSync(path.join(TOOLS, t), path.join(OUT, 'tools', t), { recursive: true });
 }
 if (!fs.existsSync(path.join(OUT, 'tools', 'ffmpeg'))) {

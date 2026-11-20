@@ -124,14 +124,20 @@ export function registerAi(router, ctx) {
     db.tx(() => {
       db.exec(`CREATE TABLE IF NOT EXISTS faces_legacy AS
         SELECT f.fileid, f.cluster, f.x, f.y, f.w, f.h FROM faces f JOIN people p ON p.id = f.cluster`);
+      db.nextId('faces'); // the new model's faces get new ids, not the old ones' (see syncFaces)
       db.exec('DELETE FROM faces; UPDATE people SET cover = NULL');
       db.setKv('ai.facemodel', PINS.FACE_REC_SHA);
     });
   const status = (ctx.indexer.status.ai = { state: 'unavailable' });
 
   /* ---------------- people ---------------- */
+  /** Person id for a name, or for the digits of an existing cluster (unnamed people have no other handle); names win. */
   const clusterOf = (name) =>
-    /^\d+$/.test(name ?? '') ? Number(name) : db.q('SELECT id FROM people WHERE name = ?').get(name)?.id;
+    db.q('SELECT id FROM people WHERE name = ?').get(name ?? null)?.id ??
+    (/^\d+$/.test(name ?? '') &&
+    db.q('SELECT 1 FROM faces WHERE cluster = ?1 UNION ALL SELECT 1 FROM people WHERE id = ?1').get(Number(name))
+      ? Number(name)
+      : undefined);
   const mustCluster = (name) => clusterOf(name) ?? fail(notFound(`No such person: ${name}`));
   const facesOf = (cluster) =>
     cluster === null
@@ -284,7 +290,9 @@ export function registerAi(router, ctx) {
       .q('SELECT n.*, m.isvideo, m.video_duration FROM nodes n JOIN media m ON m.id = n.id WHERE n.id = ?')
       .get(face.fileid);
     if (!n || !ctx.ff) return null;
-    const out = path.join(ctx.dataDir, 'previews', 'faces', `${face.id}-${n.etag}.jpg`);
+    // Lens can re-detect a face with a new box under the same id and file: the box is part of the name
+    const key = [face.x, face.y, face.w, face.h].map((v) => Math.round(v * 1e4)).join('_');
+    const out = path.join(ctx.dataDir, 'previews', 'faces', `${face.id}-${n.etag}-${key}.jpg`);
     if (fs.existsSync(out)) return out;
     const base = n.isvideo ? await videoStrip(n) : await basePreview(n);
     if (!base) return null;
@@ -352,12 +360,18 @@ export function registerAi(router, ctx) {
   }
 
   /** Faces that look misfiled (Gallery's vote rule, in lens), each with its current local row; 'stay' faces skipped. */
-  async function audit() {
+  /** Faces that look misfiled (Gallery's vote rule, in lens), each with its current local row; 'stay' faces skipped. */
+  async function audit({ maxDistance, minFaces } = {}) {
     const exclude = db
       .q("SELECT point FROM face_verdicts WHERE status = 'stay'")
       .all()
       .map((r) => r.point);
-    const { faces } = await mustLens().post('/v1/faces/audit', { exclude });
+    // Quadratic in assigned faces like the duplicate scan, so the same 15 minutes instead of the 60 s default
+    const { faces } = await mustLens().post(
+      '/v1/faces/audit',
+      { exclude, max_distance: maxDistance, min_faces: minFaces },
+      15 * 60_000,
+    );
     const byPoint = db.q('SELECT * FROM faces WHERE point = ?');
     return faces.map((it) => ({ ...it, face: byPoint.get(it.id) })).filter((it) => it.face?.cluster === it.cluster_id);
   }
@@ -505,11 +519,11 @@ export function registerAi(router, ctx) {
     const text = url.searchParams.get('text')?.trim();
     if (!text) throw badRequest('Search text must not be empty');
     const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 50));
-    const folders = db
-      .q('SELECT id FROM nodes WHERE dir = 1 AND path <> ? AND path NOT LIKE ?')
+    const exclude = db
+      .q('SELECT id FROM nodes WHERE dir = 1 AND (path = ? OR path LIKE ?)')
       .all(ARCHIVE, `${ARCHIVE}/%`)
       .map((r) => r.id);
-    const { hits } = await mustLens().post('/v1/search', { text, folders, limit }, SEARCH_TIMEOUT);
+    const { hits } = await mustLens().post('/v1/search', { text, exclude, limit }, SEARCH_TIMEOUT);
     const byId = db.q(
       `SELECT n.id AS fileid, n.etag, n.mime AS mimetype, m.w, m.h, m.epoch, m.dayid
        FROM nodes n JOIN media m ON m.id = n.id WHERE n.id = ? AND m.livevideo = 0`,
@@ -566,20 +580,33 @@ export function registerAi(router, ctx) {
 
   router.add('POST', `${LENS}/scan`, (req, res) => {
     guard(req);
+    // A location edit keeps the mtime: lens compares these with the places it embedded
+    let osm = new Map();
+    try {
+      osm = new Map(
+        db
+          .q(
+            `SELECT p.fileid, json_group_array(p.osm_id) AS ids FROM places p JOIN planet pl ON pl.osm_id = p.osm_id
+             WHERE p.osm_id > 0 AND pl.name <> '' GROUP BY p.fileid`,
+          )
+          .all()
+          .map((r) => [r.fileid, JSON.parse(r.ids)]),
+      );
+    } catch {}
     const files = db
       .q(
         `SELECT n.id AS fileid, n.parent AS parentid, n.mtime, n.etag, m.isvideo
          FROM nodes n JOIN media m ON m.id = n.id WHERE m.livevideo = 0 ORDER BY n.id`,
       )
       .all()
-      .map((f) => ({ ...f, isvideo: !!f.isvideo }));
+      .map((f) => ({ ...f, isvideo: !!f.isvideo, osm_ids: osm.get(f.fileid) ?? [] }));
     json(res, { start: 1, end: null, done: true, files });
   });
 
   /* ---------------- daemon ---------------- */
   const mustLens = () => {
-    if (ctx.lens?.state !== 'ready') throw new HttpError(503, 'AI engine is still starting');
-    return ctx.lens;
+    if (ctx.lens?.state === 'ready') return ctx.lens;
+    throw new HttpError(503, ctx.lens?.state === 'error' ? 'AI engine is not running' : 'AI engine is still starting');
   };
   if (ctx.lens || !LensDaemon.available()) return; // ctx.lens preset = injected (tests)
 
@@ -590,17 +617,19 @@ export function registerAi(router, ctx) {
   }));
   Object.assign(status, { state: 'starting', queued: 0, indexed: 0, failed: 0, faces: 0, people: 0 });
 
-  // Send freshly indexed photos to lens right away (the periodic lens scan catches the rest)
+  // Uploads and edits go to lens right away, without waiting on it; its own sweep (SCAN_INTERVAL) finds the rest
   const indexIds = ctx.indexer.indexIds.bind(ctx.indexer);
   ctx.indexer.indexIds = async (ids, onDone) => {
     await indexIds(ids, onDone);
-    if (lens.state !== 'ready') return;
-    for (const id of ids) {
-      const n = db
-        .q('SELECT n.parent FROM nodes n JOIN media m ON m.id = n.id WHERE n.id = ? AND m.livevideo = 0')
-        .get(id);
-      if (n) await lens.post('/v1/index', { fileid: id, parent_id: n.parent }).catch(() => {});
-    }
+    if (lens.state !== 'ready' || ids.length > 100) return;
+    void (async () => {
+      for (const id of ids) {
+        const n = db
+          .q('SELECT n.parent FROM nodes n JOIN media m ON m.id = n.id WHERE n.id = ? AND m.livevideo = 0')
+          .get(id);
+        if (n) await lens.post('/v1/index', { fileid: id, parent_id: n.parent }).catch(() => {});
+      }
+    })();
   };
 
   let facesVersion = -1;
@@ -610,12 +639,17 @@ export function registerAi(router, ctx) {
     const { version, faces, removed } = await lens.get(`/v1/faces${facesVersion < 0 ? '' : `?since=${facesVersion}`}`);
     const gen = Number(db.getKv('ai.facegen', 0)) + (removed ? 0 : 1);
     const up = db.q(
-      `INSERT INTO faces (point, fileid, cluster, x, y, w, h, score, gen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO faces (id, point, fileid, cluster, x, y, w, h, score, gen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (point) DO UPDATE SET fileid = excluded.fileid, cluster = excluded.cluster, x = excluded.x,
          y = excluded.y, w = excluded.w, h = excluded.h, score = excluded.score, gen = excluded.gen`,
     );
+    const known = db.q('SELECT id FROM faces WHERE point = ?');
     db.tx(() => {
-      for (const f of faces) up.run(f.id, f.fileid, f.cluster_id ?? null, f.x, f.y, f.w, f.h, f.det_score, gen);
+      for (const f of faces) {
+        // A new face never takes a deleted face's id: browsers cache face crops by id
+        const id = known.get(f.id)?.id ?? db.nextId('faces');
+        up.run(id, f.id, f.fileid, f.cluster_id ?? null, f.x, f.y, f.w, f.h, f.det_score, gen);
+      }
       if (removed) for (const point of removed) db.q('DELETE FROM faces WHERE point = ?').run(point);
       else db.q('DELETE FROM faces WHERE gen <> ?').run(gen);
       db.setKv('ai.facegen', gen);
@@ -632,6 +666,9 @@ export function registerAi(router, ctx) {
   }
 
   async function poll() {
+    // Crashed, killed or never started: say so instead of keeping the last progress
+    if (lens.state === 'error')
+      return void Object.assign(status, { state: 'error', error: lens.error, queued: 0, stage: null });
     if (busy || lens.state !== 'ready') return;
     busy = true;
     try {
@@ -652,6 +689,7 @@ export function registerAi(router, ctx) {
         stage: queued ? s.stage : null,
         faces: db.q('SELECT count(*) AS n FROM faces').get().n,
         people: db.q('SELECT count(DISTINCT cluster) AS n FROM faces WHERE cluster > 0').get().n,
+        error: '',
       });
     } catch (e) {
       status.error = String(e?.message ?? e);
@@ -661,8 +699,7 @@ export function registerAi(router, ctx) {
   }
 
   void lens.start().then((ok) => {
-    if (!ok) return Object.assign(status, { state: 'error', error: lens.error });
-    console.log('AI engine ready (People, smart search).');
+    if (ok) console.log('AI engine ready (People, smart search).');
     setInterval(poll, 2000).unref();
     return poll();
   });

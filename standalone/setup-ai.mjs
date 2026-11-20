@@ -1,13 +1,13 @@
 /**
- * One-time setup for People, Explore and smart search (idempotent, needs internet once):
+ * Setup for People, Explore and smart search (idempotent, needs internet once per change):
  * portable Python 3.12 in tools/python, lens packages (CPU torch), pinned models in tools/models.
- * Afterwards everything runs offline.
+ * Afterwards everything runs offline. Frames runs it again when an update changes the packages or models.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LENS_DIR, lensEnv, MODELS_DIR, PYTHON, PYTHON_DIR, READY_MARKER } from './lib/ai-lens.mjs';
+import { aiStamp, LENS_DIR, lensEnv, MODELS_DIR, PYTHON, PYTHON_DIR, READY_MARKER } from './lib/ai-lens.mjs';
 import { cacheEnv, TOOLS } from './lib/tools.mjs';
 import { cli, download, ok } from './lib/ui.mjs';
 
@@ -45,13 +45,6 @@ function fetchModels() {
   );
 }
 
-// Already set up: only fetch models whose pins changed since (e.g. a new face model)
-if (fs.existsSync(READY_MARKER)) {
-  fetchModels();
-  console.log('AI features are set up. Restart Frames if models were updated.');
-  process.exit(0);
-}
-
 if (!fs.existsSync(PYTHON)) {
   const buf = await download(
     `https://github.com/astral-sh/python-build-standalone/releases/download/${PY_REL}/${encodeURIComponent(PY_FILE)}`,
@@ -63,7 +56,8 @@ if (!fs.existsSync(PYTHON)) {
   const tgz = path.join(TOOLS, 'python.tar.gz');
   fs.rmSync(PYTHON_DIR, { recursive: true, force: true });
   fs.writeFileSync(tgz, buf);
-  sh(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xzf', tgz, '-C', TOOLS]);
+  // A relative name: tar.exe gets its arguments in the ANSI code page, which can't spell every folder name
+  sh(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-xzf', 'python.tar.gz'], { cwd: TOOLS });
   fs.rmSync(tgz, { force: true });
   ok('Python ready');
 }
@@ -87,5 +81,5 @@ ok('AI packages installed');
 fetchModels();
 ok('AI models downloaded');
 
-fs.writeFileSync(READY_MARKER, new Date().toISOString());
+fs.writeFileSync(READY_MARKER, aiStamp());
 console.log('AI features are ready. Restart Frames to start indexing People and smart search.');
