@@ -1,11 +1,18 @@
-// Self-check for map/places geometry: node standalone/map-test.mjs
+// Self-check for map/places geometry and the Memories API: node standalone/map-test.mjs
 import assert from 'node:assert/strict';
+import cp from 'node:child_process';
 import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { registerApi } from './lib/api.mjs';
+import { registerClusters } from './lib/clusters.mjs';
+import { openDb } from './lib/db.mjs';
+import { Router } from './lib/http.mjs';
 import { createTiles, encodePng, projector, renderTile, tileBounds } from './lib/map-tiles.mjs';
 import { bboxOf, centroid, containingIds, pointInRing, simplifyRing } from './lib/places-data.mjs';
+import { exiftool, TOOLS } from './lib/tools.mjs';
 
 // Square 0..10 (lat, lon) with a hole 4..6
 const square = [0, 0, 0, 10, 10, 10, 10, 0];
@@ -61,5 +68,73 @@ await new Promise((r) => setTimeout(r, 10));
 assert.equal(tiles.isOnline(), false);
 assert.equal(calls, 1);
 fs.rmSync(dataDir, { recursive: true });
+
+// Memories API on a scratch library
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-api-'));
+const db = openDb(':memory:');
+const lib = {
+  nodeByPath: (rel) => db.q('SELECT * FROM nodes WHERE path = ?').get(rel),
+  mustNode: (id) => db.q('SELECT * FROM nodes WHERE id = ?').get(id),
+  abs: (rel) => path.join(root, rel),
+};
+const ctx = { db, lib, uid: 'me', dayFilters: [], clustersOf: {}, indexer: { indexPath: async () => {} } };
+registerApi(new Router(), ctx);
+registerClusters(new Router(), ctx);
+db.exec(`INSERT INTO nodes (id, path, name, dir) VALUES (1, '', '', 1)`);
+const add = (rel, { dir = 0, archived = 0 } = {}) => {
+  const { id } = db
+    .q('INSERT INTO nodes (path, parent, name, dir, mime, archived) VALUES (?, 1, ?, ?, ?, ?) RETURNING id')
+    .get(rel, path.basename(rel), dir, dir ? null : 'image/jpeg', archived);
+  if (!dir)
+    db.q('INSERT INTO media (id, datetaken, dayid, epoch, w, h, indexed_at) VALUES (?, 0, 0, 0, 1, 1, 1)').run(id);
+  return id;
+};
+const view = (params) => {
+  const f = ctx.filter(new URLSearchParams(params));
+  const sql = `SELECT n.id FROM media m JOIN nodes n ON n.id = m.id ${f.joins.join(' ')} WHERE ${f.where.join(' AND ')}`;
+  return db
+    .prepare(`${sql} ORDER BY n.id`)
+    .all(f.args)
+    .map((r) => r.id);
+};
+
+// Folder prefixes with emoji (UTF-16 length differs from SQLite's); a sibling folder sharing the prefix stays out
+add('Trips 🏖', { dir: 1 });
+const [top, deep, hidden] = [add('Trips 🏖/a.jpg'), add('Trips 🏖/sub/b.jpg'), add('Trips 🏖/c.jpg', { archived: 1 })];
+add('Trips 🏖x/d.jpg');
+assert.deepEqual(view({ folder: 'Trips 🏖', recursive: '1' }), [top, deep]);
+// Albums include archived files, like their counts and Gallery
+db.exec(`INSERT INTO albums (id, name, created, updated) VALUES (1, 'Trip', 0, 0)`);
+db.exec(`INSERT INTO album_files (album, fileid, added) VALUES (1, ${top}, 0), (1, ${hidden}, 0)`);
+assert.deepEqual(view({ albums: 'me/Trip' }), [top, hidden]);
+
+// Overlapping rating writes to one file take turns: two exiftools at once can delete the photo
+const et = path.join(TOOLS, 'exiftool', 'exiftool.exe');
+if (fs.existsSync(et)) {
+  ctx.et = et;
+  const id = add('photo.jpg');
+  // 8x8 grey JPEG
+  const jpeg =
+    '/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAg+Pkk+SVVVVVVVVWRdZGhoaGRkZGRoaGhwcHCDg4NwcHBoaHBwfHyDg4+Tj4eHg4eTk5ubm7q6srLZ2eD/////xABKAAEAAAAAAAAAAAAAAAAAAAAAAQEAAAAAAAAAAAAAAAAAAAAAEAEAAAAAAAAAAAAAAAAAAAAAEQEAAAAAAAAAAAAAAAAAAAAA/8AAEQgACAAIAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AAA//2Q==';
+  fs.writeFileSync(lib.abs('photo.jpg'), Buffer.from(jpeg, 'base64'));
+  // Count exiftools running at once; tools.mjs's spawn import is live, so it sees the wrapper
+  let running = 0;
+  let most = 0;
+  const spawn = cp.spawn;
+  cp.spawn = (...a) => {
+    const p = spawn(...a);
+    most = Math.max(most, ++running);
+    p.on('close', () => running--);
+    return p;
+  };
+  syncBuiltinESMExports();
+  const rate = (r) => ctx.setExif(id, { Rating: r });
+  const writes = [rate(1), rate(2), rate(3)];
+  await writes[0]; // the fourth arrives while the second runs
+  await Promise.all([...writes, rate(4)]);
+  assert.equal(most, 1);
+  assert.equal((await exiftool(et, ['-s3', '-Rating', lib.abs('photo.jpg')])).out.toString().trim(), '4');
+} else console.log('map-test: no tools/exiftool, skipped the overlapping writes check');
+fs.rmSync(root, { recursive: true, force: true });
 
 console.log('map-test: ok');

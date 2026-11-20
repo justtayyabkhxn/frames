@@ -117,7 +117,8 @@ export function registerMap(router, ctx) {
     const rows = db
       .prepare(
         `SELECT sub.osm_id, sub.count, e.name, e.other_names,
-           (SELECT c.fileid FROM places c JOIN media cm ON cm.id = c.fileid WHERE c.osm_id = sub.osm_id AND cm.livevideo = 0
+           (SELECT c.fileid FROM places c JOIN media cm ON cm.id = c.fileid JOIN nodes cn ON cn.id = c.fileid
+            WHERE c.osm_id = sub.osm_id AND cm.livevideo = 0 AND cn.archived = 0
             ORDER BY cm.datetaken DESC LIMIT 1) AS cover
          FROM (
            SELECT mp.osm_id, count(DISTINCT m.id) AS count
@@ -173,9 +174,13 @@ export function registerMap(router, ctx) {
     { name: 'Offline basemap', url: LOCAL_TILES, attribution: ATTRIBUTION, maxZoom: 19, csp: [] },
   ];
   ctx.addressOf = (fileid) => places.addressOf(fileid);
-  ctx.onIndexed = () => void places.setup().then(places.sync);
+  const tick = () =>
+    places
+      .setup()
+      .then(places.sync)
+      .catch((e) => console.warn(`Places sync failed (will retry): ${e.message}`));
+  ctx.onIndexed = () => void tick();
 
-  const tick = () => places.setup().then(places.sync);
   tiles.isOnline();
   setTimeout(tick, 2000).unref();
   setInterval(tick, 60_000).unref();

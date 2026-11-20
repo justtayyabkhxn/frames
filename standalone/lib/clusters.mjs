@@ -68,8 +68,12 @@ export function registerClusters(router, ctx) {
   const createTag = (name) => {
     name = String(name ?? '').trim();
     if (!name) throw badRequest('Missing tag name');
-    return tagByName(name)?.id ?? db.q('INSERT INTO tags (name) VALUES (?) RETURNING id').get(name).id;
+    return (
+      tagByName(name)?.id ??
+      db.q('INSERT INTO tags (id, name) VALUES (?, ?) RETURNING id').get(db.nextId('tags'), name).id
+    );
   };
+  const tagged = (tag, fileid) => !!db.q('SELECT 1 FROM tag_files WHERE tag = ? AND fileid = ?').get(tag, fileid);
   const latestTagged = (tag) =>
     db
       .q(
@@ -111,18 +115,19 @@ export function registerClusters(router, ctx) {
   ctx.clustersOf.albums = (fileid) => listAlbums(fileid);
 
   /* ---------------- timeline filters ---------------- */
+  // Albums and tags include archived files, like their counts and Gallery
   ctx.dayFilters.push((p, f) => {
     if (p.has('albums')) {
       const k = `alb${f.n++}`;
       f.args[k] = albumByClusterId(p.get('albums')).id;
       f.joins.push(`JOIN album_files ${k} ON ${k}.fileid = n.id AND ${k}.album = :${k}`);
-      f.cluster = true;
+      f.cluster = f.archivedToo = true;
     }
     if (p.has('tags')) {
       const k = `tag${f.n++}`;
       f.args[k] = mustTag(p.get('tags')).id;
       f.joins.push(`JOIN tag_files ${k} ON ${k}.fileid = n.id AND ${k}.tag = :${k}`);
-      f.cluster = true;
+      f.cluster = f.archivedToo = true;
     }
   });
 
@@ -154,11 +159,13 @@ export function registerClusters(router, ctx) {
           )
           .all(mustTag(name).id)
           .map((r) => r.fileid),
-      cover: (name) => listTags().find((t) => t.name === name)?.cover ?? null,
+      cover: (name) => {
+        const t = mustTag(name);
+        return t.cover && tagged(t.id, t.cover) ? t.cover : latestTagged(t.id);
+      },
       setCover: (name, fileid) => {
         const t = mustTag(name);
-        if (!db.q('SELECT 1 FROM tag_files WHERE tag = ? AND fileid = ?').get(t.id, fileid))
-          throw notFound('Photo not tagged');
+        if (!tagged(t.id, fileid)) throw notFound('Photo not tagged');
         db.q('UPDATE tags SET cover = ? WHERE id = ?').run(fileid, t.id);
       },
     },
@@ -300,7 +307,12 @@ export function registerClusters(router, ctx) {
       case 'MKCOL':
         if (!name || item) throw new HttpError(405, 'Method not allowed');
         if (a) throw new HttpError(405, 'Album already exists');
-        db.q('INSERT INTO albums (name, created, updated) VALUES (?, ?, ?)').run(validName(name), now(), now());
+        db.q('INSERT INTO albums (name, created, updated, id) VALUES (?, ?, ?, ?)').run(
+          validName(name),
+          now(),
+          now(),
+          db.nextId('albums'),
+        );
         return res.writeHead(201).end();
       case 'PROPPATCH': {
         if (!a || item) throw notFound();

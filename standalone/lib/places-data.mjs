@@ -110,7 +110,8 @@ export async function downloadPlanet() {
   const buf = await download(PLANET_URL, 'place boundaries (OpenStreetMap)');
   if (createHash('sha256').update(buf).digest('hex') !== PLANET_SHA256)
     throw new Error('planet download checksum mismatch');
-  fs.writeFileSync(PLANET_ZIP, buf);
+  fs.writeFileSync(`${PLANET_ZIP}.part`, buf);
+  fs.renameSync(`${PLANET_ZIP}.part`, PLANET_ZIP);
 }
 
 /** Lines of one entry of a (non-zip64) zip file, streamed. */

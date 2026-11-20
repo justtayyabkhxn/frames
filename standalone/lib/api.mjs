@@ -62,14 +62,12 @@ const SETTINGS = [
 ];
 const castSetting = (v, t) => (t === 'b' ? v === 'true' : t === 'n' ? Number(v) : v);
 
-/** Prefix match on nodes.path for rel ('' = everything). */
+/** Prefix match on nodes.path for rel ('' = everything): rel itself or the index range [rel/, rel0). */
 function underSql(f, rel, col = 'n.path') {
   if (!rel) return '1';
   const k = `p${f.n++}`;
   f.args[k] = rel;
-  f.args[`${k}s`] = `${rel}/`;
-  f.args[`${k}l`] = rel.length + 1;
-  return `(${col} = :${k} OR substr(${col}, 1, :${k}l) = :${k}s)`;
+  return `(${col} = :${k} OR (${col} >= :${k} || '/' AND ${col} < :${k} || '0'))`;
 }
 
 export function registerApi(router, ctx) {
@@ -108,7 +106,7 @@ export function registerApi(router, ctx) {
             .map((t) => underSql(f, t))
             .join(' OR ')})`,
         );
-      f.where.push('n.archived = 0');
+      if (!f.archivedToo) f.where.push('n.archived = 0');
     }
 
     if (p.has('frating')) ((f.args.frating = Number(p.get('frating')) | 0), f.where.push(`${RATING} >= :frating`));
@@ -285,7 +283,7 @@ export function registerApi(router, ctx) {
         const where = underSql(f, s.path);
         const previews = db
           .prepare(
-            `SELECT n.id AS fileid, n.etag, m.indexed_at FROM media m JOIN nodes n ON n.id = m.id WHERE m.livevideo = 0 AND ${where} ORDER BY m.datetaken DESC LIMIT 4`,
+            `SELECT n.id AS fileid, n.etag, m.indexed_at FROM media m JOIN nodes n ON n.id = m.id WHERE m.livevideo = 0 AND n.archived = 0 AND ${where} ORDER BY m.datetaken DESC LIMIT 4`,
           )
           .all(f.args);
         return { fileid: s.id, name: s.name, previews };
@@ -419,6 +417,7 @@ export function registerApi(router, ctx) {
     sendFile(req, res, file, { type: 'image/jpeg', headers: { ETag: `"${n.etag}"` } });
   });
 
+  const writing = new Map();
   /** Write EXIF tags (EXIF_WRITABLE only) into the file and re-index it. */
   async function setExif(id, raw) {
     const n = lib.mustNode(id);
@@ -428,15 +427,15 @@ export function registerApi(router, ctx) {
       if (!EXIF_WRITABLE.includes(k)) throw badRequest('Invalid EXIF tag');
       args.push(`-${k}=${v ?? ''}`);
     }
-    const r = await exiftool(ctx.et, [
-      '-overwrite_original',
-      '-preserve',
-      '-n',
-      '-api',
-      'QuickTimeUTC',
-      ...args,
-      lib.abs(n.path),
-    ]);
+    // One write per file at a time: overlapping exiftool runs share <file>_exiftool_tmp and can delete the photo
+    const file = lib.abs(n.path);
+    const job = (writing.get(file) ?? Promise.resolve()).then(() =>
+      exiftool(ctx.et, ['-overwrite_original', '-preserve', '-n', '-api', 'QuickTimeUTC', ...args, file]),
+    );
+    const tail = job.catch(() => {});
+    writing.set(file, tail);
+    tail.then(() => writing.get(file) === tail && writing.delete(file));
+    const r = await job;
     if (r.code !== 0) throw badRequest(`exiftool: ${r.err.trim()}`);
     await ctx.indexer.indexPath(n.path);
     return n.id;
@@ -453,8 +452,8 @@ export function registerApi(router, ctx) {
     json(res, { indexed: true });
   });
 
-  router.add('DELETE', `${API}/image/delete/:id`, (req, res, { id }) => {
-    lib.trash(id);
+  router.add('DELETE', `${API}/image/delete/:id`, async (req, res, { id }) => {
+    await lib.trash(id);
     json(res, {});
   });
 
