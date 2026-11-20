@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { badRequest, HttpError, notFound } from './http.mjs';
 import { ARCHIVE } from './indexer.mjs';
@@ -8,14 +9,21 @@ const WIN = process.platform === 'win32';
 // Names Windows cannot store or silently alters (reserved devices, trailing dot/space)
 const WIN_BAD = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$|[. ]$/i;
 
-/** Rename, falling back to copy + delete across drives. */
-export function moveFs(src, dst) {
+/** Rename, falling back to copy + delete across drives (async, so a long copy doesn't block the server). */
+export async function moveFs(src, dst) {
   try {
     fs.renameSync(src, dst);
   } catch (e) {
     if (e.code !== 'EXDEV') throw e;
-    fs.cpSync(src, dst, { recursive: true, preserveTimestamps: true, errorOnExist: true, force: false });
-    fs.rmSync(src, { recursive: true, force: true });
+    await fsp.cp(src, dst, { recursive: true, preserveTimestamps: true, errorOnExist: true, force: false });
+    try {
+      await fsp.rm(src, { recursive: true, force: true });
+    } catch (err) {
+      // A file held open stops the delete part way: put back what it already deleted, and drop the copy
+      await fsp.cp(dst, src, { recursive: true, preserveTimestamps: true, force: false });
+      await fsp.rm(dst, { recursive: true, force: true });
+      throw err;
+    }
   }
 }
 
@@ -43,6 +51,7 @@ export class Library {
     // Everything Frames creates stays in its own folder: the Bin is <data>/trash (moves across drives copy)
     this.trashDir = path.join(ctx.dataDir, 'trash');
     this.legacyTrashDir = path.join(ctx.root, '.frames-trash');
+    this.moving = new Set();
   }
 
   /** Same file on this filesystem? (Windows and macOS compare names case-insensitively.) */
@@ -89,7 +98,7 @@ export class Library {
   }
 
   /** Move/rename a node (file or folder) to newRel; keeps ids, favorites, albums and previews. */
-  move(id, newRel, { overwrite = false } = {}) {
+  async move(id, newRel, { overwrite = false } = {}) {
     const n = this.mustNode(id);
     newRel = cleanRel(newRel);
     if (!newRel) throw badRequest('Cannot move to root');
@@ -101,10 +110,12 @@ export class Library {
     const dest = this.nodeAt(newRel);
     if (!caseOnly && fs.existsSync(this.abs(newRel))) {
       if (!overwrite) throw new HttpError(412, 'Destination exists');
-      this.trash(dest?.id ?? this.ctx.indexer.ensureNode(newRel, { dir: fs.statSync(this.abs(newRel)).isDirectory() }));
+      await this.trash(
+        dest?.id ?? this.ctx.indexer.ensureNode(newRel, { dir: fs.statSync(this.abs(newRel)).isDirectory() }),
+      );
     }
     fs.mkdirSync(path.dirname(this.abs(newRel)), { recursive: true });
-    moveFs(this.abs(n.path), this.abs(newRel));
+    await moveFs(this.abs(n.path), this.abs(newRel));
     const parent = this.mkdir(parentRel(newRel));
     this.db.tx(() => {
       if (n.dir) {
@@ -129,8 +140,31 @@ export class Library {
     return this.ctx.indexer.indexPath(newRel);
   }
 
-  /** Move a node into the trash. */
-  trash(id) {
+  /** Ids of everything inside a folder node. */
+  under(n) {
+    if (!n.dir) return [];
+    return this.db
+      .q('SELECT id FROM nodes WHERE substr(path, 1, length(:p)) = :p')
+      .all({ p: `${n.path}/` })
+      .map((r) => r.id);
+  }
+
+  /** A photo's live-photo videos (same folder and liveid), unless another photo there shares them. */
+  liveVideos(n) {
+    return this.db
+      .q(
+        `SELECT v.id FROM media p JOIN media v ON v.liveid = p.liveid AND v.livevideo = 1
+         JOIN nodes vn ON vn.id = v.id AND vn.parent = :parent
+         WHERE p.id = :id AND p.isvideo = 0 AND NOT EXISTS (
+           SELECT 1 FROM media o JOIN nodes onode ON onode.id = o.id
+           WHERE o.liveid = p.liveid AND o.isvideo = 0 AND o.id <> p.id AND onode.parent = :parent)`,
+      )
+      .all({ id: n.id, parent: n.parent })
+      .map((r) => r.id);
+  }
+
+  /** Move a node into the trash, a live photo with its video; `still` marks that video's entry (hidden in the Bin). */
+  async trash(id, { still } = {}) {
     const n = this.mustNode(id);
     if (!n.path) throw badRequest('Cannot delete the library root');
     // Date, size and kind too, so the Bin can show it by date taken
@@ -143,22 +177,58 @@ export class Library {
     const faces = hasFaces
       ? list('SELECT cluster AS person, x, y, w, h FROM faces WHERE fileid = ? AND cluster > 0')
       : [];
-    const meta = JSON.stringify({ favorite: n.favorite, archived: n.archived, dir: n.dir, ...m, albums, tags, faces });
+    // And its id: a restore keeps it, so the Gallery's Undo (which only knows that id) finds the photo again
+    const meta = { id: n.id, still, favorite: n.favorite, archived: n.archived, dir: n.dir, ...m, albums, tags, faces };
+    const videos = this.liveVideos(n);
+    const inside = this.under(n);
     const tid = this.db.nextId('trash');
     const file = `${tid}-${n.name}`;
     // Move first: a failed move must leave no trash row behind
     fs.mkdirSync(this.trashDir, { recursive: true });
-    moveFs(this.abs(n.path), path.join(this.trashDir, file));
+    if (this.moving.has(n.id)) throw new HttpError(409, 'Already being deleted');
+    this.moving.add(n.id);
+    try {
+      await moveFs(this.abs(n.path), path.join(this.trashDir, file));
+    } finally {
+      this.moving.delete(n.id);
+    }
     this.db.tx(() => {
       this.db
         .q(
           'INSERT INTO trash (id, name, orig_path, file, deleted_at, size, mime, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .run(tid, n.name, n.path, file, Math.floor(Date.now() / 1000), n.size, n.mime, meta);
+        .run(tid, n.name, n.path, file, Math.floor(Date.now() / 1000), n.size, n.mime, JSON.stringify(meta));
       this.db.q('DELETE FROM nodes WHERE id = ?').run(n.id);
     });
-    this.ctx.previews.remove(n.id);
+    this.ctx.previews.remove([n.id, ...inside]);
+    // The AI engine forgets the file now, so a restore (same id) is indexed again, faces included
+    if (!n.dir) this.ctx.lens?.req?.('DELETE', `/v1/index/${n.id}?async=true`).catch(() => {});
+    // Left behind, the video would show up as a clip of its own after the next scan
+    for (const v of videos)
+      try {
+        meta.live = [...(meta.live ?? []), await this.trash(v, { still: tid })];
+      } catch (e) {
+        console.error(`Could not move the video of ${n.name} to the Bin:`, e?.message ?? e);
+      }
+    if (meta.live) this.db.q('UPDATE trash SET meta = ? WHERE id = ?').run(JSON.stringify(meta), tid);
     return tid;
+  }
+
+  /** Delete for good, in place (no copy into the Bin first), a live photo with its video. */
+  remove(id) {
+    const n = this.mustNode(id);
+    if (!n.path) throw badRequest('Cannot delete the library root');
+    const videos = this.liveVideos(n);
+    const inside = this.under(n);
+    fs.rmSync(this.abs(n.path), { recursive: true, force: true });
+    this.db.q('DELETE FROM nodes WHERE id = ?').run(n.id);
+    this.ctx.previews.remove([n.id, ...inside]);
+    for (const v of videos)
+      try {
+        this.remove(v);
+      } catch (e) {
+        console.error(`Could not delete the video of ${n.name}:`, e?.message ?? e);
+      }
   }
 
   /** Path of a trashed item; null for a row that never got its file. */
@@ -180,7 +250,13 @@ export class Library {
     }
     const rel = this.freeRel(cleanRel(toRel ?? t.orig_path));
     fs.mkdirSync(path.dirname(this.abs(rel)), { recursive: true });
-    moveFs(src, this.abs(rel));
+    if (this.moving.has(`t${t.id}`)) throw new HttpError(409, 'Already being restored');
+    this.moving.add(`t${t.id}`);
+    try {
+      await moveFs(src, this.abs(rel));
+    } finally {
+      this.moving.delete(`t${t.id}`);
+    }
     this.db.q('DELETE FROM trash WHERE id = ?').run(t.id);
     this.ctx.previews.remove(`t${t.id}`);
     const meta = JSON.parse(t.meta);
@@ -189,7 +265,24 @@ export class Library {
       void this.ctx.indexer.scan();
       return null;
     }
-    const id = await this.ctx.indexer.indexPath(rel);
+    // Back under its old id (indexing keeps the id of a node at that path)
+    if (meta.id && !this.node(meta.id))
+      this.db
+        .q('INSERT OR IGNORE INTO nodes (id, path, parent, name, dir) VALUES (?, ?, ?, ?, 0)')
+        .run(meta.id, rel, this.mkdir(parentRel(rel)), path.posix.basename(rel));
+    // The Bin row is gone: a failed index (exiftool can't run) must not lose what it kept. The next scan indexes it.
+    const id = await this.ctx.indexer.indexPath(rel).catch((e) => {
+      console.error(`Restored ${rel}, but could not index it:`, e?.message ?? e);
+      return this.nodeByPath(rel)?.id ?? null;
+    });
+    // A live photo's video comes back next to it
+    for (const v of meta.live ?? []) {
+      const name = this.db.q('SELECT name FROM trash WHERE id = ?').get(v)?.name;
+      if (name)
+        await this.restore(v, [parentRel(rel), name].join('/')).catch((e) =>
+          console.error(`Could not restore the video of ${t.name}:`, e?.message ?? e),
+        );
+    }
     if (!id) return id;
     if (meta.favorite) this.db.q('UPDATE nodes SET favorite = 1 WHERE id = ?').run(id);
     if (meta.archived) this.db.q('UPDATE nodes SET archived = 1 WHERE id = ?').run(id);
@@ -210,11 +303,12 @@ export class Library {
 
   purge(tid) {
     const t = this.db.q('SELECT * FROM trash WHERE id = ?').get(Number(tid) | 0);
-    if (!t) throw notFound('Not in trash');
+    if (!t) return; // already gone, like a live photo's video purged with its photo
     const src = this.trashFile(t);
     if (src) fs.rmSync(src, { recursive: true, force: true });
     this.ctx.previews.remove(`t${t.id}`);
     this.db.q('DELETE FROM trash WHERE id = ?').run(t.id);
+    for (const v of JSON.parse(t.meta).live ?? []) this.purge(v);
   }
 
   /** Archive is a mark in the index; a folder marks everything in it. Files never move. */
@@ -230,13 +324,13 @@ export class Library {
    * One-time move away from Frames-made folders in the library: files older versions put in
    * <library>/.archive go back to their own folder (marked archived), and the Bin moves into <data>/trash.
    */
-  migrateLegacyFolders() {
+  async migrateLegacyFolders() {
     const old = this.db
       .q('SELECT * FROM nodes WHERE dir = 0 AND substr(path, 1, ?) = ? ORDER BY path')
       .all(ARCHIVE.length + 1, `${ARCHIVE}/`);
     for (const n of old) {
       try {
-        const id = this.move(n.id, this.freeRel(n.path.slice(ARCHIVE.length + 1)));
+        const id = await this.move(n.id, this.freeRel(n.path.slice(ARCHIVE.length + 1)));
         this.db.q('UPDATE nodes SET archived = 1 WHERE id = ?').run(id ?? n.id);
       } catch (e) {
         console.error(`Could not move ${n.path} out of the archive folder:`, e?.message ?? e);
@@ -257,7 +351,7 @@ export class Library {
       fs.mkdirSync(this.trashDir, { recursive: true });
       for (const f of fs.readdirSync(this.legacyTrashDir)) {
         try {
-          moveFs(path.join(this.legacyTrashDir, f), path.join(this.trashDir, f));
+          await moveFs(path.join(this.legacyTrashDir, f), path.join(this.trashDir, f));
         } catch (e) {
           console.error(`Could not move ${f} into the Frames Bin:`, e?.message ?? e);
         }

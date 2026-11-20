@@ -108,7 +108,7 @@ export function registerDav(router, ctx) {
         return res.writeHead(201).end();
       case 'DELETE':
         if (!n) throw notFound();
-        lib.trash(n.id);
+        await lib.trash(n.id);
         return res.writeHead(204).end();
       case 'MOVE':
       case 'COPY': {
@@ -119,12 +119,12 @@ export function registerDav(router, ctx) {
         const overwrite = req.headers.overwrite !== 'F';
         const existed = fs.existsSync(lib.abs(dest)) && !lib.samePath(dest, n.path);
         if (existed && !overwrite) throw new HttpError(412, 'Destination exists');
-        if (req.method === 'MOVE') lib.move(n.id, dest, { overwrite });
+        if (req.method === 'MOVE') await lib.move(n.id, dest, { overwrite });
         else {
           if (existed) {
             const d = lib.nodeAt(dest);
             if (!d) throw new HttpError(409, 'Destination is not in the library index; rescan first');
-            lib.trash(d.id);
+            await lib.trash(d.id);
           }
           await lib.copy(n.id, dest);
         }
@@ -203,10 +203,13 @@ export function registerDav(router, ctx) {
 
   /* ---------------- trash API used by the Trash view ---------------- */
   router.add('GET', '/apps/memories/api/trash/list', (req, res) => {
-    const rows = db
-      .q('SELECT * FROM trash ORDER BY deleted_at DESC')
-      .all()
-      .filter((t) => !JSON.parse(t.meta).dir && t.mime);
+    const all = db.q('SELECT * FROM trash ORDER BY deleted_at DESC').all();
+    // A live photo's video comes back and goes with its photo; it shows on its own only if left behind (a failed move)
+    const binned = new Set(all.map((t) => t.id));
+    const rows = all.filter((t) => {
+      const m = JSON.parse(t.meta);
+      return !m.dir && !binned.has(m.still) && t.mime;
+    });
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(
       JSON.stringify(

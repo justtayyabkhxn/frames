@@ -3,7 +3,9 @@ import { maybeId, toUuid } from './ids.mjs';
 
 const iso = (sec) => new Date((sec || 0) * 1000).toISOString();
 const SIZES = { thumbnail: 250, preview: 1440, fullsize: 4096 };
-const BUCKET = (sec) => iso(sec).slice(0, 8) + '01';
+/** Gallery's bucket key: the month, or the year for bucketSize=year (as in timeline.mjs). */
+const BUCKET = (sec, q) =>
+  q.get('bucketSize') === 'year' ? iso(sec).slice(0, 5) + '01-01' : iso(sec).slice(0, 8) + '01';
 
 /**
  * Gallery's Bin on Frames' trash: trashed files live in <library>/.frames-trash with a `trash` row
@@ -11,12 +13,15 @@ const BUCKET = (sec) => iso(sec).slice(0, 8) + '01';
  */
 export function registerTrash(router, ctx, A) {
   const { db } = ctx;
-  const rows = () =>
-    db
+  const rows = () => {
+    const all = db
       .q('SELECT * FROM trash ORDER BY deleted_at DESC')
       .all()
-      .map((t) => ({ ...t, meta: JSON.parse(t.meta || '{}') }))
-      .filter((t) => !t.meta.dir && t.mime);
+      .map((t) => ({ ...t, meta: JSON.parse(t.meta || '{}') }));
+    // A live photo's video comes back and goes with its photo; it shows on its own only if left behind (a failed move)
+    const binned = new Set(all.map((t) => t.id));
+    return all.filter((t) => !t.meta.dir && !binned.has(t.meta.still) && t.mime);
+  };
   const taken = (t) => t.meta.datetaken ?? t.deleted_at;
   const one = (uuid) => {
     const id = maybeId(uuid, 'trash');
@@ -70,7 +75,7 @@ export function registerTrash(router, ctx, A) {
     dto: (uuid) => dto(one(uuid)),
     buckets: (q) => {
       const counts = new Map();
-      for (const t of rows()) counts.set(BUCKET(taken(t)), (counts.get(BUCKET(taken(t))) ?? 0) + 1);
+      for (const t of rows()) counts.set(BUCKET(taken(t), q), (counts.get(BUCKET(taken(t), q)) ?? 0) + 1);
       const list = [...counts]
         .map(([timeBucket, count]) => ({ timeBucket, count }))
         .sort((x, y) => (x.timeBucket < y.timeBucket ? 1 : -1));
@@ -79,7 +84,7 @@ export function registerTrash(router, ctx, A) {
     bucket: (q) => {
       const want = String(q.get('timeBucket')).slice(0, 10);
       const list = rows()
-        .filter((t) => BUCKET(taken(t)) === want)
+        .filter((t) => BUCKET(taken(t), q) === want)
         .sort((x, y) => taken(y) - taken(x));
       if (q.get('order') === 'asc') list.reverse();
       const owner = ctx.immichUser().id;
@@ -136,7 +141,9 @@ export function registerTrash(router, ctx, A) {
   A.post('/trash/restore', () => restore(rows().map((t) => t.id)));
   A.post('/trash/restore/assets', async (req) => {
     const { ids = [] } = await readJson(req);
-    return restore(ids.map((u) => maybeId(u, 'trash')).filter(Boolean));
+    // Bin items by their own ids; Undo after a delete sends the asset ids it just deleted
+    const byAsset = new Map(rows().map((t) => [t.meta.id, t.id]));
+    return restore(ids.map((u) => maybeId(u, 'trash') ?? byAsset.get(maybeId(u, 'asset'))).filter(Boolean));
   });
   A.post('/trash/empty', () => {
     const all = rows();

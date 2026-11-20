@@ -1,7 +1,6 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { FFMPEG_JOB, pool, probeHwaccel, resources } from './resources.mjs';
 
@@ -37,33 +36,38 @@ export function run(cmd, args, { input } = {}) {
     p.stderr.on('data', (d) => err.push(d));
     p.on('error', (e) => resolve({ code: -1, out: Buffer.alloc(0), err: String(e) }));
     p.on('close', (code) => resolve({ code, out: Buffer.concat(out), err: Buffer.concat(err).toString() }));
-    if (input != null) p.stdin.end(input);
+    // A process that exits before reading all of it (or never starts) must not crash Frames with EPIPE/EOF
+    if (input != null) p.stdin.on('error', () => {}).end(input);
   });
 }
 
 /**
- * Run exiftool with every argument in a UTF-8 argfile. Windows hands command-line
- * arguments to exiftool (Perl) in the ANSI code page, which mangles non-ASCII paths and values.
+ * Run exiftool with every argument as UTF-8 on stdin. Windows hands command-line arguments (and an
+ * argfile's own path) to exiftool (Perl) in the ANSI code page, which mangles non-ASCII paths and values.
  */
-export async function exiftool(et, args) {
-  const file = path.join(os.tmpdir(), `frames-et-${randomUUID()}.txt`);
+export function exiftool(et, args) {
+  // Multi-line values go C-escaped (-ec unescapes tag values only, so file paths stay as they are)
   const escape = args.some((a) => /[\r\n]/.test(a));
-  const lines = escape ? args.map((a) => a.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/\r/g, '')) : args;
-  fs.writeFileSync(file, lines.join('\n'));
-  try {
-    return await run(et, ['-charset', 'filename=utf8', ...(escape ? ['-ec'] : []), '-@', file]);
-  } finally {
-    fs.rmSync(file, { force: true });
-  }
+  const lines = escape
+    ? args.map((a) => (a.startsWith('-') ? a.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/\r/g, '') : a))
+    : args;
+  return run(et, ['-charset', 'filename=utf8', ...(escape ? ['-ec'] : []), '-@', '-'], { input: lines.join('\n') });
 }
 
-/** exiftool: bundled tools/exiftool, then PATH; on Windows fetched once (checksum-verified). */
+/** exiftool: bundled tools/exiftool (on Windows fetched once, checksum-verified), else PATH. */
 export async function findExiftool() {
   const local = path.join(TOOLS, 'exiftool', 'exiftool.exe');
-  if (fs.existsSync(local)) return local;
-  if (works('exiftool', '-ver')) return 'exiftool';
-  if (process.platform !== 'win32')
+  if (fs.existsSync(local)) {
+    // Its Perl can't load its own files from a folder whose path is outside the ANSI code page
+    if (/[^\x20-\x7e]/.test(local) && !works(local, '-ver'))
+      throw new Error(`exiftool can't run from ${APP_ROOT}. Move the Frames folder to a path with plain letters only.`);
+    return local;
+  }
+  // On Windows only the bundled copy counts, so setup sees it as installed and never re-runs for it
+  if (process.platform !== 'win32') {
+    if (works('exiftool', '-ver')) return 'exiftool';
     throw new Error('exiftool not found. Install it (apt install libimage-exiftool-perl / brew install exiftool).');
+  }
 
   const { download } = await import('./ui.mjs');
   const buf = await download(

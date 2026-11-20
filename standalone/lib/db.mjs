@@ -37,6 +37,8 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS media_dayid ON media (dayid);
   CREATE INDEX IF NOT EXISTS media_liveid ON media (liveid);
   CREATE INDEX IF NOT EXISTS media_latlon ON media (lat, lon);
+  CREATE INDEX IF NOT EXISTS media_datetaken ON media (datetaken);
+  DROP INDEX IF EXISTS media_livevideo; -- without ANALYZE stats the planner chose it over media_dayid and nodes.path
 
   CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
@@ -65,6 +67,7 @@ const SCHEMA = `
     added INTEGER NOT NULL,
     PRIMARY KEY (album, fileid)
   );
+  CREATE INDEX IF NOT EXISTS album_files_fileid ON album_files (fileid);
 
   CREATE TABLE IF NOT EXISTS tags (id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, cover INTEGER);
   CREATE TABLE IF NOT EXISTS tag_files (
@@ -72,6 +75,7 @@ const SCHEMA = `
     fileid INTEGER NOT NULL REFERENCES nodes (id) ON DELETE CASCADE,
     PRIMARY KEY (tag, fileid)
   );
+  CREATE INDEX IF NOT EXISTS tag_files_fileid ON tag_files (fileid);
 `;
 
 export function openDb(file) {

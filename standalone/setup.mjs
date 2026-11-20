@@ -61,12 +61,14 @@ const ver = (f) =>
     .match(/-n(\d+)\.(\d+)/)
     .slice(1)
     .map(Number);
-const [ffSha, ffZip] = (await text(`${FF}/checksums.sha256`, 'ffmpeg checksums'))
-  .split('\n')
-  .map((l) => l.trim().split(/\s+/))
-  .filter(([, f]) => /^ffmpeg-n[\d.]+-latest-win64-gpl-shared-[\d.]+\.zip$/.test(f ?? ''))
-  .sort(([, a], [, b]) => ver(b)[0] - ver(a)[0] || ver(b)[1] - ver(a)[1])[0];
-await install('ffmpeg', `${FF}/${ffZip}`, ffSha);
+if (!fs.existsSync(path.join(TOOLS, 'ffmpeg'))) {
+  const [ffSha, ffZip] = (await text(`${FF}/checksums.sha256`, 'ffmpeg checksums'))
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/))
+    .filter(([, f]) => /^ffmpeg-n[\d.]+-latest-win64-gpl-shared-[\d.]+\.zip$/.test(f ?? ''))
+    .sort(([, a], [, b]) => ver(b)[0] - ver(a)[0] || ver(b)[1] - ver(a)[1])[0];
+  await install('ffmpeg', `${FF}/${ffZip}`, ffSha);
+}
 
 // Place names for photos with GPS (OpenStreetMap boundaries, ODbL)
 await downloadPlanet();

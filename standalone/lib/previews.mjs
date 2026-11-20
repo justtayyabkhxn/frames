@@ -44,20 +44,27 @@ export class Previews {
     this.et = et;
     this.limit = limiter(resources().ffmpegJobs.max);
     this.pending = new Map();
+    // id -> when its file last failed to decode: retried after a while (an offline file comes back), not per request
+    this.failed = new Map();
   }
 
   file(id, key) {
     return path.join(this.dir, String(id).slice(-2), `${id}-${key}.jpg`);
   }
 
-  remove(id) {
-    const d = path.join(this.dir, String(id).slice(-2));
-    if (!fs.existsSync(d)) return;
-    for (const f of fs.readdirSync(d))
-      if (f.startsWith(`${id}-`))
-        try {
-          fs.rmSync(path.join(d, f), { force: true });
-        } catch {} // open elsewhere (Windows won't delete it): skipped, and overwritten by the next generate
+  /** Delete every cached preview of one id or an array of ids (one folder listing per bucket, however many). */
+  remove(ids) {
+    for (const [bucket, list] of Map.groupBy([ids].flat().map(String), (id) => id.slice(-2))) {
+      for (const id of list) this.failed.delete(id);
+      const d = path.join(this.dir, bucket);
+      if (!fs.existsSync(d)) continue;
+      const want = new Set(list.map((id) => `${id}-`));
+      for (const f of fs.readdirSync(d))
+        if (want.has(f.slice(0, f.indexOf('-') + 1)))
+          try {
+            fs.rmSync(path.join(d, f), { force: true });
+          } catch {} // open elsewhere (Windows won't delete it): skipped, and overwritten by the next generate
+    }
   }
 
   /** ffmpeg args to read one frame of `src` (a bit into videos, avoiding black first frames). */
@@ -110,6 +117,7 @@ export class Previews {
     const t = Number(key.slice(1));
     const out = this.file(id, key);
     if (fs.existsSync(out)) return out;
+    if (Date.now() - (this.failed.get(String(id)) ?? 0) < 10 * 60_000) return null;
 
     const job = `${id}-${key}`;
     if (!this.pending.has(job)) {
@@ -137,6 +145,7 @@ export class Previews {
           );
           // Original not decodable by ffmpeg (RAW/HEIC): best effort from base
           if (r.code !== 0 && from !== base && fs.existsSync(base)) fs.copyFileSync(base, out);
+          if (!fs.existsSync(out)) this.failed.set(String(id), Date.now());
         }).finally(() => this.pending.delete(job)),
       );
     }

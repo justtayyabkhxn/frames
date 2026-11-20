@@ -4,7 +4,9 @@ const EXIF_DATE = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/;
 export function takenFrom(meta, mtimeMs) {
   for (const k of ['DateTimeOriginal', 'CreateDate', 'MediaCreateDate']) {
     const m = EXIF_DATE.exec(String(meta[k] ?? ''));
-    if (m && +m[1] > 1900 && m[2] !== '00' && m[3] !== '00') return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`;
+    const s = m && `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`;
+    // Month 13, second 60, day 00 and the like: not a date, try the next tag
+    if (s && +m[1] > 1900 && !Number.isNaN(Date.parse(`${s}Z`))) return s;
   }
   const off = new Date(mtimeMs).getTimezoneOffset() * 60000;
   return new Date(mtimeMs - off).toISOString().slice(0, 19);

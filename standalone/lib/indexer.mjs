@@ -5,6 +5,7 @@ import { dims, takenFrom } from '../util.mjs';
 import { limiter } from './previews.mjs';
 import { resources } from './resources.mjs';
 import { exiftool } from './tools.mjs';
+import { elapsed } from './ui.mjs';
 
 export const MIMES = {
   jpg: 'image/jpeg',
@@ -43,6 +44,8 @@ export const MIMES = {
 const KNOWN_MIMES = new Set(Object.values(MIMES));
 export const mimeOf = (name) => MIMES[path.extname(name).slice(1).toLowerCase()] ?? null;
 export const ARCHIVE = '.archive';
+// NAS and Windows housekeeping: NAS thumbnails, recycle bins and snapshots, never the user's photos
+const SYSTEM_DIRS = /^(@eaDir|@Recycle|#recycle|#snapshot|\$RECYCLE\.BIN|System Volume Information)$/i;
 
 /** By extension, except .mts/.m2ts (also TypeScript modules): those need MPEG-TS sync bytes, 188 or 192 apart. */
 export function isMedia(abs) {
@@ -161,26 +164,30 @@ export class Indexer {
         : this.ensureNode(path.posix.dirname(rel) === '.' ? '' : path.posix.dirname(rel), { dir: true });
     const name = rel === '' ? '' : path.posix.basename(rel);
     const existing = db.q('SELECT id, size, mtime, dir FROM nodes WHERE path = ?').get(rel);
-    if (existing && (dir || (existing.size === size && existing.mtime === mtime))) return existing.id;
-    return db
-      .q(
-        `
+    let id = existing?.id;
+    if (!existing || (!dir && (existing.size !== size || existing.mtime !== mtime)))
+      id = db
+        .q(
+          `
       INSERT INTO nodes (id, path, parent, name, dir, size, mtime, etag, mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (path) DO UPDATE SET parent = excluded.parent, name = excluded.name, dir = excluded.dir,
         size = excluded.size, mtime = excluded.mtime, etag = excluded.etag, mime = excluded.mime
       RETURNING id`,
-      )
-      .get(
-        existing?.id ?? db.nextId('nodes'),
-        rel,
-        parent,
-        name,
-        dir ? 1 : 0,
-        size,
-        mtime,
-        dir ? '' : etagOf(size, mtime),
-        dir ? null : mimeOf(name),
-      ).id;
+        )
+        .get(
+          id ?? db.nextId('nodes'),
+          rel,
+          parent,
+          name,
+          dir ? 1 : 0,
+          size,
+          mtime,
+          dir ? '' : etagOf(size, mtime),
+          dir ? null : mimeOf(name),
+        ).id;
+    // During a scan, whatever is handed out (walk, restore, copy, mkdir) counts as seen, so the scan keeps it
+    this.seen?.add(id);
+    return id;
   }
 
   /** Yields folders and media files; unreadable entries yield { keep } so the scan never deletes them. */
@@ -190,7 +197,7 @@ export class Indexer {
     if (entries.some((e) => e.name === '.nomedia' || e.name === '.nomemories')) return;
     yield { rel, dir: true };
     for (const e of entries) {
-      if (e.name.startsWith('.') && !(rel === '' && e.name === ARCHIVE)) continue;
+      if ((e.name.startsWith('.') && !(rel === '' && e.name === ARCHIVE)) || SYSTEM_DIRS.test(e.name)) continue;
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       const childAbs = path.join(abs, e.name);
       // Frames' own data (thumbnails, caches) can sit inside the library
@@ -206,7 +213,7 @@ export class Indexer {
   }
 
   async readMeta(absPaths) {
-    const { out } = await exiftool(this.ctx.et, [
+    const { code, out, err } = await exiftool(this.ctx.et, [
       '-json',
       '-n',
       '-api',
@@ -216,6 +223,9 @@ export class Indexer {
       ...EXIF_TAGS.map((t) => `-${t}`),
       ...absPaths,
     ]);
+    // Not started, or no entry and no file named in an error ("Error: File not found - <file>"): exiftool itself failed
+    if (code === -1 || (!out.length && !/^Error: .+ - /m.test(err)))
+      throw new Error(`exiftool: ${err.trim() || 'no output'}`);
     try {
       return new Map(JSON.parse(out.toString('utf8')).map((m) => [path.resolve(m.SourceFile), m]));
     } catch {
@@ -240,31 +250,45 @@ export class Indexer {
   /** Read metadata + make previews for these node ids. */
   async indexIds(ids, onDone = () => {}) {
     const { db, ctx } = this;
-    for (let i = 0; i < ids.length; i += 100) {
+    const batch = (i) => {
       const nodes = ids
         .slice(i, i + 100)
         .map((id) => db.q('SELECT * FROM nodes WHERE id = ?').get(id))
         .filter(Boolean);
-      const meta = await this.readMeta(nodes.map((n) => ctx.abs(n.path)));
+      const meta = nodes.length ? this.readMeta(nodes.map((n) => ctx.abs(n.path))) : Promise.resolve(new Map());
+      meta.catch(() => {}); // awaited below; not an unhandled rejection while the previous batch finishes
+      return { nodes, meta };
+    };
+    let next = batch(0);
+    for (let i = 0; i < ids.length; i += 100) {
+      const { nodes } = next;
+      const meta = await next.meta;
+      // exiftool reads the next batch while this one's thumbnails are made
+      if (i + 100 < ids.length) next = batch(i + 100);
       // Only a re-index (changed file) has stale thumbnails; a first index keeps ones made on demand meanwhile
       const reindexed = new Set(
         nodes.filter((n) => db.q('SELECT 1 FROM media WHERE id = ?').get(n.id)).map((n) => n.id),
       );
       const liveids = [];
+      const saved = [];
       db.tx(() => {
         for (const n of nodes) {
-          const m = meta.get(path.resolve(ctx.abs(n.path))) ?? {};
+          const m = meta.get(path.resolve(ctx.abs(n.path)));
+          // Not read (locked, offline, moved): no media row, so the next scan tries again. Trashed meanwhile: skip.
+          if (!m || !db.q('SELECT 1 FROM nodes WHERE id = ?').get(n.id)) continue;
           // Only trust known media types: a script disguised as .jpg must never be served as SVG/XML
           const mime = KNOWN_MIMES.has(m.MIMEType) ? m.MIMEType : n.mime;
           if (mime !== n.mime) db.q('UPDATE nodes SET mime = ? WHERE id = ?').run(mime, n.id);
           const row = mediaRow(m, n.mtime, mime);
           if (row.liveid) liveids.push(row.liveid);
           this.saveMedia(n.id, row);
+          saved.push(n);
         }
       });
       this.linkLivePhotos(liveids);
+      for (const n of nodes) if (!saved.includes(n)) onDone(n);
       await Promise.all(
-        nodes.map((n) =>
+        saved.map((n) =>
           this.thumbs(async () => {
             // One file's thumbnails failing (locked, unreadable) must not stop the rest; they are made on demand later
             try {
@@ -302,12 +326,17 @@ export class Indexer {
         SELECT 1 FROM media p WHERE p.liveid = media.liveid AND p.isvideo = 0)`);
   }
 
+  /** Walk the library, drop what is gone, index what is new or changed. Called while running, it runs once more after. */
   async scan() {
-    if (this.status.phase !== 'idle') return;
+    if (this.status.phase !== 'idle') return void (this.again = true);
     const { db, ctx, status } = this;
+    const t0 = Date.now();
     Object.assign(status, { phase: 'scanning', found: 0, done: 0, total: 0, error: '' });
     try {
-      const seen = new Set();
+      // The walk takes minutes: only nodes that were here before it, that nothing handed out since (see
+      // ensureNode) and that kept their path (not moved meanwhile) can be gone
+      const known = db.q('SELECT id, path FROM nodes').all();
+      const seen = (this.seen = new Set());
       const keep = [];
       const todo = [];
       for await (const e of this.walk(ctx.root, '')) {
@@ -323,16 +352,24 @@ export class Indexer {
               )
               .get(e.rel);
         const id = this.ensureNode(e.rel, e);
-        seen.add(id);
         if (e.dir) continue;
         status.found++;
         if (!before?.indexed || before.size !== e.size || before.mtime !== e.mtime) todo.push(id);
       }
       const kept = (p) => keep.some((k) => !k || p === k || p.startsWith(`${k}/`));
-      for (const { id, path: p } of db.q('SELECT id, path FROM nodes').all()) {
-        if (seen.has(id) || kept(p)) continue;
-        db.q('DELETE FROM nodes WHERE id = ?').run(id);
-        ctx.previews.remove(id);
+      const gone = known
+        .filter(
+          (n) =>
+            !seen.has(n.id) && !kept(n.path) && db.q('SELECT path FROM nodes WHERE id = ?').get(n.id)?.path === n.path,
+        )
+        .map((n) => n.id);
+      db.tx(() => {
+        for (const id of gone) db.q('DELETE FROM nodes WHERE id = ?').run(id);
+      });
+      // Thumbnails a folder at a time, letting requests in between
+      for (const ids of Map.groupBy(gone, (id) => id % 100).values()) {
+        ctx.previews.remove(ids);
+        await new Promise(setImmediate);
       }
       this.unlinkOrphanLiveVideos();
       if (keep.length)
@@ -343,9 +380,18 @@ export class Indexer {
       status.error = String(e?.message ?? e);
       console.error(e);
     }
+    this.seen = null;
     status.phase = 'idle';
     this.ctx.onIndexed?.();
-    console.log(`Index ready: ${db.q('SELECT count(*) AS n FROM media').get().n} items.`);
+    if (!status.error) {
+      const n = db.q('SELECT count(*) AS n FROM media WHERE livevideo = 0').get().n;
+      const added = status.total ? ` (${status.total.toLocaleString()} new in ${elapsed(Date.now() - t0)})` : '';
+      console.log(`Library up to date: ${n.toLocaleString()} photos and videos${added}.`);
+    }
+    if (this.again) {
+      this.again = false;
+      return this.scan();
+    }
   }
 
   /** Index (or re-index) a single file by relative path, e.g. after upload or move. */
