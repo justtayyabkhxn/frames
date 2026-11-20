@@ -33,7 +33,9 @@ class _FaceCleanupPageState extends State<FaceCleanupPage> {
   Api get api => Api.current!;
 
   Future<Map?> _load() async => await api.get('$_repair/scan/latest') as Map?;
-  void _reload() => setState(() => _scan = _load());
+  void _reload() => setState(() {
+    _scan = _load();
+  });
 
   Future<void> _run() async {
     setState(() => _scanning = true);
@@ -382,7 +384,10 @@ class _ResolutionsState extends State<_Resolutions> {
                       await Api.current!.post('$_repair/resolutions/remove', {
                         'verdictIds': [r['id']],
                       });
-                      setState(() => _list = _load());
+                      if (!mounted) return;
+                      setState(() {
+                        _list = _load();
+                      });
                     } catch (e) {
                       if (context.mounted) snack(context, '$e');
                     }

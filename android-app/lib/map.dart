@@ -83,23 +83,35 @@ class _MapPageState extends State<MapPage> {
   }
 }
 
-class _Clusters extends StatelessWidget {
+class _Clusters extends StatefulWidget {
   const _Clusters({required this.pins, required this.map, required this.scope});
   final List<_Pin> pins;
   final MapController map;
   final String scope;
+  @override
+  State<_Clusters> createState() => _ClustersState();
+}
+
+class _ClustersState extends State<_Clusters> {
+  Object? _key;
+  late Widget _layer;
 
   @override
   Widget build(BuildContext context) {
     final cam = MapCamera.of(context);
+    // Every frame of a pan or pinch lands here: regroup only when the zoom level (or theme) changes, and hand
+    // MarkerLayer the same widget otherwise, so it keeps its projected points too
+    final key = (cam.zoom.floor(), Theme.of(context).colorScheme);
+    if (key == _key) return _layer;
+    _key = key;
     const cell = 72.0;
     final groups = <(int, int), List<_Pin>>{};
-    for (final p in pins) {
-      final o = cam.projectAtZoom(p.at);
+    for (final p in widget.pins) {
+      final o = cam.projectAtZoom(p.at, key.$1.toDouble());
       groups.putIfAbsent((o.dx ~/ cell, o.dy ~/ cell), () => []).add(p);
     }
     final api = Api.current!;
-    return MarkerLayer(
+    return _layer = MarkerLayer(
       markers: [
         for (final g in groups.values)
           Marker(
@@ -107,7 +119,7 @@ class _Clusters extends StatelessWidget {
             width: 60,
             height: 60,
             child: GestureDetector(
-              onTap: () => _open(context, cam, g),
+              onTap: () => _open(g),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -153,9 +165,10 @@ class _Clusters extends StatelessWidget {
   }
 
   /// A crowded group zooms in; a small one (or at street level) opens its photos.
-  void _open(BuildContext context, MapCamera cam, List<_Pin> g) {
-    if (g.length > 30 && cam.zoom < 16) {
-      map.move(g.first.at, min(cam.zoom + 2.5, 19));
+  void _open(List<_Pin> g) {
+    final zoom = widget.map.camera.zoom;
+    if (g.length > 30 && zoom < 16) {
+      widget.map.move(g.first.at, min(zoom + 2.5, 19));
       return;
     }
     final lats = g.map((p) => p.at.latitude), lons = g.map((p) => p.at.longitude);
@@ -164,7 +177,7 @@ class _Clusters extends StatelessWidget {
     openCollection(
       context,
       g.length == 1 ? '1 photo here' : '${g.length} photos here',
-      'withCoordinates=true&$scope&order=desc&bbox=${bbox.join(',')}',
+      'withCoordinates=true&${widget.scope}&order=desc&bbox=${bbox.join(',')}',
     );
   }
 }

@@ -108,6 +108,7 @@ class _RewindPageState extends State<RewindPage> {
           if (_left == 0 && i == calls - 1) 'completeMonthDay': widget.monthDay,
         });
       }
+      if (trash.isNotEmpty) Timeline.photos?.refresh();
       if (mounted && trash.isNotEmpty) snack(context, '${trash.length} moved to the Bin');
       _marks.clear();
       return true;
@@ -119,8 +120,9 @@ class _RewindPageState extends State<RewindPage> {
     }
   }
 
-  Future<void> _leave() async {
-    if (_marks.isEmpty) return Navigator.pop(context);
+  /// Unsaved marks are saved or discarded first; false when the user stays on this day.
+  Future<bool> _settle() async {
+    if (_marks.isEmpty) return true;
     final save = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -132,9 +134,12 @@ class _RewindPageState extends State<RewindPage> {
         ],
       ),
     );
-    if (save == null || !mounted) return;
-    if (save && !await _save()) return;
-    if (mounted) Navigator.pop(context);
+    if (save == null || !mounted) return false;
+    return !save || await _save();
+  }
+
+  Future<void> _leave() async {
+    if (await _settle() && mounted) Navigator.pop(context);
   }
 
   Future<void> _otherDay() async {
@@ -145,7 +150,7 @@ class _RewindPageState extends State<RewindPage> {
       lastDate: DateTime(2024, 12, 31),
       helpText: 'Pick a day (any year)',
     );
-    if (d == null || !mounted) return;
+    if (d == null || !mounted || !await _settle() || !mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => RewindPage(monthDay: monthDayOf(d))));
   }
 
@@ -301,7 +306,10 @@ class _CleanupCalendarPageState extends State<CleanupCalendarPage> {
 
   Future<void> _open(int md) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => RewindPage(monthDay: md)));
-    if (mounted) setState(() => _data = _load());
+    if (!mounted) return;
+    setState(() {
+      _data = _load();
+    });
   }
 
   @override

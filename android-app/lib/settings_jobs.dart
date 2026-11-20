@@ -28,7 +28,7 @@ class _JobsPageState extends State<JobsPage> {
   void initState() {
     super.initState();
     _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
+    _timer = poll(_refresh);
   }
 
   @override

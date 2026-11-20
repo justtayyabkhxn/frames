@@ -55,7 +55,10 @@ class _CleanupPageState extends State<CleanupPage> {
 
   Future<void> _open(Widget page) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-    setState(() => _counts = _load());
+    if (!mounted) return;
+    setState(() {
+      _counts = _load();
+    });
   }
 
   @override
@@ -70,7 +73,9 @@ class _CleanupPageState extends State<CleanupPage> {
           final c = snap.data!;
           final total = c.take(_queues.length).fold<num>(0, (s, x) => s + ((x['bytes'] as num?) ?? 0));
           return RefreshIndicator(
-            onRefresh: () async => setState(() => _counts = _load()),
+            onRefresh: () async => setState(() {
+              _counts = _load();
+            }),
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -174,8 +179,10 @@ Asset cleanupAsset(Map j) => Asset(
   favorite: j['isFavorite'] == true,
 );
 
-Future<void> _commit(String queue, {List<String> trash = const [], List<String> keep = const []}) =>
-    Api.current!.post('/cleanup/commit', {'queue': queue, 'trashIds': trash, 'keepIds': keep});
+Future<void> _commit(String queue, {List<String> trash = const [], List<String> keep = const []}) async {
+  await Api.current!.post('/cleanup/commit', {'queue': queue, 'trashIds': trash, 'keepIds': keep});
+  if (trash.isNotEmpty) Timeline.photos?.refresh();
+}
 
 /// Groups of look-alikes: tap photos to choose which to keep; the others go to the Bin.
 class _GroupReview extends StatefulWidget {
@@ -187,6 +194,7 @@ class _GroupReview extends StatefulWidget {
 
 class _GroupReviewState extends State<_GroupReview> {
   List<Map>? _groups;
+  Object? _error;
   final _keep = <String, Set<String>>{};
   var _busy = false;
 
@@ -197,13 +205,28 @@ class _GroupReviewState extends State<_GroupReview> {
   }
 
   Future<void> _load() async {
-    final res = await Api.current!.get('/cleanup/queues/${widget.queue}?limit=100') as Map;
+    try {
+      final res = await Api.current!.get('/cleanup/queues/${widget.queue}?limit=100') as Map;
+      if (!mounted) return;
+      setState(() {
+        _groups = (res['groups'] as List).cast<Map>();
+        for (final g in _groups!) {
+          _keep[g['groupId']] = {g['suggestedKeepId'] as String};
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  /// Groups come a page at a time: once every one shown is handled, the next page loads.
+  Future<void> _handled(Iterable<Map> done) async {
+    if (!mounted) return;
     setState(() {
-      _groups = (res['groups'] as List).cast<Map>();
-      for (final g in _groups!) {
-        _keep[g['groupId']] = {g['suggestedKeepId'] as String};
-      }
+      _groups!.removeWhere(done.contains);
+      if (_groups!.isEmpty) _groups = null;
     });
+    if (_groups == null) await _load();
   }
 
   Future<void> _resolve(List<Map> groups) async {
@@ -230,13 +253,14 @@ class _GroupReviewState extends State<_GroupReview> {
               },
           ],
         }) as List;
+        if (trash.isNotEmpty) Timeline.photos?.refresh();
         final failed = res.where((r) => r['success'] != true).length;
         if (failed > 0) throw ApiError('$failed groups could not be resolved');
       } else {
         await _commit(widget.queue, trash: trash, keep: keep);
       }
-      setState(() => _groups!.removeWhere(groups.contains));
       if (mounted) snack(context, '${trash.length} moved to the Bin');
+      await _handled(groups);
     } catch (e) {
       if (mounted) snack(context, '$e');
     } finally {
@@ -248,7 +272,7 @@ class _GroupReviewState extends State<_GroupReview> {
   Future<void> _dismiss(Map g) async {
     try {
       await Api.current!.delete('/duplicates/${g['groupId']}', {});
-      setState(() => _groups!.remove(g));
+      await _handled([g]);
     } catch (e) {
       if (mounted) snack(context, '$e');
     }
@@ -275,7 +299,7 @@ class _GroupReviewState extends State<_GroupReview> {
               ),
             ),
       body: groups == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: _error == null ? const CircularProgressIndicator() : Text('$_error'))
           : groups.isEmpty
           ? const Center(child: Text('All clear'))
           : ListView.builder(
@@ -405,6 +429,7 @@ class _ListReview extends StatefulWidget {
 
 class _ListReviewState extends State<_ListReview> {
   List<Map>? _items;
+  Object? _error;
   final _picked = <String>{};
   var _busy = false;
 
@@ -415,8 +440,12 @@ class _ListReviewState extends State<_ListReview> {
   }
 
   Future<void> _load() async {
-    final res = await Api.current!.get('/cleanup/queues/${widget.queue}?limit=300') as Map;
-    setState(() => _items = (res['items'] as List).cast<Map>());
+    try {
+      final res = await Api.current!.get('/cleanup/queues/${widget.queue}?limit=300') as Map;
+      if (mounted) setState(() => _items = (res['items'] as List).cast<Map>());
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
   }
 
   Future<void> _apply(bool bin) async {
@@ -424,11 +453,15 @@ class _ListReviewState extends State<_ListReview> {
     try {
       final ids = _picked.toList();
       await _commit(widget.queue, trash: bin ? ids : const [], keep: bin ? const [] : ids);
+      if (!mounted) return;
       setState(() {
         _items!.removeWhere((a) => _picked.contains(a['id']));
         _picked.clear();
+        // Items come a page at a time: once every one shown is handled, the next page loads
+        if (_items!.isEmpty) _items = null;
       });
-      if (mounted) snack(context, bin ? '${ids.length} moved to the Bin' : '${ids.length} kept');
+      snack(context, bin ? '${ids.length} moved to the Bin' : '${ids.length} kept');
+      if (_items == null) await _load();
     } catch (e) {
       if (mounted) snack(context, '$e');
     } finally {
@@ -479,7 +512,7 @@ class _ListReviewState extends State<_ListReview> {
               ),
             ),
       body: items == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: _error == null ? const CircularProgressIndicator() : Text('$_error'))
           : items.isEmpty
           ? const Center(child: Text('All clear'))
           : GridView.builder(

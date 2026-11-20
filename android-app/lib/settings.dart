@@ -8,6 +8,7 @@ import 'settings_backup.dart';
 import 'settings_faces.dart';
 import 'settings_jobs.dart';
 import 'settings_stats.dart';
+import 'timeline.dart';
 
 String formatBytes(num n) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -19,6 +20,12 @@ String formatBytes(num n) {
   }
   return '${v.toStringAsFixed(v >= 100 || i == 0 ? 0 : 1)} ${units[i]}';
 }
+
+/// Calls `fn` every few seconds, skipping the calls while the app is in the background.
+Timer poll(VoidCallback fn) => Timer.periodic(const Duration(seconds: 3), (_) {
+  final s = WidgetsBinding.instance.lifecycleState;
+  if (s == null || s == AppLifecycleState.resumed || s == AppLifecycleState.inactive) fn();
+});
 
 /// The PC's library scan, polled while someone is looking.
 class IndexStatus extends ChangeNotifier {
@@ -44,7 +51,10 @@ class IndexStatus extends ChangeNotifier {
 
   Future<void> refresh() async {
     try {
+      final was = busy;
       value = await Api.current!.get('/frames/status') as Map<String, dynamic>;
+      // A scan just finished: Photos shows what it found
+      if (was && !busy) Timeline.photos?.refresh();
       notifyListeners();
     } catch (_) {}
   }
@@ -52,7 +62,7 @@ class IndexStatus extends ChangeNotifier {
   void watch() {
     if (_watchers++ == 0) {
       refresh();
-      _timer = Timer.periodic(const Duration(seconds: 3), (_) => refresh());
+      _timer = poll(refresh);
     }
   }
 

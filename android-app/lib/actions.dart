@@ -38,7 +38,7 @@ void snack(BuildContext context, String text) {
 List<String> _ids(List<Asset> a) => [for (final x in a) x.id];
 String _n(List<Asset> a) => a.length == 1 ? '1 item' : '${a.length} items';
 
-Future<bool> _confirm(BuildContext context, String title, String body, String ok) async =>
+Future<bool> confirm(BuildContext context, String title, String body, String ok) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -76,7 +76,7 @@ Future<void> _setFavorite(BuildContext context, Timeline t, List<Asset> a) async
 
 const _bin = Act('Delete', Icons.delete_outline, _toBin);
 Future<void> _toBin(BuildContext context, Timeline t, List<Asset> a) async {
-  if (!await _confirm(
+  if (!await confirm(
     context,
     'Move ${_n(a)} to the Bin?',
     'They go to the Bin in Frames on your PC, where you can restore them.',
@@ -86,12 +86,13 @@ Future<void> _toBin(BuildContext context, Timeline t, List<Asset> a) async {
   }
   await Api.current!.delete('/assets', {'ids': _ids(a)});
   t.remove(_ids(a).toSet());
+  if (!t.home) Timeline.photos?.refresh();
   if (context.mounted) snack(context, '${_n(a)} moved to the Bin');
 }
 
 const _deleteForever = Act('Delete forever', Icons.delete_forever_outlined, _purge);
 Future<void> _purge(BuildContext context, Timeline t, List<Asset> a) async {
-  if (!await _confirm(context, 'Delete ${_n(a)} forever?', 'They are removed from your PC for good.', 'Delete')) {
+  if (!await confirm(context, 'Delete ${_n(a)} forever?', 'They are removed from your PC for good.', 'Delete')) {
     return;
   }
   await Api.current!.delete('/assets', {'ids': _ids(a)});
@@ -100,7 +101,13 @@ Future<void> _purge(BuildContext context, Timeline t, List<Asset> a) async {
 
 const _restore = Act('Restore', Icons.restore, _doRestore);
 Future<void> _doRestore(BuildContext context, Timeline t, List<Asset> a) async {
-  await Api.current!.post('/trash/restore/assets', {'ids': _ids(a)});
+  final r = await Api.current!.post('/trash/restore/assets', {'ids': _ids(a)}) as Map;
+  Timeline.photos?.refresh();
+  // The PC skips what it can't restore (drive unplugged, file in use): show the Bin as it is now
+  if (r['count'] != a.length) {
+    await t.init();
+    throw ApiError('${r['count']} of ${_n(a)} restored');
+  }
   t.remove(_ids(a).toSet());
   if (context.mounted) snack(context, '${_n(a)} restored');
 }
@@ -112,6 +119,7 @@ Future<void> _fromArchive(BuildContext context, Timeline t, List<Asset> a) => _v
 Future<void> _visibility(BuildContext context, Timeline t, List<Asset> a, bool archive) async {
   await Api.current!.put('/assets', {'ids': _ids(a), 'visibility': archive ? 'archive' : 'timeline'});
   t.remove(_ids(a).toSet());
+  if (!t.home) Timeline.photos?.refresh();
   if (context.mounted) snack(context, archive ? '${_n(a)} archived' : '${_n(a)} back in Photos');
 }
 
@@ -232,12 +240,16 @@ const _share = Act('Share', Icons.share_outlined, share);
 Future<void> share(BuildContext context, Timeline t, List<Asset> a) async {
   final api = Api.current!;
   snack(context, a.length == 1 ? 'Preparing to share…' : 'Preparing ${a.length} items to share…');
+  final seen = <String, int>{};
   try {
     final items = [
       for (final x in a)
         {
           'url': '${api.base}/api/assets/${x.id}/original',
-          'name': ((await api.get('/assets/${x.id}')) as Map)['originalFileName'] as String? ?? '${x.id}.jpg',
+          'name': _shareName(
+            seen,
+            ((await api.get('/assets/${x.id}')) as Map)['originalFileName'] as String? ?? '${x.id}.jpg',
+          ),
         },
     ];
     await _save.invokeMethod('share', {'key': api.key, 'items': items});
@@ -245,6 +257,13 @@ Future<void> share(BuildContext context, Timeline t, List<Asset> a) async {
   } catch (e) {
     if (context.mounted) snack(context, 'Could not share: ${e is PlatformException ? e.message : e}');
   }
+}
+
+/// The phone downloads shared files into one folder: each name must be a plain file name, used once.
+String _shareName(Map<String, int> seen, String name) {
+  final plain = name.replaceAll(RegExp(r'[/\\]'), '_');
+  final n = seen[plain] = (seen[plain] ?? 0) + 1;
+  return n == 1 ? plain : '($n) $plain';
 }
 
 const _removeFromAlbum = Act('Remove from album', Icons.remove_circle_outline, _remove);

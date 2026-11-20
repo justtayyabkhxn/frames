@@ -101,7 +101,7 @@ Frames serves an Immich-compatible API under `/api`. Every request from the phon
 | `GET /albums?assetId=`, `GET /faces?id=`, `PUT`/`DELETE /faces/:id`, `POST /people` | Info sheet albums and faces; move a face |
 | `POST /assets/jobs` | Refresh from file |
 | `PATCH /albums/:id` `{description}`, `GET /albums/:id/map-markers` | Album description and map |
-| `POST /search/metadata` (`lensModel`, `rating`, `isInAlbum`/`isNotInAlbum`, `tagIds`, `description`), `GET /search/suggestions?type=camera-lens-model`, `GET /albums/names`, `GET /search/person?name=`, `POST /search/smart/facets` | Search filters, quick jump, result chips |
+| `GET /timeline/buckets`, `/timeline/bucket` with the filters (`lensModel`, `rating`, `isInAlbum`/`isNotInAlbum`, `tagIds`, `description`, `originalFileName`), `GET /search/suggestions?type=camera-lens-model`, `GET /albums`, `GET /search/person?name=`, `POST /search/smart/facets` | Search filters, quick jump, result chips |
 | `GET /cleanup/rewind/:md[/:year]`, `POST /cleanup/commit`, `GET /cleanup/calendar`, `POST /duplicates/resolve`, `DELETE /duplicates/:id` | Rewind, cleanup calendar, duplicates |
 | `GET /server/statistics`, `GET /users/me/calendar-heatmap`, `GET /queues`, `PUT /jobs/library` | Usage, library jobs |
 | `GET /frames/exports`, `POST /frames/export`, `POST /frames/import?name=`, `DELETE /frames/exports/:name` | Backup and restore |
@@ -109,7 +109,7 @@ Frames serves an Immich-compatible API under `/api`. Every request from the phon
 | `GET`/`PUT /users/me/preferences` | Memories and ratings switches |
 | `PUT /assets/favorites`, `DELETE /assets` | Favourite, move to Bin |
 | `GET /memories`, `/people`, `/albums` | Memories, People, Albums |
-| `POST /search/smart`, `POST /search/metadata` | Search |
+| `POST /search/smart` | Search |
 | `GET /assets/:id/original` | Download to the phone |
 | `PUT /assets` (visibility), `POST /trash/restore/assets`, `POST /trash/empty` | Archive, restore, empty Bin |
 | `POST /albums`, `PUT /albums/:id/assets`, `PATCH`/`DELETE /albums/:id` | New album, add to album, rename, delete |
@@ -119,7 +119,7 @@ Frames serves an Immich-compatible API under `/api`. Every request from the phon
 | `GET /search/cities`, `/view/folder/unique-paths`, `/view/folder`, `/tags`, `/map/markers` | Places, Folders, Tags, Map |
 | `GET /apps/memories/api/map/tiles/{z}/{x}/{y}.png` | Map tiles (rendered by Frames, works offline) |
 
-Collections reuse the timeline with filters: `isFavorite=true`, `type=VIDEO`, `visibility=archive`, `isTrashed=true`, `personId=`, `albumId=`, `tagId=`, `city=`, `bbox=` (map).
+Collections and searches without smart-search text reuse the timeline with filters: `isFavorite=true`, `type=VIDEO`, `visibility=archive`, `isTrashed=true`, `personId=`, `albumId=`, `tagId=`, `city=`, `bbox=` (map).
 
 ## Roadmap
 

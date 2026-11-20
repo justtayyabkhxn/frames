@@ -57,6 +57,9 @@ class Timeline extends ChangeNotifier {
 
   /// The Photos tab itself.
   final bool home;
+
+  /// The Photos tab's timeline: it keeps the months it loaded, so changes made elsewhere reload it.
+  static Timeline? photos;
   final buckets = <Bucket>[];
 
   /// A photo the grid should scroll to once its month is laid out.
@@ -85,15 +88,36 @@ class Timeline extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Reloads for changes made elsewhere: loaded months stay loaded (refetched when their count changed),
+  /// so the grid keeps its place and an open viewer its photo.
+  Future<void> refresh() async {
+    try {
+      final list = await Api.current!.get('/timeline/buckets?$query') as List;
+      final old = {for (final b in buckets) b.month: b.assets};
+      final next = [for (final j in list) Bucket(DateTime.parse(j['timeBucket']), j['count'])];
+      for (final b in next) {
+        final had = old[b.month];
+        if (had != null) b.assets = had.length == b.count ? had : await _month(b.month);
+      }
+      buckets
+        ..clear()
+        ..addAll(next);
+      error = null;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<List<Asset>> _month(DateTime m) async => Asset.fromColumns(
+    await Api.current!.get('/timeline/bucket?$query&timeBucket=${m.year}-${m.month.toString().padLeft(2, '0')}-01'),
+  );
+
   Future<void> load(int i) async {
     if (i < 0 || i >= buckets.length) return;
     final b = buckets[i];
     if (b.assets != null || b.loading || query == null) return;
     b.loading = true;
     try {
-      final month = '${b.month.year}-${b.month.month.toString().padLeft(2, '0')}-01';
-      final cols = await Api.current!.get('/timeline/bucket?$query&timeBucket=$month');
-      b.assets = Asset.fromColumns(cols);
+      b.assets = await _month(b.month);
       notifyListeners();
     } catch (_) {
       // Retried when the month scrolls into view again
@@ -103,6 +127,9 @@ class Timeline extends ChangeNotifier {
   }
 
   List<Asset> get loaded => [for (final b in buckets) ...?b.assets];
+
+  /// Photos here, loaded or not.
+  int get total => buckets.fold(0, (n, b) => n + (b.assets?.length ?? b.count));
 
   /// The viewer is near this photo: make sure the neighbouring months are there to swipe into.
   void around(String id) {

@@ -502,7 +502,10 @@ class _VideoPageState extends State<_VideoPage> {
     if (_c != failed || !mounted) return;
     _c = null;
     failed.dispose();
-    if (_hls) return setState(() => _error = "This video can't be played on the phone");
+    // Only library files have an HLS stream: a Bin item's id is not a file id ('a' marks asset ids)
+    if (_hls || !widget.asset.id.startsWith('a')) {
+      return setState(() => _error = "This video can't be played on the phone");
+    }
     setState(() => _hls = true);
     await _start();
   }

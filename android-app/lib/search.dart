@@ -10,7 +10,16 @@ import 'timeline.dart';
 const _monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String _d(DateTime d) => '${d.day} ${_monthsShort[d.month - 1]} ${d.year}';
 
-/// Search filters, sent with both smart search and metadata search.
+/// Dates taken are wall-clock times kept as UTC, so a picked day starts at that day's UTC midnight.
+String _day(DateTime d, [int plus = 0]) => DateTime.utc(d.year, d.month, d.day + plus).toIso8601String();
+
+/// A search body as timeline query params.
+String _query(Map<String, Object> body) => [
+  for (final MapEntry(:key, :value) in body.entries)
+    for (final v in value is List ? value : [value]) '$key=${Uri.encodeQueryComponent('$v')}',
+].join('&');
+
+/// Search filters, sent with smart search, or as a timeline query without it.
 class _Filters {
   String? type; // IMAGE or VIDEO
   bool favorites = false;
@@ -48,8 +57,8 @@ class _Filters {
   Map<String, Object> body() => {
     'type': ?type,
     if (favorites) 'isFavorite': true,
-    if (range != null) 'takenAfter': range!.start.toIso8601String(),
-    if (range != null) 'takenBefore': range!.end.add(const Duration(days: 1)).toIso8601String(),
+    if (range != null) 'takenAfter': _day(range!.start),
+    if (range != null) 'takenBefore': _day(range!.end, 1),
     'city': ?city,
     'make': ?make,
     'lensModel': ?lens,
@@ -83,12 +92,17 @@ class _SearchPageState extends State<SearchPage> {
     Api.current!.get('/search/cities').catchError((_) => []),
   ]);
 
+  /// Counts searches: the answer to one that was overtaken by a newer search is dropped.
+  var _seq = 0;
+
   Future<void> _search() async {
     final q = _text.text.trim();
+    final seq = ++_seq;
     if (q.isEmpty && !_f.any) {
       return setState(() {
         _results = _facets = null;
         _jumps = null;
+        _busy = false;
       });
     }
     setState(() {
@@ -104,31 +118,34 @@ class _SearchPageState extends State<SearchPage> {
       });
     }
     try {
-      dynamic res;
-      if (q.isEmpty) {
-        res = await api.post('/search/metadata', {..._f.body(), 'size': 500});
-      } else if (_describe) {
-        res = await api.post('/search/metadata', {..._f.body(), 'description': q, 'size': 500});
-      } else {
+      Timeline? t;
+      if (q.isNotEmpty && !_describe) {
         try {
-          res = await api.post('/search/smart', {..._f.body(), 'query': q, 'size': 250});
+          final res = await api.post('/search/smart', {..._f.body(), 'query': q, 'size': 250});
+          // Best match first would put nearly every photo under its own date header: show them by date instead
+          final items = [for (final a in res['assets']['items']) Asset.fromJson(a)];
+          t = Timeline.fixed(items..sort((a, b) => b.date.compareTo(a.date)));
           api
               .post('/search/smart/facets', {..._f.body(), 'query': q})
               .then((f) {
-                if (mounted && _text.text.trim() == q) setState(() => _facets = f as Map);
+                if (mounted && seq == _seq) setState(() => _facets = f as Map);
               })
               .catchError((_) {});
         } on ApiError {
           // No AI on the PC: search file names instead
-          res = await api.post('/search/metadata', {..._f.body(), 'originalFileName': q, 'size': 500});
         }
       }
-      final items = [for (final a in res['assets']['items']) Asset.fromJson(a)];
-      setState(() => _results = Timeline.fixed(items));
+      // Filters, descriptions and file names: every match, loaded a month at a time like Photos
+      t ??= Timeline(
+        '${_query({..._f.body(), if (q.isNotEmpty) (_describe ? 'description' : 'originalFileName'): q})}&order=desc',
+      );
+      await t.init();
+      if (t.error case final e?) throw ApiError(e);
+      if (mounted && seq == _seq) setState(() => _results = t);
     } catch (e) {
-      setState(() => _error = '$e');
+      if (mounted && seq == _seq) setState(() => _error = '$e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && seq == _seq) setState(() => _busy = false);
     }
   }
 
@@ -138,8 +155,13 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Future<String?> _pickValue(String title, String type) async {
-    final values = (await Api.current!.get('/search/suggestions?type=$type') as List).map((v) => '$v').toList();
-    return _pick(title, values, (v) => v);
+    try {
+      final values = (await Api.current!.get('/search/suggestions?type=$type') as List).map((v) => '$v').toList();
+      return await _pick(title, values, (v) => v);
+    } catch (e) {
+      if (mounted) snack(context, '$e');
+      return null;
+    }
   }
 
   Future<T?> _pick<T>(String title, List<T> values, String Function(T) label) async {
@@ -288,10 +310,16 @@ class _SearchPageState extends State<SearchPage> {
           icon: Icons.sell_outlined,
           on: false,
           onTap: () async {
-            final all = [
-              for (final t in await Api.current!.get('/tags') as List)
-                if (!_f.tags.any((x) => x['id'] == t['id'])) t as Map,
-            ]..sort((a, b) => '${a['value']}'.compareTo('${b['value']}'));
+            final List<Map> all;
+            try {
+              all = [
+                for (final t in await Api.current!.get('/tags') as List)
+                  if (!_f.tags.any((x) => x['id'] == t['id'])) t as Map,
+              ]..sort((a, b) => '${a['value']}'.compareTo('${b['value']}'));
+            } catch (e) {
+              if (mounted) snack(context, '$e');
+              return;
+            }
             final t = await _pick('Tag', all, (t) => '${t['value']}');
             if (t != null) _changed(() => _f.tags.add(t));
           },
@@ -336,12 +364,11 @@ class _SearchPageState extends State<SearchPage> {
                 IconButton(
                   icon: const Icon(Icons.close),
                   tooltip: 'Clear',
-                  onPressed: () => setState(() {
+                  onPressed: () {
                     _text.clear();
                     _f.clear();
-                    _results = _facets = null;
-                    _jumps = null;
-                  }),
+                    _search();
+                  },
                 ),
               IconButton(
                 icon: Icon(_describe ? Icons.notes : Icons.image_search),
@@ -414,13 +441,13 @@ class _SearchPageState extends State<SearchPage> {
                       ],
                     ),
                   )
-                : results.loaded.isEmpty
+                : results.total == 0
                 ? const Center(key: ValueKey('none'), child: Text('No matches'))
                 : MediaQuery.removePadding(
                     key: ObjectKey(results),
                     context: context,
                     removeTop: true,
-                    child: TimelineView(timeline: results, title: Text('${results.loaded.length} results')),
+                    child: TimelineView(timeline: results, title: Text('${results.total} results')),
                   ),
           ),
         ),

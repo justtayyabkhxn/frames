@@ -160,7 +160,15 @@ class _PersonPageState extends State<PersonPage> {
         if (mounted) snack(context, 'Cover face changed');
       case 'merge':
         final other = await pickPerson(context, 'Same person as…', exclude: _id);
-        if (other == null || other.isEmpty) return;
+        if (other == null || other.isEmpty || !mounted) return;
+        if (!await confirm(
+          context,
+          'Merge ${personName(other) ?? 'this person'} into ${personName(p) ?? 'this person'}?',
+          "Their photos move here. This can't be undone.",
+          'Merge',
+        )) {
+          return;
+        }
         await api.post('/people/$_id/merge', {
           'ids': [other['id']],
         });
@@ -226,7 +234,9 @@ class _PersonPageState extends State<PersonPage> {
                     final changed = await Navigator.of(context)
                         .push<bool>(MaterialPageRoute(builder: (_) => _Suggestions(person: p)));
                     if (!mounted) return;
-                    setState(() => _suggestions = _countSuggestions());
+                    setState(() {
+                      _suggestions = _countSuggestions();
+                    });
                     if (changed == true) _timeline.init();
                   },
                 ),
@@ -592,13 +602,19 @@ class PeoplePage extends StatelessWidget {
               icon: const Icon(Icons.visibility_off_outlined),
               tooltip: 'Hidden people',
               onPressed: () async {
-                final all = (await Api.current!.get('/people?size=500&withHidden=true') as Map)['people'] as List;
-                if (!context.mounted) return;
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PeoplePage(people: all.where((p) => p['isHidden'] == true).toList(), hidden: true),
-                  ),
-                );
+                try {
+                  // Hidden people come after every visible one: ask for everyone
+                  final all = (await Api.current!.get('/people?size=100000&withHidden=true') as Map)['people'] as List;
+                  if (!context.mounted) return;
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          PeoplePage(people: all.where((p) => p['isHidden'] == true).toList(), hidden: true),
+                    ),
+                  );
+                } catch (e) {
+                  if (context.mounted) snack(context, '$e');
+                }
               },
             ),
         ],

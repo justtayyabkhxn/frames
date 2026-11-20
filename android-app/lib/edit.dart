@@ -23,8 +23,9 @@ Future<void> _doDescribe(BuildContext context, Timeline t, List<Asset> a) async 
   if (await editDescription(context, a) != null && context.mounted) snack(context, 'Description saved');
 }
 
-Future<String?> editDescription(BuildContext context, List<Asset> a, [String current = '']) async {
-  final d = await askText(context, 'Description', 'Description', current, true, true);
+/// Without `current` (a selection, or the viewer's menu) the old text isn't shown, so an empty Save is a cancel.
+Future<String?> editDescription(BuildContext context, List<Asset> a, [String? current]) async {
+  final d = await askText(context, 'Description', 'Description', current ?? '', true, current != null);
   if (d == null) return null;
   await updateAssets(a, {'description': d});
   return d;
@@ -124,10 +125,15 @@ Future<bool> editDates(BuildContext context, List<Asset> a, {String? timeZone}) 
   if (ok != true) return false;
   final to = DateTime.utc(day.year, day.month, day.day, time.hour, time.minute, from.second);
   if (shift) {
-    final minutes = to.difference(from).inMinutes;
-    await Api.current!.put('/assets', {'ids': _ids(a), 'dateTimeRelative': minutes});
-    for (final x in a) {
-      x.date = x.date.add(Duration(minutes: minutes));
+    // Each photo gets its new date as a fixed value, all worked out before the first write: retrying after an
+    // error, or shifting again while this runs, can't move a photo twice
+    final by = to.difference(a.first.date);
+    final dates = [for (final x in a) x.date.add(by)];
+    for (final (i, x) in a.indexed) {
+      await Api.current!.put('/assets/${x.id}', {'dateTimeOriginal': dates[i].toIso8601String().substring(0, 19)});
+    }
+    for (final (i, x) in a.indexed) {
+      x.date = dates[i];
     }
   } else {
     await updateAssets(a, {'dateTimeOriginal': to.toIso8601String().substring(0, 19), 'timeZone': ?zone});
@@ -174,10 +180,14 @@ class _LocationPickerState extends State<LocationPicker> {
   void _search(String q) {
     _wait?.cancel();
     _wait = Timer(const Duration(milliseconds: 300), () async {
-      final list = q.trim().isEmpty
-          ? const []
-          : await Api.current!.get('/search/places?name=${Uri.encodeQueryComponent(q.trim())}') as List;
-      if (mounted) setState(() => _places = list);
+      try {
+        final list = q.trim().isEmpty
+            ? const []
+            : await Api.current!.get('/search/places?name=${Uri.encodeQueryComponent(q.trim())}') as List;
+        if (mounted) setState(() => _places = list);
+      } catch (e) {
+        if (mounted) snack(context, '$e');
+      }
     });
   }
 

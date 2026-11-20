@@ -18,15 +18,18 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   var _tab = 0;
   final _photos = Timeline('visibility=timeline&order=desc', home: true);
+  final _stack = GlobalKey();
 
   @override
   void initState() {
     super.initState();
+    Timeline.photos = _photos;
     revealInPhotos.addListener(_reveal);
   }
 
   @override
   void dispose() {
+    if (Timeline.photos == _photos) Timeline.photos = null;
     revealInPhotos.removeListener(_reveal);
     super.dispose();
   }
@@ -43,7 +46,8 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Fade-through between tabs, as in Material apps; IndexedStack keeps each tab's scroll position
+      // Fade-through between tabs, as in Material apps. The GlobalKey moves the IndexedStack into each new fade,
+      // so every tab keeps its state (scroll position, selection, search)
       body: TweenAnimationBuilder<double>(
         key: ValueKey(_tab),
         tween: Tween(begin: 0, end: 1),
@@ -54,32 +58,40 @@ class _HomePageState extends State<HomePage> {
           child: Transform.scale(scale: 0.98 + v * 0.02, child: child),
         ),
         child: IndexedStack(
+          key: _stack,
           index: _tab,
+          // Hidden tabs stay mounted: only the shown one's heroes may fly
           children: [
-            TimelineView(
-              timeline: _photos,
-              title: const Row(children: [FramesLogo(size: 24), SizedBox(width: 10), Text('Frames')]),
-              header: ValueListenableBuilder(
-                valueListenable: Settings.memories,
-                builder: (context, on, _) => AnimatedSize(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  child: on ? const _Memories() : const SizedBox(width: double.infinity),
+            HeroMode(
+              enabled: _tab == 0,
+              child: TimelineView(
+                timeline: _photos,
+                title: const Row(children: [FramesLogo(size: 24), SizedBox(width: 10), Text('Frames')]),
+                header: ValueListenableBuilder(
+                  valueListenable: Settings.memories,
+                  builder: (context, on, _) => AnimatedSize(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                    child: on ? const _Memories() : const SizedBox(width: double.infinity),
+                  ),
                 ),
+                actions: [
+                  const IndexChip(),
+                  IconButton(
+                    icon: const Icon(Icons.settings_outlined),
+                    tooltip: 'Settings',
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => SettingsPage(onDisconnect: widget.onDisconnect))),
+                  ),
+                ],
               ),
-              actions: [
-                const IndexChip(),
-                IconButton(
-                  icon: const Icon(Icons.settings_outlined),
-                  tooltip: 'Settings',
-                  onPressed: () =>
-                      Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => SettingsPage(onDisconnect: widget.onDisconnect))),
-                ),
-              ],
             ),
-            const CollectionsPage(),
-            const SearchPage(),
+            HeroMode(
+              enabled: _tab == 1,
+              child: CollectionsPage(active: _tab == 1),
+            ),
+            HeroMode(enabled: _tab == 2, child: const SearchPage()),
           ],
         ),
       ),

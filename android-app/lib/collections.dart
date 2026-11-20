@@ -312,8 +312,12 @@ void openBin(BuildContext context) => openCollection(
             ),
           );
           if (ok != true || !context.mounted) return;
-          await Api.current!.post('/trash/empty', {});
-          if (context.mounted) Navigator.pop(context);
+          try {
+            await Api.current!.post('/trash/empty', {});
+            if (context.mounted) Navigator.pop(context);
+          } catch (e) {
+            if (context.mounted) snack(context, '$e');
+          }
         },
         child: const Text('Empty'),
       ),
@@ -322,13 +326,22 @@ void openBin(BuildContext context) => openCollection(
 );
 
 class CollectionsPage extends StatefulWidget {
-  const CollectionsPage({super.key});
+  const CollectionsPage({super.key, required this.active});
+
+  /// The tab is shown. Coming back to it refreshes quietly: albums may have been added from Photos.
+  final bool active;
   @override
   State<CollectionsPage> createState() => _CollectionsPageState();
 }
 
 class _CollectionsPageState extends State<CollectionsPage> {
   late Future<List> _data = _fetch();
+
+  @override
+  void didUpdateWidget(CollectionsPage old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) _reload();
+  }
 
   static Future<List> _fetch() {
     final api = Api.current!;
@@ -341,15 +354,21 @@ class _CollectionsPageState extends State<CollectionsPage> {
   }
 
   Future<void> _reload() async {
-    setState(() => _data = _fetch());
+    setState(() {
+      _data = _fetch();
+    });
     await _data;
   }
 
   Future<void> _newAlbum() async {
     final name = await askText(context, 'New album', 'Album name');
     if (name == null) return;
-    await Api.current!.post('/albums', {'albumName': name});
-    await _reload();
+    try {
+      await Api.current!.post('/albums', {'albumName': name});
+      await _reload();
+    } catch (e) {
+      if (mounted) snack(context, '$e');
+    }
   }
 
   Future<void> _albumMenu(Map a) async {
@@ -423,8 +442,9 @@ class _CollectionsPageState extends State<CollectionsPage> {
                 [],
                 [],
               ];
+          // A reload keeps showing the old data (and scroll position) until the new data arrives
           return EntranceScope(
-            key: ValueKey(snap.connectionState == ConnectionState.done),
+            key: ValueKey(snap.hasData),
             child: CustomScrollView(
               slivers: [
                 const SliverAppBar(floating: true, title: Text('Collections')),
@@ -458,7 +478,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
                     ],
                   ),
                 ),
-                if (snap.connectionState != ConnectionState.done)
+                if (!snap.hasData)
                   const SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.all(32),

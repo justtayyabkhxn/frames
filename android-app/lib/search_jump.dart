@@ -10,17 +10,13 @@ class Jumps {
   final List albums, people, places;
   bool get isEmpty => albums.isEmpty && people.isEmpty && places.isEmpty;
 
-  static Future<List>? _albumNames;
-
   static Future<Jumps> find(String text) async {
     final api = Api.current!;
     final q = text.toLowerCase();
     final enc = Uri.encodeQueryComponent(text);
     final r = await Future.wait([
-      (_albumNames ??= api.get('/albums/names').then((v) => v as List)).catchError((_) {
-        _albumNames = null;
-        return [];
-      }),
+      // Full albums, fetched fresh: a chip opens the album page, which needs its description and order
+      api.get('/albums').catchError((_) => []),
       api.get('/search/person?name=$enc').catchError((_) => []),
       api.get('/search/places?name=$enc').catchError((_) => []),
     ]);

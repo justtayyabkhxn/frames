@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -40,7 +39,8 @@ class Api {
       req.headers.contentType = ContentType.json;
       req.write(jsonEncode(body));
     }
-    final res = await req.close().timeout(const Duration(seconds: 30));
+    // Writes wait for the PC to finish: a batch of edits takes about a second per photo
+    final res = await req.close().timeout(Duration(seconds: method == 'GET' ? 30 : 600));
     final text = await res.transform(utf8.decoder).join();
     if (res.statusCode == 401) throw const ApiError('Wrong pairing code. Scan the QR code again.');
     if (res.statusCode >= 400) {
@@ -57,11 +57,10 @@ class Api {
     }
   }
 
-  /// Reads retry once: phones on Wi-Fi power saving often drop the first connection.
-  Future<dynamic> get(String path) => send(
-    'GET',
-    path,
-  ).catchError((_) => send('GET', path), test: (e) => e is SocketException || e is TimeoutException);
+  /// Reads retry once: phones on Wi-Fi power saving often drop the first connection. A slow answer is not
+  /// retried: the PC is still working on the first request.
+  Future<dynamic> get(String path) =>
+      send('GET', path).catchError((_) => send('GET', path), test: (e) => e is SocketException);
   Future<dynamic> post(String path, Object body) => send('POST', path, body);
   Future<dynamic> put(String path, Object body) => send('PUT', path, body);
   Future<dynamic> delete(String path, Object body) => send('DELETE', path, body);

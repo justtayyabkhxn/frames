@@ -42,14 +42,18 @@ class _AddLocationsPageState extends State<AddLocationsPage> {
   /// Loads months until a few more days turn up (or the library ends).
   Future<void> _more() async {
     if (_loading) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       _months ??= [
         for (final b in await api.get('/timeline/buckets?$_query') as List) '${b['timeBucket']}'.substring(0, 10),
       ];
       final want = _days.length + 8;
       while (_days.length < want && _next < _months!.length) {
-        final c = await api.get('/timeline/bucket?$_query&timeBucket=${_months![_next++]}') as Map<String, dynamic>;
+        final c = await api.get('/timeline/bucket?$_query&timeBucket=${_months![_next]}') as Map<String, dynamic>;
+        _next++;
         final assets = Asset.fromColumns(c);
         final lat = c['latitude'] as List?, lon = c['longitude'] as List?;
         final byDay = <DateTime, List<int>>{};
@@ -108,6 +112,13 @@ class _AddLocationsPageState extends State<AddLocationsPage> {
               itemCount: _days.length + 1,
               itemBuilder: (context, i) {
                 if (i < _days.length) return _card(_days[i]);
+                // A month that failed to load is retried on a tap, not skipped
+                if (_error != null) {
+                  return TextButton(
+                    onPressed: _more,
+                    child: Text('$_error\nTap to try again', textAlign: TextAlign.center),
+                  );
+                }
                 if (!done && !_loading) WidgetsBinding.instance.addPostFrameCallback((_) => _more());
                 return done
                     ? const SizedBox.shrink()
