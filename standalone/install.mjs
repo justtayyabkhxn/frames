@@ -1,11 +1,12 @@
 // First-run installer, run by server.mjs before Frames starts: whatever is missing gets set up, in order,
 // with live progress. Each step is a standalone script (also runnable by hand) and is skipped once done.
 // FRAMES_SKIP_SETUP=1 skips every step (checks that start Frames while the sources are being edited).
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { aiInstalled } from './lib/ai-lens.mjs';
 import { PLANET_ZIP } from './lib/places-data.mjs';
-import { GALLERY_BUILD, TOOLS } from './lib/tools.mjs';
+import { APP_ROOT, GALLERY_BUILD, TOOLS } from './lib/tools.mjs';
 import { c, elapsed, info, ok, progress, runLive, step, warn } from './lib/ui.mjs';
 
 const has = (...p) => fs.existsSync(path.join(...p));
@@ -105,4 +106,30 @@ export async function install({ folderStep = false } = {}) {
     for (const l of summary) console.log(`     ${l}`);
   }
   if (folderStep) step(total, total, 'Your photo folder');
+  if (process.platform === 'win32' && !process.env.FRAMES_SKIP_SETUP) shortcuts();
+}
+
+/** A .cmd can't have an icon: once, add Frames shortcuts with the Frames icon here and on the Desktop. */
+function shortcuts() {
+  const lnk = path.join(APP_ROOT, 'Frames.lnk');
+  if (fs.existsSync(lnk)) return;
+  const ps =
+    "$s = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('Desktop'); " +
+    "foreach ($p in @($env:F_LNK) + @(if ($desk) { Join-Path $desk 'Frames.lnk' })) { $l = $s.CreateShortcut($p); " +
+    "$l.TargetPath = $env:F_CMD; $l.WorkingDirectory = $env:F_DIR; $l.IconLocation = $env:F_ICO; " +
+    "$l.Description = 'Frames photo library'; $l.Save() }";
+  try {
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], {
+      env: {
+        ...process.env,
+        F_LNK: lnk,
+        F_CMD: path.join(APP_ROOT, 'frames.cmd'),
+        F_DIR: APP_ROOT,
+        F_ICO: path.join(import.meta.dirname, 'branding', 'frames.ico'),
+      },
+      stdio: 'ignore',
+      windowsHide: true,
+      timeout: 15_000,
+    });
+  } catch {}
 }

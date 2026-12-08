@@ -9,6 +9,9 @@ js/
 # Frames data: index, previews, AI index, settings (created on first run)
 /data/
 
+# Shortcut with the Frames icon, made on first run
+/Frames.lnk
+
 # Packaged builds
 /dist/
 
