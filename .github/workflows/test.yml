@@ -1,0 +1,14 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Stand-in web build (server.mjs refuses to start without one)
+        shell: bash
+        run: mkdir -p gallery/web/build && echo '<!doctype html>' > gallery/web/build/index.html
+      - run: node standalone/test-all.mjs

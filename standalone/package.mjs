@@ -1,16 +1,24 @@
 // Build a self-contained, offline Frames folder in dist/Frames (and optionally a zip).
 // Usage: node standalone/package.mjs [--zip]
-// Needs: a production frontend build in js/ (npm run build) and tools/ prepared (standalone/setup.mjs).
+// Needs: the web interface built (standalone/build-gallery.mjs) and tools/ prepared (standalone/setup.mjs).
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { newest } from './install.mjs';
 import { aiInstalled } from './lib/ai-lens.mjs';
-import { APP_ROOT, TOOLS } from './lib/tools.mjs';
+import { APP_ROOT, GALLERY_BUILD, TOOLS } from './lib/tools.mjs';
 
 const OUT = path.join(APP_ROOT, 'dist', 'Frames');
 const exists = (p) => fs.existsSync(path.join(APP_ROOT, p));
 
-if (!exists('js/memories-main.js')) throw new Error('Build the frontend first: npm run build');
+if (!fs.existsSync(path.join(GALLERY_BUILD, 'index.html')))
+  throw new Error('Build the web interface first: node standalone/build-gallery.mjs');
+const builtAt = fs.statSync(path.join(GALLERY_BUILD, 'index.html')).mtimeMs;
+if (
+  newest(path.join(APP_ROOT, 'gallery')) > builtAt ||
+  newest(path.join(APP_ROOT, 'standalone', 'gallery-files')) > builtAt
+)
+  throw new Error('The web interface is older than its sources: node standalone/build-gallery.mjs');
 if (!fs.existsSync(path.join(TOOLS, 'node'))) throw new Error('Run standalone/setup.mjs first (tools/node missing)');
 if (fs.existsSync(path.join(TOOLS, 'python')) && !aiInstalled())
   throw new Error('Run standalone/setup-ai.mjs first (the AI setup is incomplete or older than this version)');
@@ -24,13 +32,11 @@ const copy = (rel, filter = () => true) =>
     filter: (src) => filter(path.relative(APP_ROOT, src).replace(/\\/g, '/')),
   });
 
-// App code and assets (no PHP backend, sources, data or caches)
+// App code and the built web interface (no sources, data or caches)
 copy('standalone');
-if (exists('js')) copy('js', (p) => !p.endsWith('.map'));
 copy('gallery/web/build', (p) => !p.endsWith('.map'));
 copy('gallery/web/package.json');
-copy('img');
-for (const f of ['package.json', 'frames.cmd', 'COPYING', 'README.md']) copy(f);
+for (const f of ['frames.cmd', 'COPYING', 'README.md']) copy(f);
 if (exists('lens') && fs.existsSync(path.join(TOOLS, 'python')))
   copy('lens', (p) => !/__pycache__|\.ruff_cache/.test(p));
 
@@ -49,6 +55,10 @@ if (!fs.existsSync(path.join(OUT, 'tools', 'ffmpeg'))) {
   if (fs.existsSync(lic)) fs.copyFileSync(lic, path.join(OUT, 'tools', 'ffmpeg', 'LICENSE'));
   console.log(`ffmpeg copied from ${bin}`);
 }
+
+// Copies get new times: the build must stay newer than the shipped sources, or the first start rebuilds it
+const now = new Date();
+fs.utimesSync(path.join(OUT, 'gallery', 'web', 'build', 'index.html'), now, now);
 
 fs.writeFileSync(
   path.join(OUT, 'START HERE.txt'),
