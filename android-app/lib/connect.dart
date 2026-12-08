@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'api.dart';
+import 'motion.dart';
 
 /// First screen: pair with Frames on the PC by scanning its QR code or typing the address and code.
 class ConnectPage extends StatefulWidget {
@@ -47,12 +48,13 @@ class _ConnectPageState extends State<ConnectPage> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Scaffold(
+      backgroundColor: scheme.surfaceContainer,
       body: SafeArea(
         // The screen rises in gently on first open
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 700),
-          curve: Curves.easeOutCubic,
+          duration: animDur(context, durLong),
+          curve: emphasized,
           builder: (context, v, child) => Opacity(
             opacity: v,
             child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child),
@@ -61,15 +63,24 @@ class _ConnectPageState extends State<ConnectPage> {
             padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
             children: [
               const Center(child: FramesLogo(size: 72)),
+              const SizedBox(height: 12),
+              Text(
+                'Frames',
+                textAlign: TextAlign.center,
+                style: text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontVariations: const [FontVariation('wght', 700)],
+                ),
+              ),
               const SizedBox(height: 24),
-              Text('f r a m e s', textAlign: TextAlign.center, style: text.headlineMedium?.copyWith(letterSpacing: 2)),
+              Text('Connect to your PC', textAlign: TextAlign.center, style: text.headlineMedium),
               const SizedBox(height: 8),
               Text(
                 'Your photo library from your PC, on your phone.\nNothing leaves your home network.',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
               _Step(n: 1, text: 'Start Frames on your PC (frames.cmd).'),
               _Step(n: 2, text: 'Connect this phone to the same Wi-Fi.'),
               _Step(n: 3, text: 'Scan the QR code shown in the Frames window.'),
@@ -78,18 +89,18 @@ class _ConnectPageState extends State<ConnectPage> {
                 onPressed: _busy ? null : _scan,
                 icon: const Icon(Icons.qr_code_scanner),
                 label: const Text('Scan QR code'),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => setState(() => _manual = !_manual),
                 icon: const Icon(Icons.keyboard_outlined),
                 label: const Text('Enter address instead'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
+                duration: animDur(context, durMedium),
+                curve: emphasized,
                 child: !_manual
                     ? const SizedBox(width: double.infinity)
                     : Padding(
@@ -99,21 +110,13 @@ class _ConnectPageState extends State<ConnectPage> {
                             TextField(
                               controller: _address,
                               keyboardType: TextInputType.url,
-                              decoration: const InputDecoration(
-                                labelText: 'Address',
-                                hintText: '192.168.1.23:7310',
-                                border: OutlineInputBorder(),
-                              ),
+                              decoration: const InputDecoration(labelText: 'Address', hintText: '192.168.1.23:7310'),
                             ),
                             const SizedBox(height: 12),
                             TextField(
                               controller: _code,
                               textCapitalization: TextCapitalization.characters,
-                              decoration: const InputDecoration(
-                                labelText: 'Pairing code',
-                                hintText: 'ABCD-EFGH-JKMN',
-                                border: OutlineInputBorder(),
-                              ),
+                              decoration: const InputDecoration(labelText: 'Pairing code', hintText: 'ABCD-EFGH-JKMN'),
                               onSubmitted: (_) => _connect(_address.text, _code.text),
                             ),
                             const SizedBox(height: 12),
@@ -201,7 +204,7 @@ class _ScannerState extends State<_Scanner> {
             height: 260,
             decoration: BoxDecoration(
               border: Border.all(color: Colors.white, width: 3),
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(24),
             ),
           ),
         ),

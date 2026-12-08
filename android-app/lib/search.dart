@@ -6,6 +6,7 @@ import 'collections.dart';
 import 'people.dart';
 import 'search_jump.dart';
 import 'timeline.dart';
+import 'widgets.dart';
 
 const _monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String _d(DateTime d) => '${d.day} ${_monthsShort[d.month - 1]} ${d.year}';
@@ -181,7 +182,7 @@ class _SearchPageState extends State<SearchPage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
             for (final v in values) ListTile(title: Text(label(v)), onTap: () => Navigator.pop(context, v)),
           ],
@@ -221,7 +222,7 @@ class _SearchPageState extends State<SearchPage> {
         ),
         _chip(
           label: 'Favourites',
-          icon: Icons.star_border,
+          icon: _f.favorites ? Icons.favorite : Icons.favorite_border,
           on: _f.favorites,
           onTap: () => _changed(() => _f.favorites = !_f.favorites),
         ),
@@ -272,7 +273,7 @@ class _SearchPageState extends State<SearchPage> {
         ),
         _chip(
           label: _f.rating == null ? 'Any rating' : '${'★' * _f.rating!} or more',
-          icon: Icons.star_half_rounded,
+          icon: Icons.star_half,
           on: _f.rating != null,
           onTap: () async {
             if (_f.rating != null) return _changed(() => _f.rating = null);
@@ -392,7 +393,11 @@ class _SearchPageState extends State<SearchPage> {
           duration: const Duration(milliseconds: 200),
           child: _busy ? const LinearProgressIndicator() : const SizedBox(width: double.infinity),
         ),
-        if (_error != null) Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
         if (_jumps case final j? when !j.isEmpty) JumpRow(jumps: j),
         if (_facets case final f?)
           FacetRow(
@@ -442,7 +447,16 @@ class _SearchPageState extends State<SearchPage> {
                     ),
                   )
                 : results.total == 0
-                ? const Center(key: ValueKey('none'), child: Text('No matches'))
+                ? EmptyState(
+                    key: const ValueKey('none'),
+                    icon: Icons.search_off,
+                    title: 'No matches',
+                    message: _f.any
+                        ? 'Try fewer filters, or different words.'
+                        : 'Try different words, or search descriptions instead.',
+                    action: _f.any ? 'Clear filters' : null,
+                    onAction: () => _changed(_f.clear),
+                  )
                 : MediaQuery.removePadding(
                     key: ObjectKey(results),
                     context: context,

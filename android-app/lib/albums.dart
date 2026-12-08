@@ -55,18 +55,14 @@ class _AlbumPageState extends State<AlbumPage> {
           await _patch({'order': a['order']});
           _timeline = _make();
         case 'delete':
-          final ok = await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text('Delete "${a['albumName']}"?'),
-              content: const Text('The album goes away; its photos stay in your library.'),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-                FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
-              ],
-            ),
+          final ok = await confirm(
+            context,
+            'Delete "${a['albumName']}"?',
+            'The album goes away; its photos stay in your library.',
+            'Delete album',
+            danger: true,
           );
-          if (ok != true) return;
+          if (!ok) return;
           await Api.current!.send('DELETE', '/albums/$_id');
           if (mounted) Navigator.pop(context);
           return;
@@ -92,7 +88,7 @@ class _AlbumPageState extends State<AlbumPage> {
               Hero(
                 tag: 'album-${a['id']}',
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                   child: SizedBox.square(dimension: 36, child: NetImage(api.thumb(cover), headers: api.headers)),
                 ),
               ),

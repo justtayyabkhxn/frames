@@ -4,6 +4,7 @@ import 'api.dart';
 import 'collections.dart';
 import 'connect.dart';
 import 'memories.dart';
+import 'motion.dart';
 import 'search.dart';
 import 'settings.dart';
 import 'timeline.dart';
@@ -51,8 +52,8 @@ class _HomePageState extends State<HomePage> {
       body: TweenAnimationBuilder<double>(
         key: ValueKey(_tab),
         tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
+        duration: animDur(context, durMedium),
+        curve: emphasized,
         builder: (context, v, child) => Opacity(
           opacity: v,
           child: Transform.scale(scale: 0.98 + v * 0.02, child: child),
@@ -66,12 +67,22 @@ class _HomePageState extends State<HomePage> {
               enabled: _tab == 0,
               child: TimelineView(
                 timeline: _photos,
-                title: const Row(children: [FramesLogo(size: 24), SizedBox(width: 10), Text('Frames')]),
+                title: const Row(
+                  children: [
+                    FramesLogo(size: 24),
+                    SizedBox(width: 10),
+                    // The wordmark is the one place weight 700 is used
+                    Text(
+                      'Frames',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontVariations: [FontVariation('wght', 700)]),
+                    ),
+                  ],
+                ),
                 header: ValueListenableBuilder(
                   valueListenable: Settings.memories,
                   builder: (context, on, _) => AnimatedSize(
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutCubic,
+                    duration: animDur(context, durMedium),
+                    curve: emphasized,
                     child: on ? const _Memories() : const SizedBox(width: double.infinity),
                   ),
                 ),
@@ -131,13 +142,14 @@ class _MemoriesState extends State<_Memories> {
         height: 196,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           itemCount: list.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, i) {
             return Cover(
               id: list[i]['assets'][0]['id'],
               hero: 'memory-$i',
+              overlay: true,
               width: 128,
               label: memoryTitle(list[i]),
               onTap: () => Navigator.of(context).push(memoryRoute(list, i)),

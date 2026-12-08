@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'actions.dart';
 import 'api.dart';
 import 'motion.dart';
+import 'thumb.dart';
 import 'viewer.dart';
+import 'widgets.dart';
 
 const _months = [
   'January', 'February', 'March', 'April', 'May', 'June', //
@@ -143,6 +145,10 @@ class Timeline extends ChangeNotifier {
 
   String? param(String key) => query == null ? null : Uri.splitQueryString(query!)[key];
 
+  /// Ordered and grouped by date added ("Recently added") rather than date taken.
+  bool get byAdded => param('orderBy') == 'createdAt';
+  DateTime dayOf(Asset a) => byAdded ? a.added ?? a.date : a.date;
+
   void remove(Set<String> ids) {
     for (final b in buckets) {
       b.assets?.removeWhere((a) => ids.contains(a.id));
@@ -164,7 +170,7 @@ class _Row {
 }
 
 /// Pinch levels, Google Photos style: comfortable days, then compact months. Columns follow the screen width.
-const _levels = [(size: 124.0, byDay: true), (size: 76.0, byDay: false), (size: 50.0, byDay: false)];
+const _levels = [(size: 100.0, byDay: true), (size: 76.0, byDay: false), (size: 50.0, byDay: false)];
 int _colsFor(double width, int level) => max(3 + level * 2, (width / _levels[level].size).round());
 const _gap = 2.0;
 
@@ -258,10 +264,10 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
         for (var k = 1; k <= assets.length; k++) {
           final split =
               k == assets.length ||
-              assets[k].date.day != assets[start].date.day ||
-              assets[k].date.month != assets[start].date.month;
+              t.dayOf(assets[k]).day != t.dayOf(assets[start]).day ||
+              t.dayOf(assets[k]).month != t.dayOf(assets[start]).month;
           if (!split) continue;
-          rows.add(_Row.header(dayTitle(assets[start].date), i, headH));
+          rows.add(_Row.header(dayTitle(t.dayOf(assets[start])), i, headH));
           chunk(assets.sublist(start, k), i);
           start = k;
         }
@@ -486,10 +492,17 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                         floating: true,
                         snap: true,
                         pinned: selecting,
-                        backgroundColor: scheme.surface.withValues(alpha: 0.94),
+                        backgroundColor: scheme.surface,
                         surfaceTintColor: Colors.transparent,
+                        elevation: selecting ? 3 : 0,
+                        forceElevated: selecting,
+                        shadowColor: Colors.black,
                         leading: selecting
-                            ? IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_selected.clear))
+                            ? IconButton(
+                                icon: const Icon(Icons.close),
+                                tooltip: 'Clear selection',
+                                onPressed: () => setState(_selected.clear),
+                              )
                             : null,
                         automaticallyImplyLeading: !selecting,
                         title: AnimatedSwitcher(
@@ -503,7 +516,11 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                             ),
                           ),
                           child: selecting
-                              ? Text('${_selected.length} selected', key: const ValueKey('selecting'))
+                              ? Text(
+                                  '${_selected.length} selected',
+                                  key: const ValueKey('selecting'),
+                                  style: Theme.of(context).textTheme.titleMedium,
+                                )
                               : KeyedSubtree(key: const ValueKey('title'), child: widget.title ?? const SizedBox()),
                         ),
                         actions: selecting ? _selectionActions() : widget.actions,
@@ -512,14 +529,32 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                         child: KeyedSubtree(key: _headerKey, child: widget.header ?? const SizedBox.shrink()),
                       ),
                       if (!t.ready)
-                        const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+                        SliverGrid.builder(
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: _cols,
+                            mainAxisSpacing: _gap,
+                            crossAxisSpacing: _gap,
+                          ),
+                          itemCount: _cols * 12,
+                          itemBuilder: (_, _) => ColoredBox(color: scheme.surfaceContainerHigh),
+                        )
                       else if (t.error != null)
                         SliverFillRemaining(
-                          child: _Message(icon: Icons.cloud_off, text: t.error!),
+                          child: EmptyState(
+                            icon: Icons.cloud_off_outlined,
+                            title: "Can't reach Frames",
+                            message: t.error,
+                            action: 'Try again',
+                            onAction: t.init,
+                          ),
                         )
                       else if (_rows.isEmpty)
-                        const SliverFillRemaining(
-                          child: _Message(icon: Icons.photo_outlined, text: 'No photos here yet'),
+                        SliverFillRemaining(
+                          child: EmptyState(
+                            icon: Icons.photo_outlined,
+                            title: 'No photos here yet',
+                            message: t.home ? 'Copy photos into your library folder on your PC, then rescan.' : null,
+                          ),
                         )
                       else
                         SliverVariedExtentList(
@@ -559,14 +594,14 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
           Expanded(
             child: Text(
               r.title!,
-              style: big
-                  ? Theme.of(context).textTheme.titleLarge
-                  : Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600, fontVariations: semibold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: big ? Theme.of(context).textTheme.titleLarge : Theme.of(context).textTheme.titleMedium,
             ),
           ),
           if (_selected.isNotEmpty && assets.isNotEmpty)
             IconButton(
+              tooltip: all ? 'Deselect day' : 'Select day',
               icon: Icon(all ? Icons.check_circle : Icons.radio_button_unchecked),
               onPressed: () => setState(
                 () => all ? _selected.removeAll(assets.map((a) => a.id)) : _selected.addAll(assets.map((a) => a.id)),
@@ -597,7 +632,7 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                       asset: r.assets![k],
                       selected: _selected.contains(r.assets![k].id),
                       selecting: _selected.isNotEmpty,
-                      small: cols > 3,
+                      small: cols > 5,
                       onTap: () => _tap(r.assets![k]),
                       onLongPressStart: (_) => _dragStart(r.assets![k]),
                       onLongPressMove: (d) => _dragTo(d.globalPosition),
@@ -645,17 +680,15 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                           right: 64,
                           top: frac * track + 6,
                           child: Material(
-                            color: scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(18),
+                            color: scheme.inverseSurface,
+                            shape: const StadiumBorder(),
+                            elevation: 3,
+                            shadowColor: Colors.black,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                               child: Text(
                                 monthTitle(month),
-                                style: TextStyle(
-                                  color: scheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.w600,
-                                  fontVariations: semibold,
-                                ),
+                                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onInverseSurface),
                               ),
                             ),
                           ),
@@ -678,14 +711,20 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                             height: thumbH,
                             alignment: Alignment.centerRight,
                             child: Container(
-                              width: 34,
+                              width: 40,
                               height: thumbH,
+                              alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: scheme.secondaryContainer,
-                                borderRadius: const BorderRadius.horizontal(left: Radius.circular(24)),
-                                boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)],
+                                color: scheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              child: Icon(Icons.unfold_more, size: 20, color: scheme.onSecondaryContainer),
+                              child: Text(
+                                '${month.year}',
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -700,151 +739,4 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
       ),
     );
   }
-}
-
-class Thumb extends StatelessWidget {
-  const Thumb({
-    super.key,
-    required this.asset,
-    this.selected = false,
-    this.selecting = false,
-    this.small = false,
-    this.onTap,
-    this.onLongPressStart,
-    this.onLongPressMove,
-  });
-  final Asset asset;
-  final bool selected, selecting, small;
-  final VoidCallback? onTap;
-  final GestureLongPressStartCallback? onLongPressStart;
-  final GestureLongPressMoveUpdateCallback? onLongPressMove;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final api = Api.current!;
-    return RepaintBoundary(
-      child: GestureDetector(
-        onTap: onTap,
-        onLongPressStart: onLongPressStart,
-        onLongPressMoveUpdate: onLongPressMove,
-        child: AnimatedContainer(
-          duration: durShort,
-          curve: emphasized,
-          color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              AnimatedPadding(
-                duration: durShort,
-                curve: emphasized,
-                padding: EdgeInsets.all(selected ? 12 : 0),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: selected ? 10 : 0),
-                  duration: durShort,
-                  curve: emphasized,
-                  builder: (context, r, child) => ClipRRect(borderRadius: BorderRadius.circular(r), child: child),
-                  child: Hero(
-                    tag: asset.id,
-                    child: Image.network(
-                      api.thumb(asset.id),
-                      headers: api.headers,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      frameBuilder: (context, child, frame, sync) => sync
-                          ? child
-                          : AnimatedOpacity(
-                              opacity: frame == null ? 0 : 1,
-                              duration: durMedium,
-                              curve: emphasized,
-                              child: child,
-                            ),
-                      errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, color: scheme.outline),
-                    ),
-                  ),
-                ),
-              ),
-              if (asset.isVideo && !small)
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Row(
-                    children: [
-                      Text(
-                        formatDuration(asset.duration ?? 0),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          fontVariations: semibold,
-                          shadows: [Shadow(blurRadius: 4)],
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      const Icon(
-                        Icons.play_circle_fill,
-                        size: 16,
-                        color: Colors.white,
-                        shadows: [Shadow(blurRadius: 4)],
-                      ),
-                    ],
-                  ),
-                ),
-              if (!small)
-                Positioned(
-                  left: 6,
-                  bottom: 6,
-                  child: AnimatedScale(
-                    scale: asset.favorite ? 1 : 0,
-                    duration: durShort,
-                    curve: Curves.easeOutBack,
-                    child: const Icon(Icons.star, size: 16, color: Colors.white, shadows: [Shadow(blurRadius: 4)]),
-                  ),
-                ),
-              Positioned(
-                left: 6,
-                top: 6,
-                child: AnimatedScale(
-                  scale: selecting ? 1 : 0,
-                  duration: durShort,
-                  curve: emphasized,
-                  child: AnimatedSwitcher(
-                    duration: durShort,
-                    transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-                    child: Icon(
-                      selected ? Icons.check_circle : Icons.radio_button_unchecked,
-                      key: ValueKey(selected),
-                      size: 22,
-                      color: selected ? scheme.primary : Colors.white,
-                      shadows: const [Shadow(blurRadius: 4)],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
-          const SizedBox(height: 12),
-          Text(text, textAlign: TextAlign.center),
-        ],
-      ),
-    ),
-  );
 }

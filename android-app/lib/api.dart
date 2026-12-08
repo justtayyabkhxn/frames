@@ -155,6 +155,7 @@ class Asset {
     this.duration,
     this.favorite = false,
     this.live,
+    this.added,
   });
   final String id;
   final double ratio;
@@ -165,6 +166,9 @@ class Asset {
 
   /// The video half of a motion (live) photo.
   final String? live;
+
+  /// When Frames first saw the file (timelines ordered by date added).
+  final DateTime? added;
 
   /// Frames' own file id, encoded in the UUID (see standalone/lib/immich/ids.mjs).
   int get fileId {
@@ -197,6 +201,7 @@ class Asset {
         duration: (c['duration'][i] as num?)?.toInt(),
         favorite: c['isFavorite'][i] == true,
         live: (c['livePhotoVideoId'] as List?)?[i],
+        added: DateTime.tryParse('${(c['createdAt'] as List?)?[i]}'),
       ),
   ];
 }

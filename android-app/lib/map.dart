@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'api.dart';
 import 'collections.dart';
+import 'widgets.dart';
 
 typedef _Pin = ({String id, LatLng at});
 
@@ -41,10 +42,18 @@ class _MapPageState extends State<MapPage> {
       body: FutureBuilder(
         future: _pins,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('${snap.error}'));
+          if (snap.hasError) {
+            return EmptyState(icon: Icons.cloud_off_outlined, title: "Couldn't load the map", message: '${snap.error}');
+          }
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final pins = snap.data!;
-          if (pins.isEmpty) return const Center(child: Text('No photos with a location yet'));
+          if (pins.isEmpty) {
+            return const EmptyState(
+              icon: Icons.map_outlined,
+              title: 'No photos with a location yet',
+              message: 'Add a location from a photo\'s details, or with "Add locations" in Free up space.',
+            );
+          }
           return FlutterMap(
             mapController: _map,
             options: MapOptions(
@@ -111,52 +120,54 @@ class _ClustersState extends State<_Clusters> {
       groups.putIfAbsent((o.dx ~/ cell, o.dy ~/ cell), () => []).add(p);
     }
     final api = Api.current!;
+    final scheme = key.$2;
+    final count = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: scheme.onPrimary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    const shadow = [BoxShadow(offset: Offset(0, 2), blurRadius: 6, color: Colors.black26)];
+    // One photo: its thumbnail; a group: a count in a primary circle
     return _layer = MarkerLayer(
       markers: [
         for (final g in groups.values)
           Marker(
             point: g.first.at,
-            width: 60,
-            height: 60,
+            width: 48,
+            height: 48,
             child: GestureDetector(
               onTap: () => _open(g),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white, width: 2.5),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        api.thumb(g.first.id),
-                        headers: api.headers,
-                        fit: BoxFit.cover,
-                        width: 60,
-                        height: 60,
-                      ),
-                    ),
-                  ),
-                  if (g.length > 1)
-                    Positioned(
-                      right: -6,
-                      top: -6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Center(
+                child: g.length == 1
+                    ? Container(
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white, width: 2),
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: shadow,
                         ),
-                        child: Text(
-                          '${g.length}',
-                          style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 11),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.network(api.thumb(g.first.id), headers: api.headers, fit: BoxFit.cover),
+                        ),
+                      )
+                    : Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.surface, width: 2),
+                          boxShadow: shadow,
+                        ),
+                        child: FittedBox(
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Text(g.length > 999 ? '999+' : '${g.length}', style: count),
+                          ),
                         ),
                       ),
-                    ),
-                ],
               ),
             ),
           ),

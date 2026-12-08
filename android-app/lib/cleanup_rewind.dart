@@ -224,7 +224,7 @@ class _RewindPageState extends State<RewindPage> {
                         ),
                         IconButton.filledTonal(
                           iconSize: 32,
-                          icon: const Icon(Icons.star_outline_rounded),
+                          icon: const Icon(Icons.favorite_border),
                           tooltip: 'Favourite',
                           onPressed: () => _mark(_Mark.favorite),
                         ),
@@ -362,10 +362,13 @@ class _CleanupCalendarPageState extends State<CleanupCalendarPage> {
     final n = (d?['assetCount'] as int?) ?? 0;
     final reviewed = d?['reviewedAt'] != null && n > 0;
     final shade = n == 0 ? 0.0 : 0.15 + 0.85 * (n / most).clamp(0, 1);
-    final bg = reviewed
-        ? scheme.tertiaryContainer
-        : Color.lerp(scheme.surfaceContainerHighest, scheme.primary, shade * 0.8)!;
-    final fg = reviewed ? scheme.onTertiaryContainer : (shade > 0.5 ? scheme.onPrimary : scheme.onSurface);
+    // Density runs from primary-container to primary; reviewed days are ticked on a neutral cell
+    final bg = reviewed || n == 0
+        ? scheme.surfaceContainerHigh
+        : Color.lerp(scheme.primaryContainer, scheme.primary, shade)!;
+    final fg = reviewed || n == 0
+        ? scheme.onSurfaceVariant
+        : (shade > 0.5 ? scheme.onPrimary : scheme.onPrimaryContainer);
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(

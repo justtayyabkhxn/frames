@@ -100,8 +100,8 @@ class _CleanupPageState extends State<CleanupPage> {
                 for (final (i, q) in _queues.indexed)
                   ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: scheme.secondaryContainer,
-                      child: Icon(q.icon, color: scheme.onSecondaryContainer),
+                      backgroundColor: scheme.surfaceContainerHigh,
+                      child: Icon(q.icon, color: scheme.onSurfaceVariant),
                     ),
                     title: Text(q.title),
                     subtitle: Text(
@@ -114,8 +114,8 @@ class _CleanupPageState extends State<CleanupPage> {
                   ),
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: scheme.secondaryContainer,
-                    child: Icon(Icons.history, color: scheme.onSecondaryContainer),
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    child: Icon(Icons.history, color: scheme.onSurfaceVariant),
                   ),
                   title: const Text('Rewind'),
                   subtitle: const Text('This day in past years: keep or bin, one photo at a time'),
@@ -124,8 +124,8 @@ class _CleanupPageState extends State<CleanupPage> {
                 ),
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: scheme.secondaryContainer,
-                    child: Icon(Icons.calendar_month_outlined, color: scheme.onSecondaryContainer),
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    child: Icon(Icons.calendar_month_outlined, color: scheme.onSurfaceVariant),
                   ),
                   title: const Text('Cleanup calendar'),
                   subtitle: const Text('Every day of the year; pick one to rewind'),
@@ -134,8 +134,8 @@ class _CleanupPageState extends State<CleanupPage> {
                 ),
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: scheme.secondaryContainer,
-                    child: Icon(Icons.add_location_alt_outlined, color: scheme.onSecondaryContainer),
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    child: Icon(Icons.add_location_alt_outlined, color: scheme.onSurfaceVariant),
                   ),
                   title: const Text('Add locations'),
                   subtitle: const Text('Days with photos that have no place'),
@@ -144,8 +144,8 @@ class _CleanupPageState extends State<CleanupPage> {
                 ),
                 ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: scheme.secondaryContainer,
-                    child: Icon(Icons.delete_outline, color: scheme.onSecondaryContainer),
+                    backgroundColor: scheme.surfaceContainerHigh,
+                    child: Icon(Icons.delete_outline, color: scheme.onSurfaceVariant),
                   ),
                   title: const Text('Bin'),
                   subtitle: Text('${c.last['count']} items · ${formatBytes(c.last['bytes'] ?? 0)}'),
@@ -503,6 +503,10 @@ class _ListReviewState extends State<_ListReview> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Theme.of(context).colorScheme.error,
+                          foregroundColor: Theme.of(context).colorScheme.onError,
+                        ),
                         onPressed: _busy ? null : () => _apply(true),
                         child: const Text('Move to Bin'),
                       ),

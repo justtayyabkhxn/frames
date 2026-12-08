@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 
-/// Material 3 motion: emphasized easing and the standard durations.
-const emphasized = Curves.easeOutCubic;
-const durShort = Duration(milliseconds: 200);
-const durMedium = Duration(milliseconds: 300);
-const durLong = Duration(milliseconds: 420);
+/// Frames motion tokens, the same values as the web UI.
+const emphasized = Cubic(0.2, 0, 0, 1);
+const exitCurve = Cubic(0.3, 0, 0.8, 0.15);
+const durInstant = Duration(milliseconds: 90);
+const durShort = Duration(milliseconds: 160);
+const durMedium = Duration(milliseconds: 240);
+const durLong = Duration(milliseconds: 400);
+
+bool _reduced(BuildContext? context) =>
+    (context == null ? null : MediaQuery.maybeDisableAnimationsOf(context)) ??
+    WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+
+/// `d`, or no animation when the system asks for reduced motion.
+Duration animDur(BuildContext context, Duration d) => _reduced(context) ? Duration.zero : d;
 
 /// A network image that fades in once decoded; cached images show at once.
 class NetImage extends StatelessWidget {
@@ -66,7 +75,7 @@ class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin
     super.initState();
     final start = context.getInheritedWidgetOfExactType<_Since>()?.start;
     final fresh = start != null && DateTime.now().difference(start) < const Duration(milliseconds: 600);
-    if (!fresh || widget.index > 14) {
+    if (!fresh || widget.index > 14 || _reduced(null)) {
       _c.value = 1;
     } else {
       Future.delayed(Duration(milliseconds: 35 * widget.index), () => mounted ? _c.forward() : null);
@@ -97,7 +106,7 @@ class FadeSwitch extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: durMedium,
     switchInCurve: emphasized,
-    switchOutCurve: Curves.easeIn,
+    switchOutCurve: exitCurve,
     layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
     child: child,
   );

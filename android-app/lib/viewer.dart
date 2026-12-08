@@ -7,15 +7,22 @@ import 'package:video_player/video_player.dart';
 import 'actions.dart';
 import 'api.dart';
 import 'info.dart';
+import 'main.dart' show framesDark;
+import 'motion.dart';
 import 'timeline.dart';
 
 /// Opens on `id`; pops with the id of the photo the user ended on (so the grid can scroll to it).
+/// Dark tokens in both modes, so its menus, dialogs and the info sheet are dark too.
 Route<String> viewerRoute(Timeline t, String id) => PageRouteBuilder<String>(
   opaque: false,
-  transitionDuration: const Duration(milliseconds: 280),
-  reverseTransitionDuration: const Duration(milliseconds: 250),
-  pageBuilder: (_, _, _) => Viewer(timeline: t, id: id),
-  transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+  transitionDuration: durLong,
+  reverseTransitionDuration: durMedium,
+  pageBuilder: (_, _, _) => Theme(
+    data: framesDark,
+    child: Viewer(timeline: t, id: id),
+  ),
+  transitionsBuilder: (_, anim, _, child) =>
+      FadeTransition(opacity: CurvedAnimation(parent: anim, curve: emphasized, reverseCurve: exitCurve), child: child),
 );
 
 class Viewer extends StatefulWidget {
@@ -192,8 +199,8 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
             ),
             AnimatedOpacity(
               opacity: _chrome && _drag == 0 ? 1 : 0,
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
+              duration: animDur(context, durMedium),
+              curve: emphasized,
               child: IgnorePointer(
                 ignoring: !_chrome,
                 child: Column(
@@ -202,22 +209,18 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
                       top: true,
                       shown: _chrome && _drag == 0,
                       children: [
-                        IconButton(icon: const Icon(Icons.arrow_back), onPressed: _close),
+                        IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Back', onPressed: _close),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 dayTitle(a.date),
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                  fontVariations: medium,
-                                ),
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Colors.white),
                               ),
                               Text(
                                 '${a.date.hour.toString().padLeft(2, '0')}:${a.date.minute.toString().padLeft(2, '0')}',
-                                style: const TextStyle(fontSize: 12, color: Colors.white70),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
                               ),
                             ],
                           ),
@@ -232,6 +235,7 @@ class _ViewerState extends State<Viewer> with SingleTickerProviderStateMixin {
                           ),
                         PopupMenuButton<VoidCallback>(
                           icon: const Icon(Icons.more_vert, color: Colors.white),
+                          tooltip: 'More',
                           onSelected: (f) => f(),
                           itemBuilder: (_) => [
                             for (final act in acts.skip(3)) _item(act.icon, act.label, () => _run(act)),
@@ -283,15 +287,17 @@ class _Bar extends StatelessWidget {
     final pad = MediaQuery.paddingOf(context);
     return AnimatedSlide(
       offset: shown ? Offset.zero : Offset(0, top ? -0.35 : 0.35),
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
+      duration: animDur(context, durMedium),
+      curve: emphasized,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 120),
+        alignment: top ? Alignment.topCenter : Alignment.bottomCenter,
         padding: EdgeInsets.only(top: top ? pad.top : 8, bottom: top ? 8 : pad.bottom + 8, left: 4, right: 4),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: top ? Alignment.topCenter : Alignment.bottomCenter,
             end: top ? Alignment.bottomCenter : Alignment.topCenter,
-            colors: [Colors.black54, Colors.transparent],
+            colors: [Colors.black.withValues(alpha: 0.55), Colors.transparent],
           ),
         ),
         child: IconTheme(
@@ -324,7 +330,7 @@ class _Action extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
+            duration: durShort,
             transitionBuilder: (child, anim) => ScaleTransition(
               scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
               child: child,
@@ -332,7 +338,7 @@ class _Action extends StatelessWidget {
             child: Icon(icon, key: ValueKey(icon)),
           ),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(fontSize: 12)),
+          Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white)),
         ],
       ),
     ),
@@ -559,8 +565,13 @@ class _VideoPageState extends State<_VideoPage> {
         if (ready && widget.chrome)
           ValueListenableBuilder(
             valueListenable: c,
-            builder: (context, v, _) => IconButton.filledTonal(
+            builder: (context, v, _) => IconButton(
               iconSize: 40,
+              tooltip: v.isPlaying ? 'Pause' : 'Play',
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black.withValues(alpha: 0.55),
+                foregroundColor: Colors.white,
+              ),
               icon: Icon(v.isPlaying ? Icons.pause : Icons.play_arrow),
               onPressed: () => v.isPlaying ? c.pause() : c.play(),
             ),

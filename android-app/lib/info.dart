@@ -109,6 +109,10 @@ class _InfoState extends State<_Info> {
       controller: widget.scroll,
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16),
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text('Details', style: Theme.of(context).textTheme.titleLarge),
+        ),
         if (_ratings)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -124,13 +128,13 @@ class _InfoState extends State<_Info> {
                         duration: durShort,
                         transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
                         child: Icon(
-                          i <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                          i <= rating ? Icons.star : Icons.star_border,
                           key: ValueKey(i <= rating),
-                          color: Colors.amber,
+                          color: i <= rating ? scheme.primary : scheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                    tooltip: '$i',
+                    tooltip: i == 1 ? '1 star' : '$i stars',
                     onPressed: () {
                       final next = i == rating ? 0 : i;
                       HapticFeedback.selectionClick();
@@ -165,7 +169,17 @@ class _InfoState extends State<_Info> {
         ListTile(
           leading: const Icon(Icons.image_outlined),
           title: Text(j['originalFileName'] ?? ''),
-          subtitle: Text('${j['width']} × ${j['height']}  ·  ${mb.toStringAsFixed(1)} MB\n${j['originalPath']}'),
+          subtitle: Text.rich(
+            TextSpan(
+              text: '${j['width']} × ${j['height']}  ·  ${mb.toStringAsFixed(1)} MB\n',
+              children: [
+                TextSpan(
+                  text: '${j['originalPath']}',
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ],
+            ),
+          ),
           isThreeLine: true,
         ),
         if (camera.isNotEmpty)
@@ -317,7 +331,10 @@ class _Heading extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontVariations: medium)),
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
   );
 }

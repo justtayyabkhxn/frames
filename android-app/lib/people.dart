@@ -6,6 +6,7 @@ import 'api.dart';
 import 'collections.dart';
 import 'motion.dart';
 import 'timeline.dart';
+import 'widgets.dart';
 
 String? personName(Map p) => (p['name'] as String?)?.isNotEmpty == true ? p['name'] as String : null;
 
@@ -32,13 +33,18 @@ Widget personAvatar(Map p, double r, {bool hero = false}) {
   return Stack(
     children: [
       face,
-      const Positioned(
+      Positioned(
         right: 0,
         bottom: 0,
-        child: CircleAvatar(
-          radius: 11,
-          backgroundColor: Colors.white,
-          child: Icon(Icons.star_rounded, size: 16, color: Colors.amber),
+        child: Builder(
+          builder: (context) {
+            final scheme = Theme.of(context).colorScheme;
+            return CircleAvatar(
+              radius: 11,
+              backgroundColor: scheme.surface,
+              child: Icon(Icons.favorite, size: 14, color: scheme.primary),
+            );
+          },
         ),
       ),
     ],
@@ -253,9 +259,9 @@ class _PersonPageState extends State<PersonPage> {
                 child: child,
               ),
               child: Icon(
-                fav ? Icons.star_rounded : Icons.star_outline_rounded,
+                fav ? Icons.favorite : Icons.favorite_border,
                 key: ValueKey(fav),
-                color: fav ? Colors.amber : null,
+                color: fav ? Theme.of(context).colorScheme.primary : null,
               ),
             ),
             tooltip: fav ? 'Remove from favourites' : 'Favourite',
@@ -397,7 +403,11 @@ class _SuggestionsState extends State<_Suggestions> {
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _items.isEmpty
-            ? const Center(child: Text('All done'))
+            ? EmptyState(
+                icon: Icons.task_alt,
+                title: 'All done',
+                message: 'No more possible matches for $name.',
+              )
             : Column(
                 children: [
                   Expanded(
@@ -468,14 +478,17 @@ Future<Map?> pickPerson(BuildContext context, String title, {String? exclude, bo
       builder: (context, scroll) => Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
           ),
           Expanded(
             child: GridView.builder(
               controller: scroll,
               padding: const EdgeInsets.all(12),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 96, mainAxisExtent: 118),
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 96,
+                mainAxisExtent: 6 + 68 + 6 + lineHeight(context, Theme.of(context).textTheme.bodyMedium) + 8,
+              ),
               itemCount: people.length + (allowNew ? 1 : 0),
               itemBuilder: (context, i) {
                 if (allowNew && i == 0) {
@@ -501,7 +514,7 @@ Future<Map?> pickPerson(BuildContext context, String title, {String? exclude, bo
                       const SizedBox(height: 6),
                       personAvatar(p, 34),
                       const SizedBox(height: 6),
-                      Text(personName(p) ?? 'No name', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      _FaceName(p),
                     ],
                   ),
                 );
@@ -551,10 +564,10 @@ class PeopleRow extends StatelessWidget {
           onMore: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PeoplePage(people: people))),
         ),
         SizedBox(
-          height: 112,
+          height: 72 + 12 + lineHeight(context, Theme.of(context).textTheme.titleSmall),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: list.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, i) => Entrance(
@@ -563,17 +576,12 @@ class PeopleRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(40),
                 onTap: () => openPerson(context, list[i]),
                 child: SizedBox(
-                  width: 76,
+                  width: 80,
                   child: Column(
                     children: [
-                      personAvatar(list[i], 38, hero: hero),
-                      const SizedBox(height: 6),
-                      Text(
-                        personName(list[i]) ?? 'Add a name',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      personAvatar(list[i], 36, hero: hero),
+                      const SizedBox(height: 8),
+                      _FaceName(list[i]),
                     ],
                   ),
                 ),
@@ -622,9 +630,15 @@ class PeoplePage extends StatelessWidget {
       body: EntranceScope(
         child: GridView.builder(
           padding: const EdgeInsets.all(12),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: 120,
-            mainAxisExtent: 140,
+            mainAxisExtent:
+                8 +
+                88 +
+                8 +
+                lineHeight(context, Theme.of(context).textTheme.titleSmall) +
+                lineHeight(context, Theme.of(context).textTheme.bodySmall) +
+                8,
             crossAxisSpacing: 8,
           ),
           itemCount: list.length,
@@ -638,10 +652,13 @@ class PeoplePage extends StatelessWidget {
                   const SizedBox(height: 8),
                   personAvatar(list[i], 44, hero: true),
                   const SizedBox(height: 8),
-                  Text(personName(list[i]) ?? 'Add a name', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  _FaceName(list[i]),
                   Text(
                     '${list[i]['numberOfAssets'] ?? ''}',
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ),
@@ -649,6 +666,24 @@ class PeoplePage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A face's name centred under it; "Add a name" in a muted colour when unnamed.
+class _FaceName extends StatelessWidget {
+  const _FaceName(this.person);
+  final Map person;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = personName(person);
+    return Text(
+      name ?? 'Add a name',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: theme.textTheme.titleSmall?.copyWith(color: name == null ? theme.colorScheme.onSurfaceVariant : null),
     );
   }
 }

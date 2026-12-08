@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'api.dart';
+import 'motion.dart';
 import 'timeline.dart';
 import 'viewer.dart';
 
@@ -14,11 +15,11 @@ String memoryTitle(Map m) {
 
 Route<void> memoryRoute(List memories, int start) => PageRouteBuilder(
   opaque: false,
-  transitionDuration: const Duration(milliseconds: 380),
-  reverseTransitionDuration: const Duration(milliseconds: 300),
+  transitionDuration: durLong,
+  reverseTransitionDuration: durMedium,
   pageBuilder: (_, _, _) => MemoryStory(memories: memories, start: start),
   transitionsBuilder: (_, anim, _, child) => FadeTransition(
-    opacity: CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+    opacity: CurvedAnimation(parent: anim, curve: emphasized, reverseCurve: exitCurve),
     child: child,
   ),
 );
@@ -149,11 +150,11 @@ class _MemoryStoryState extends State<MemoryStory> with SingleTickerProviderStat
                 children: [
                   Container(
                     padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 8, 8, 16),
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Colors.black54, Colors.transparent],
+                        colors: [Colors.black.withValues(alpha: 0.55), Colors.transparent],
                       ),
                     ),
                     child: Column(
@@ -182,6 +183,7 @@ class _MemoryStoryState extends State<MemoryStory> with SingleTickerProviderStat
                           children: [
                             IconButton(
                               icon: const Icon(Icons.close, color: Colors.white),
+                              tooltip: 'Close',
                               onPressed: () => Navigator.pop(context),
                             ),
                             Expanded(
@@ -190,9 +192,12 @@ class _MemoryStoryState extends State<MemoryStory> with SingleTickerProviderStat
                                 children: [
                                   Text(
                                     memoryTitle(memory),
-                                    style: const TextStyle(color: Colors.white, fontSize: 18, fontVariations: semibold),
+                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
                                   ),
-                                  Text(dayTitle(day), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                  Text(
+                                    dayTitle(day),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
+                                  ),
                                 ],
                               ),
                             ),

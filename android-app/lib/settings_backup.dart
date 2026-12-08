@@ -38,20 +38,6 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
-  Future<bool> _confirm(String title, String body, String ok) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(ok)),
-          ],
-        ),
-      ) ??
-      false;
-
   static String _when(String iso) {
     final d = DateTime.parse(iso).toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
@@ -59,7 +45,8 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _restore(Map e) async {
-    if (!await _confirm(
+    if (!await confirm(
+      context,
       'Restore this backup?',
       'Favourites, archive marks, albums, tags, people and faces, ratings, descriptions, locations and settings '
           'from ${_when(e['createdAt'])} are put back into your library. What you changed since may be overwritten. '
@@ -76,7 +63,15 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _delete(Map e) async {
-    if (!await _confirm('Delete this backup?', 'The backup file is removed from your PC.', 'Delete')) return;
+    if (!await confirm(
+      context,
+      'Delete this backup?',
+      'The backup file is removed from your PC.',
+      'Delete backup',
+      danger: true,
+    )) {
+      return;
+    }
     await _run('Deleting…', () async {
       await api.delete('/frames/exports/${Uri.encodeComponent(e['name'])}', {});
       return 'Backup deleted';

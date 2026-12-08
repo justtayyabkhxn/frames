@@ -38,21 +38,28 @@ void snack(BuildContext context, String text) {
 List<String> _ids(List<Asset> a) => [for (final x in a) x.id];
 String _n(List<Asset> a) => a.length == 1 ? '1 item' : '${a.length} items';
 
-Future<bool> confirm(BuildContext context, String title, String body, String ok) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(ok)),
-        ],
-      ),
-    ) ??
-    false;
+/// With `danger`, the action is error-coloured (it removes something).
+Future<bool> confirm(BuildContext context, String title, String body, String ok, {bool danger = false}) async {
+  final scheme = Theme.of(context).colorScheme;
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(
+              style: danger ? FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError) : null,
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(ok),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
 
-const _favorite = Act('Favourite', Icons.star_border, _setFavorite, on: _allFavorite, onIcon: Icons.star);
+const _favorite = Act('Favourite', Icons.favorite_border, _setFavorite, on: _allFavorite, onIcon: Icons.favorite);
 bool _allFavorite(List<Asset> a) => a.isNotEmpty && a.every((x) => x.favorite);
 Future<void> _setFavorite(BuildContext context, Timeline t, List<Asset> a) async {
   final fav = !_allFavorite(a);
@@ -81,6 +88,7 @@ Future<void> _toBin(BuildContext context, Timeline t, List<Asset> a) async {
     'Move ${_n(a)} to the Bin?',
     'They go to the Bin in Frames on your PC, where you can restore them.',
     'Move to Bin',
+    danger: true,
   )) {
     return;
   }
@@ -92,7 +100,13 @@ Future<void> _toBin(BuildContext context, Timeline t, List<Asset> a) async {
 
 const _deleteForever = Act('Delete forever', Icons.delete_forever_outlined, _purge);
 Future<void> _purge(BuildContext context, Timeline t, List<Asset> a) async {
-  if (!await confirm(context, 'Delete ${_n(a)} forever?', 'They are removed from your PC for good.', 'Delete')) {
+  if (!await confirm(
+    context,
+    'Delete ${_n(a)} forever?',
+    'They are removed from your PC for good.',
+    'Delete forever',
+    danger: true,
+  )) {
     return;
   }
   await Api.current!.delete('/assets', {'ids': _ids(a)});
@@ -136,6 +150,10 @@ Future<void> addToAlbum(BuildContext context, Timeline t, List<Asset> a) async {
       builder: (context, scroll) => ListView(
         controller: scroll,
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text('Add to album', style: Theme.of(context).textTheme.titleLarge),
+          ),
           ListTile(
             leading: const CircleAvatar(child: Icon(Icons.add)),
             title: const Text('New album'),

@@ -21,7 +21,7 @@ The QR code holds `http://<pc-ip>:7310/pair?key=<code>`, so a plain phone camera
 | Selection | Long-press a photo and slide across others to select them all (with haptics); tap more or tick a whole day; favourite, download, add to album, archive, move to the Bin; edit description, date (set or shift), location, add tags, refresh from file |
 | Viewer | Hero animation from the grid; swipe between photos; pinch and double-tap zoom; **swipe down to close**; tap to hide the controls (immersive); favourite, download, delete, info sheet (date, file, camera, place); menu: add to album, archive, edits, slideshow, Show in Photos (from albums, people, search, memories); motion photos play in place; videos play with a scrub bar |
 | Info sheet | Star rating, description, date and time zone, place (map picker with place search), tags (add/remove), albums it's in, faces (tap a person; long-press to move, new person, remove). Edits are written into the file on the PC |
-| Collections | Shortcuts: Favourites, Videos, Map, Folders, Tags, Archive, Bin. People (see all, rename), Places (see all), Albums (new, rename, delete: long-press) |
+| Collections | Shortcuts: Favourites, Recently added (by date added; needs a PC with the `orderBy=createdAt` timeline), Places, Videos, Tags, Folders, Archive, Bin; Map; Free up space. People (see all, rename), Albums (new, rename, delete: long-press) |
 | Map | Your photos on Frames' own offline map tiles, grouped into thumbnails that split as you zoom; tap a group to see its photos |
 | Folders | The library's folders on the PC: subfolders, then that folder's photos |
 | Archive / Bin | Unarchive; restore or delete forever; empty the Bin |
@@ -30,7 +30,7 @@ The QR code holds `http://<pc-ip>:7310/pair?key=<code>`, so a plain phone camera
 | Memories | Tap a card for a full-screen story: progress bars, auto-advance, tap left/right, hold to pause, swipe down to close |
 | Search filters | Photos/videos, favourites, date range, place, camera, lens, people, tags, rating, in an album / not in any; work with or without search text; description search mode; quick-jump chips to matching people, albums and places; result chips (years, people, places, tags) for smart search |
 | Albums | Description under the title (tap to edit); menu: rename, description, map of the album, oldest/newest first, delete; select photos to remove them or use one as the cover |
-| People | Favourites first (star on the person page); age from a birthday; "N possible matches" to review one face at a time (yes / no / skip); menu: name (offers to merge when the name is taken), birthday, cover face, merge, hide; Hidden people; select photos to move them to another or a new person, or use one as the profile picture |
+| People | Favourites first (heart on the person page); age from a birthday; "N possible matches" to review one face at a time (yes / no / skip); menu: name (offers to merge when the name is taken), birthday, cover face, merge, hide; Hidden people; select photos to move them to another or a new person, or use one as the profile picture |
 | Share | Android share sheet for one or many photos (originals are downloaded first) |
 | Settings | Library status with live scan/index progress, Rescan library, theme (system/light/dark), memories on/off, slideshow speed, disconnect; Library: usage and activity calendar, library jobs, backup and restore, face cleanup; memories and star ratings switches stored on the PC |
 | Videos | The original plays when the phone can decode it; otherwise Frames converts it on the PC (HLS) |
