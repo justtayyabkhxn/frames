@@ -35,11 +35,11 @@
       }
 
       html.dark {
-        background-color: #1b1a18;
+        background-color: #131314;
       }
 
       html.light {
-        background-color: #f3f1ed;
+        background-color: #ffffff;
       }
 
       body,
@@ -51,12 +51,6 @@
       @keyframes delayedVisibility {
         to {
           visibility: visible;
-        }
-      }
-
-      @keyframes loadspin {
-        100% {
-          transform: rotate(360deg);
         }
       }
 
@@ -72,9 +66,7 @@
         justify-content: center;
         overflow: hidden;
         visibility: hidden;
-        animation:
-          0s linear 0.3s forwards delayedVisibility,
-          loadspin 8s linear infinite;
+        animation: 0s linear 0.3s forwards delayedVisibility;
       }
     </style>
     <link rel="stylesheet" href="/custom.css" />

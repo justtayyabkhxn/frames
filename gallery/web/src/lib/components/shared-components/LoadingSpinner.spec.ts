@@ -3,55 +3,24 @@ import { render } from 'vitest-browser-svelte';
 import LoadingSpinner from './LoadingSpinner.svelte';
 
 describe('LoadingSpinner Component', () => {
-  it('should render animated spinner', async () => {
+  const spinner = (container: HTMLElement) => container.querySelector('[data-testid="loading-spinner"]');
+
+  it('is a labelled status for screen readers', async () => {
     const { container } = await render(LoadingSpinner);
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img).toBeDefined();
-    expect(img?.getAttribute('alt')).toBe('loading');
+    expect(spinner(container)?.getAttribute('role')).toBe('status');
+    expect(spinner(container)?.getAttribute('aria-label')).toBe('loading');
   });
 
-  it('should have role="status" for accessibility', async () => {
-    const { container } = await render(LoadingSpinner);
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img?.getAttribute('role')).toBe('status');
+  it('applies size classes, medium by default', async () => {
+    expect(spinner((await render(LoadingSpinner)).container)?.className).toContain('size-5');
+    expect(spinner((await render(LoadingSpinner, { props: { size: 'large' } })).container)?.className).toContain('size-6');
   });
 
-  it('should apply size classes', async () => {
-    const { container } = await render(LoadingSpinner, { props: { size: 'large' } });
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img?.className).toContain('h-6');
-  });
-
-  it('should support custom classes', async () => {
+  it('is a spinning ring, not the logo, and keeps custom classes', async () => {
     const { container } = await render(LoadingSpinner, { props: { class: 'custom-spinner' } });
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img?.className).toContain('custom-spinner');
-  });
-
-  it('should use default medium size', async () => {
-    const { container } = await render(LoadingSpinner);
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img?.className).toContain('h-5');
-  });
-
-  it('should animate so it reads as a loading indicator, not a static logo', async () => {
-    const { container } = await render(LoadingSpinner);
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img?.className).toContain('animate-spin');
-  });
-
-  it('should keep animating when a custom class is supplied', async () => {
-    const { container } = await render(LoadingSpinner, { props: { class: 'custom-spinner' } });
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    expect(img?.className).toContain('animate-spin');
-    expect(img?.className).toContain('custom-spinner');
-  });
-
-  it('should load gallery loader SVG', async () => {
-    const { container } = await render(LoadingSpinner);
-    const img = container.querySelector('[data-testid="loading-spinner"]');
-    // LoadingSpinner is theme-aware and swaps between gallery-loader.svg and
-    // gallery-loader-dark.svg based on @immich/ui theme. Assert the shared prefix.
-    expect(img?.getAttribute('src')).toMatch(/gallery-loader(-dark)?\.svg/);
+    const el = spinner(container);
+    expect(el?.tagName).toBe('SPAN');
+    expect(el?.className).toContain('animate-spin');
+    expect(el?.className).toContain('custom-spinner');
   });
 });

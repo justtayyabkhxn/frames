@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Theme, themeManager } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -8,24 +7,27 @@
   }
 
   const sizeClasses: Record<string, string> = {
-    tiny: 'h-3',
-    small: 'h-4',
-    medium: 'h-5',
-    large: 'h-6',
-    giant: 'h-12',
+    tiny: 'size-3 border',
+    small: 'size-4 border-2',
+    medium: 'size-5 border-2',
+    large: 'size-6 border-2',
+    giant: 'size-12 border-4',
   };
 
   let { size = 'medium', class: className }: Props = $props();
-
-  const src = $derived(themeManager.value === Theme.Light ? '/gallery-loader.svg' : '/gallery-loader-dark.svg');
 </script>
 
 <div>
-  <img
+  <span
     role="status"
-    class={['animate-spin', sizeClasses[size], className].filter(Boolean).join(' ')}
-    {src}
-    alt={$t('loading')}
+    aria-label={$t('loading')}
+    class={[
+      'inline-block animate-spin rounded-full border-primary border-t-transparent motion-reduce:animate-none',
+      sizeClasses[size],
+      className,
+    ]
+      .filter(Boolean)
+      .join(' ')}
     data-testid="loading-spinner"
-  />
+  ></span>
 </div>
