@@ -1,9 +1,15 @@
 <script lang="ts">
+  import Dropdown from '#lib/elements/Dropdown.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { PlacesGroupBy, placesViewSettings } from '#lib/stores/preferences.store.ts';
   import { collapseAllPlacesGroups, expandAllPlacesGroups } from '#lib/utils/places-utils.ts';
-  import { IconButton, Select } from '@immich/ui';
-  import { mdiUnfoldLessHorizontal, mdiUnfoldMoreHorizontal } from '@mdi/js';
+  import { IconButton } from '@immich/ui';
+  import {
+    mdiFolderArrowDownOutline,
+    mdiFolderRemoveOutline,
+    mdiUnfoldLessHorizontal,
+    mdiUnfoldMoreHorizontal,
+  } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { slide } from 'svelte/transition';
 
@@ -24,9 +30,17 @@
   <SearchBar placeholder={$t('search_places')} bind:name={searchQuery} showLoadingSpinner={false} />
 </div>
 
-<div title={$t('group_places_by')}>
-  <Select {options} bind:value={$placesViewSettings.groupBy} class="w-fit min-w-50" />
-</div>
+<Dropdown
+  title={$t('group_places_by')}
+  options={options.map((option) => option.value)}
+  selectedOption={$placesViewSettings.groupBy}
+  position="bottom-right"
+  onSelect={(value) => ($placesViewSettings.groupBy = value)}
+  render={(value) => ({
+    title: options.find((option) => option.value === value)?.label ?? '',
+    icon: value === PlacesGroupBy.None ? mdiFolderRemoveOutline : mdiFolderArrowDownOutline,
+  })}
+/>
 
 {#if $placesViewSettings.groupBy !== PlacesGroupBy.None}
   <span transition:slide={{ axis: 'x', duration: 250 }}>

@@ -523,13 +523,13 @@
 >
   {#if !usingMobileDevice}
     <div
-      class="pointer-events-none absolute inset-y-0 inset-e-1 w-1 rounded-full bg-gray-300 transition-transform duration-(--motion-quick) group-hover/scrubber:scale-x-200 dark:bg-gray-700"
+      class="pointer-events-none absolute inset-y-0 inset-e-1 w-1 rounded-full bg-gray-300 opacity-0 transition-[opacity,transform] duration-(--motion-quick) group-hover/scrubber:scale-x-200 group-hover/scrubber:opacity-100 group-focus-visible/scrubber:opacity-100 dark:bg-gray-700"
     ></div>
   {/if}
   {#if !usingMobileDevice && hoverLabel && (isHover || isDragging)}
     <div
       id="time-label"
-      class="pointer-events-none absolute inset-e-4 z-1 w-fit max-w-64 -translate-y-1/2 truncate rounded-full bg-light px-3 py-1 text-sm font-medium text-dark tabular-nums shadow-md dark:bg-subtle"
+      class="pointer-events-none absolute inset-e-4 z-1 w-fit max-w-64 -translate-y-1/2 truncate rounded-full bg-(--gallery-surface-raised) px-4 py-2 text-sm font-medium text-dark tabular-nums shadow-md dark:bg-gray-800"
       style:top="{hoverY + 2}px"
     >
       {hoverLabel}
@@ -591,12 +591,16 @@
     >
       {#if !usingMobileDevice}
         {#if segment.hasLabel}
-          <div class="absolute inset-e-5 bottom-0 text-xs font-medium tracking-[0.02em] text-muted tabular-nums">
+          <div
+            class="absolute inset-e-5 bottom-0 text-xs font-medium tracking-[0.02em] text-muted tabular-nums opacity-0 transition-opacity duration-(--motion-quick) group-hover/scrubber:opacity-100 group-focus-visible/scrubber:opacity-100"
+          >
             {segment.year}
           </div>
         {/if}
         {#if segment.hasDot}
-          <div class="absolute inset-e-3 bottom-0 size-1 rounded-full bg-gray-300 dark:bg-gray-600"></div>
+          <div
+            class="absolute inset-e-3 bottom-0 size-1 rounded-full bg-gray-300 opacity-0 transition-opacity duration-(--motion-quick) group-hover/scrubber:opacity-100 dark:bg-gray-600"
+          ></div>
         {/if}
       {/if}
     </div>

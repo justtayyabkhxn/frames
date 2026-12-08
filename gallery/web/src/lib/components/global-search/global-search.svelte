@@ -664,7 +664,7 @@
     >
       <div
         data-testid="cmdk-input-trigger"
-        class="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full bg-subtle ps-4 pe-2 text-left text-[15px] transition-[background-color,box-shadow] duration-150 focus-within:bg-light focus-within:ring-2 focus-within:ring-primary-600 not-focus-within:hover:bg-(--gallery-surface-container-high)"
+        class="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full bg-subtle ps-4 pe-2 text-left text-base transition-[background-color,box-shadow] duration-(--motion-quick) ease-(--ease-standard) focus-within:bg-(--gallery-surface-raised) focus-within:shadow-md not-focus-within:hover:bg-(--gallery-surface-container-high)"
       >
         <span class="flex shrink-0 items-center text-muted">
           <Icon icon={mdiMagnify} size="24" aria-hidden />
@@ -672,7 +672,7 @@
         <Command.Input
           bind:value={inputValue}
           aria-label={$t('cmdk_placeholder')}
-          placeholder={$t('cmdk_placeholder')}
+          placeholder={$t('search_your_photos')}
           maxlength={256}
           onfocus={openDropdown}
           onpointerdown={openModalOnTouch}
@@ -699,7 +699,7 @@
           smartUnavailable={!manager.mlHealthy}
         />
         {#if !mediaQueryManager.pointerCoarse}
-          <kbd class="hidden shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-xs text-muted sm:inline-block">
+          <kbd class="hidden shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-xs text-muted 2xl:inline-block">
             {hotkeyLabel}
           </kbd>
         {/if}

@@ -79,17 +79,17 @@
 
 {#snippet header(title: string, href: string)}
   <div class="mb-3 flex items-center justify-between gap-4">
-    <h2 class="text-2xl font-semibold text-dark">{title}</h2>
+    <h2 class="text-[1.375rem] leading-7 font-normal text-dark">{title}</h2>
     <a
       {href}
-      class="-me-3 rounded-full px-3 py-2 text-sm font-medium text-primary transition-colors duration-100 hover:bg-subtle"
+      class="-me-3 rounded-full px-3 py-2 text-sm font-medium text-primary transition-colors duration-100 hover:bg-(--gallery-hover)"
       draggable="false">{$t('view_all')}</a
     >
   </div>
 {/snippet}
 
 <UserPageLayout title={data.meta.title}>
-  <div class="flex flex-col gap-8 pt-2 pb-8">
+  <div class="flex flex-col gap-8 px-2 pt-2 pb-8">
     {#if hasPeople}
       <section>
         {@render header($t('people'), Route.people())}
@@ -101,7 +101,7 @@
                   <ImageThumbnail circle url={getPersonThumbnail(person)} altText={person.name} widthStyle="100%" />
                   <PersonIndicator {person} />
                 </div>
-                <p class="mt-2 truncate text-[15px] font-semibold {person.name ? 'text-dark' : 'text-muted'}">
+                <p class="mt-2 truncate text-sm font-medium {person.name ? 'text-dark' : 'text-muted'}">
                   {person.name || $t('add_a_name')}
                 </p>
               </a>
@@ -118,20 +118,20 @@
           {#snippet children({ itemCount })}
             {#each places.slice(0, itemCount) as item (item.data.id)}
               <a
-                class="group rounded-lg"
+                class="group rounded-2xl"
                 href={Route.photos({ city: item.value, country: item.data.exifInfo?.country ?? undefined })}
                 draggable="false"
               >
-                <div class="overflow-hidden rounded-lg bg-subtle">
+                <div class="overflow-hidden rounded-2xl bg-subtle">
                   <img
                     src={getAssetMediaUrl({ id: item.data.id, size: AssetMediaSize.Thumbnail })}
                     alt={item.value}
-                    class="aspect-square w-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none"
+                    class="aspect-square w-full object-cover"
                   />
                 </div>
-                <p class="mt-2 truncate text-[15px] font-semibold text-dark capitalize">{item.value}</p>
+                <p class="mt-2 truncate text-sm font-medium text-dark capitalize">{item.value}</p>
                 {#if item.data.exifInfo?.country}
-                  <p class="truncate text-[13px] text-muted">{item.data.exifInfo.country}</p>
+                  <p class="truncate text-xs text-muted">{item.data.exifInfo.country}</p>
                 {/if}
               </a>
             {/each}

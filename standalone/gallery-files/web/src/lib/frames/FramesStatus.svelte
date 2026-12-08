@@ -103,7 +103,7 @@
     transition:fade={{ duration: 150 }}
     role="status"
     aria-live="polite"
-    class="flex h-10 max-w-[min(34rem,60vw)] items-center gap-3 overflow-hidden rounded-full bg-subtle ps-3 pe-1.5 text-sm font-medium text-dark tabular-nums"
+    class="flex h-9 max-w-[min(28rem,50vw)] items-center gap-3 overflow-hidden rounded-full bg-subtle ps-2.5 pe-1 text-[13px] font-medium text-dark tabular-nums"
   >
     {#each items as item, i (item.text)}
       {#if i > 0}<span class="h-5 w-px shrink-0 bg-(--gallery-outline)/40"></span>{/if}
@@ -142,7 +142,7 @@
           />
         {/if}
         <span class="hidden truncate lg:inline">{item.text}</span>
-        {#if item.detail}<span class="truncate font-normal text-muted" class:text-danger={item.error}
+        {#if item.detail}<span class="hidden truncate font-normal text-muted 2xl:inline" class:text-danger={item.error}
             >{item.detail}</span
           >{/if}
       </span>

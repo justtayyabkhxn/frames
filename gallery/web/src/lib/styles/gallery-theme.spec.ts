@@ -75,7 +75,7 @@ describe('L3 typography', () => {
   });
 });
 
-describe('Mat board contrast (spec table)', () => {
+describe('Google Photos direction contrast (spec table)', () => {
   const t = readThemeTokens(css);
   const pairs: Array<[string, string, string, number]> = [
     ['on-surface / chrome', '--immich-ui-dark', '--gallery-chrome', 4.5],
@@ -98,24 +98,17 @@ describe('Mat board contrast (spec table)', () => {
   }
 });
 
-describe('content panel chrome gutter', () => {
-  const panelRule = (prefix: string) =>
-    css.match(new RegExp(String.raw`${prefix}main:has\(> div\.absolute\.overflow-y-auto\)\s*\{[\s\S]*?\n\}`));
+describe('one-surface shell', () => {
+  const t = readThemeTokens(css);
 
-  it('omits the inline-start gutter while a sidebar is rendered', () => {
-    // Desktop intent: the chrome-tinted sidebar IS the panel's left boundary, so a gutter there
-    // would widen the chrome band past the sidebar itself and de-centre the rail's icons.
-    const rule = panelRule(String.raw`\n`);
-    expect(rule, 'content panel rule present').not.toBeNull();
-    expect(rule![0]).toMatch(/margin-inline:\s*0\s+8px/);
+  it('paints the chrome the same colour as the page in both modes', () => {
+    expect(t.light['--gallery-chrome']).toBe(t.light['--immich-ui-light']);
+    expect(t.dark['--gallery-chrome']).toBe(t.dark['--immich-ui-light']);
   });
 
-  it('restores the inline-start gutter when the sidebar column is collapsed', () => {
-    // Below 850px `sidebarModeStore.layout` is 'overlay', so UserPageLayout renders
-    // --sidebar-width: 0px / data-sidebar-width="0" and no sidebar is left to stand in for the
-    // gutter — the panel butts against the window edge with its left corners squared off.
-    const rule = panelRule(String.raw`\[data-sidebar-width=['"]0['"]\]\s*`);
-    expect(rule, 'collapsed-sidebar panel rule present').not.toBeNull();
-    expect(rule![0]).toMatch(/margin-inline-start:\s*8px/);
+  it('no longer rounds or gutters the content column', () => {
+    const rule = css.match(/\nmain:has\(> div\.absolute\.overflow-y-auto\)\s*\{[\s\S]*?\n\}/);
+    expect(rule, 'content column rule present').not.toBeNull();
+    expect(rule![0]).not.toMatch(/border-radius|margin/);
   });
 });

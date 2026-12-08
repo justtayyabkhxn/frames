@@ -9,13 +9,14 @@
   import FramesStatus from '#lib/frames/FramesStatus.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
+  import { pageFilterManager } from '#lib/managers/page-filter-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { getGlobalActions } from '#lib/services/app.service.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { sidebarModeStore } from '#lib/stores/sidebar-mode.svelte.ts';
   import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
   import { ActionButton, IconButton } from '@immich/ui';
-  import { mdiCogOutline, mdiMagnify, mdiMenu, mdiWrenchOutline } from '@mdi/js';
+  import { mdiCogOutline, mdiMagnify, mdiMenu, mdiTune, mdiWrenchOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import ThemeButton from '../ThemeButton.svelte';
@@ -84,6 +85,30 @@
 
 <svelte:window bind:innerWidth />
 
+{#snippet filterButton(cls: string)}
+  {#if pageFilterManager.toggle}
+    <div class="relative shrink-0 {cls}">
+      <IconButton
+        color="secondary"
+        shape="round"
+        variant="ghost"
+        size="large"
+        icon={mdiTune}
+        onclick={() => pageFilterManager.toggle?.()}
+        aria-label={$t('filters')}
+        title={$t('filters')}
+        aria-pressed={pageFilterManager.open}
+        data-testid="navbar-filter-toggle"
+        class={pageFilterManager.open ? 'bg-primary-100 text-primary-950 hover:bg-primary-100' : ''}
+      />
+      {#if pageFilterManager.active}
+        <span class="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-primary ring-2 ring-light"
+        ></span>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
 <nav id="dashboard-navbar" class="h-(--navbar-height) w-dvw text-sm max-md:h-(--navbar-height-md)">
   <SkipLink text={$t('skip_to_content')} />
   <div
@@ -148,14 +173,16 @@
         admin shells at any given width, which a layout-derived condition would not: admin passes
         no `railAware` and would resolve it against 850px instead.
       -->
-      <div data-testid="navbar-search-trigger" class="mx-auto hidden w-full max-w-180 flex-1 tall:ps-0 xl:block">
-        <GlobalSearchInputTrigger />
+      <div data-testid="navbar-search-trigger" class="hidden w-full max-w-180 flex-1 items-center gap-1 xl:flex">
+        <div class="min-w-0 flex-1"><GlobalSearchInputTrigger /></div>
+        {@render filterButton('')}
       </div>
 
       <!-- `w-full` until the trigger reappears, or `justify-between` would leave this row parked
            against the logo with a stretch of empty bar after it. -->
       <section class="flex w-full place-items-center justify-end gap-1 md:gap-2 xl:w-auto">
         <FramesStatus />
+        {@render filterButton('xl:hidden')}
         <IconButton
           color="secondary"
           shape="round"
@@ -191,6 +218,7 @@
             size="medium"
             icon={mdiWrenchOutline}
             aria-label={$t('administration')}
+            class="max-md:hidden"
             aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}
           />
         {/if}

@@ -2,13 +2,15 @@ import { AssetTypeEnum } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
 import { browser } from '$app/env';
 
-const COLLAPSED_KEY = 'gallery-filter-collapsed';
+// Renamed from 'gallery-filter-collapsed' when the timeline and map panels became closed by
+// default, so the value every earlier install saved on mount (false) does not keep them open.
+const COLLAPSED_KEY = 'frames-filter-collapsed';
 
 /**
 Load the persisted filter-panel collapsed preference. Shared by the panel itself and the header
 filter button (external toggle), so a page can initialise its bound `collapsed` state to match.
 */
-export function loadFilterCollapsed(): boolean {
+export function loadFilterCollapsed(fallback = false): boolean {
   if (browser) {
     try {
       const raw = localStorage.getItem(COLLAPSED_KEY);
@@ -19,7 +21,7 @@ export function loadFilterCollapsed(): boolean {
       /* corrupted — fall through */
     }
   }
-  return false;
+  return fallback;
 }
 
 /** Persist the filter-panel collapsed preference. */

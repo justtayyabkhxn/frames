@@ -102,7 +102,7 @@
      under weekdays, in the open month too. Cells keep out of the site-wide press/hover scale (data-no-press): hover brightens them
      and rings them instead, since the scale fought their own and left smeared traces. -->
 <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-  <Text fontWeight="semi-bold">{$t('cleanup_your_year')}</Text>
+  <Text size="large">{$t('cleanup_your_year')}</Text>
   <Text size="tiny" color="muted">{$t('cleanup_your_year_hint')}</Text>
 </div>
 {#snippet cell(monthDay: number, large: boolean)}

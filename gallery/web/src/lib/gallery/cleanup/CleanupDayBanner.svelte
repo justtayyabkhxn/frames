@@ -100,7 +100,7 @@
   </div>
 {:else}
   <section
-    class="grid items-center gap-5 overflow-hidden rounded-3xl border bg-linear-to-br from-primary/15 via-primary/5 to-transparent p-4 md:grid-cols-[1.1fr_1fr] md:p-5"
+    class="grid items-center gap-5 overflow-hidden rounded-3xl bg-subtle p-4 md:grid-cols-[1.1fr_1fr] md:p-5"
     data-testid="cleanup-day-banner"
     data-pinned="false"
   >
@@ -124,7 +124,7 @@
             <div class="grid place-items-center rounded-xl bg-subtle font-semibold tabular-nums">+{more}</div>
           {/if}
           {#if shown.length === 0}
-            <div class="col-span-3 row-span-2 rounded-2xl bg-subtle"></div>
+            <div class="col-span-3 row-span-2 rounded-2xl bg-light"></div>
           {/if}
         {/key}
       </div>
@@ -138,9 +138,9 @@
       </p>
       {#if peek}
         {#if isEmpty}
-          <p class="my-2 text-2xl font-bold tracking-tight">{$t('cleanup_banner_empty')}</p>
+          <p class="my-2 text-2xl font-normal">{$t('cleanup_banner_empty')}</p>
         {:else}
-          <p class="my-1.5 text-3xl font-bold tracking-tight tabular-nums">{countsLabel}</p>
+          <p class="my-1.5 text-3xl font-normal tabular-nums">{countsLabel}</p>
           <p class="mb-4 text-sm text-muted" data-testid="cleanup-banner-detail">
             {#if reviewed}
               {$t('cleanup_banner_reviewed')}

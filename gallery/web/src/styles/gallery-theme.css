@@ -1,6 +1,7 @@
 /* web/src/styles/gallery-theme.css
- * Frames theme ("Mat board"): warm paper chrome, photos as the only saturated thing, one
- * indigo-violet accent for state. See docs/superpowers/specs/2026-12-08-frames-redesign.md.
+ * Frames theme ("Google Photos direction", Material 3): one white (or near-black) page, no chrome
+ * band or content card, photos as the hero, blue only for state. See the "Google Photos direction"
+ * section of docs/superpowers/specs/2026-12-08-frames-redesign.md.
  * Imported by app.css AFTER the @immich/ui theme so these overrides win the cascade.
  * Token VALUE overrides are unlayered (beat @immich/ui's @layer base); Tailwind
  * palette/radius/font/shadow live in @theme. theme-tokens.ts parses the first
@@ -13,124 +14,125 @@
 :root,
 .light {
   --gallery-theme: light;
-  --immich-ui-primary-50: #f1f0ff;
-  --immich-ui-primary-100: #e4e1ff; /* primary-container */
-  --immich-ui-primary-200: #c9c4ff;
-  --immich-ui-primary-300: #a8a2f7;
-  --immich-ui-primary-400: #7f78e6;
-  --immich-ui-primary-500: #4a44c6; /* primary: button fill */
-  --immich-ui-primary-600: #3f39b4; /* focus ring, links */
-  --immich-ui-primary-700: #342ea0;
-  --immich-ui-primary-800: #29248a;
-  --immich-ui-primary-900: #1f1a72;
-  --immich-ui-primary-950: #1a1466; /* on-primary-container */
+  --immich-ui-primary-50: #ecf3fe;
+  --immich-ui-primary-100: #d3e3fd; /* primary-container: active nav pill, selected tile */
+  --immich-ui-primary-200: #a8c7fa;
+  --immich-ui-primary-300: #7cacf8;
+  --immich-ui-primary-400: #4c8df6;
+  --immich-ui-primary-500: #0b57d0; /* primary */
+  --immich-ui-primary-600: #0b57d0; /* focus ring, links */
+  --immich-ui-primary-700: #0842a0;
+  --immich-ui-primary-800: #062e6f;
+  --immich-ui-primary-900: #041e49;
+  --immich-ui-primary-950: #041e49; /* on-primary-container */
   --immich-ui-danger-500: #b3261e;
-  --immich-ui-light: #fdfcfa; /* surface: content panel, dialogs */
-  --immich-ui-dark: #1c1b19; /* on-surface */
-  --immich-ui-muted: #57534d; /* on-surface-variant */
-  --immich-ui-gray: #eae7e2; /* surface-container: hover, inputs, cards */
-  --immich-ui-default-border: #d9d4cd; /* outline-variant */
-  --gallery-chrome: #f3f1ed;
-  --gallery-outline: #8a847c;
-  --gallery-surface-container-high: #d9d4cd;
-  --gallery-success: #1e6b3a;
+  --immich-ui-light: #ffffff; /* surface: the page */
+  --immich-ui-dark: #1f1f1f; /* on-surface */
+  --immich-ui-muted: #444746; /* on-surface-variant, icons */
+  --immich-ui-gray: #e9eef6; /* surface-container: search field, inputs, cards */
+  --immich-ui-default-border: #c4c7c5; /* outline-variant */
+  --gallery-chrome: #ffffff; /* same as the page: no chrome band */
+  --gallery-surface-raised: #ffffff; /* menus, dialogs, selection bar */
+  --gallery-hover: rgb(31 31 31 / 0.08);
+  --gallery-outline: #747775;
+  --gallery-surface-container-high: #dde3ea;
+  --gallery-success: #146c2e;
   --gallery-warning: #8a5300;
-  --gallery-float-1: 0 2px 6px rgb(28 27 25 / 0.12), 0 1px 2px rgb(28 27 25 / 0.08);
-  --gallery-float-2: 0 12px 32px rgb(28 27 25 / 0.18);
-  --immich-primary: 74 68 198;
-  --immich-dark-primary: 195 192 255;
-  --immich-bg: 243 241 237;
-  --immich-fg: 28 27 25;
-  --immich-dark-bg: 18 17 16;
-  --immich-dark-fg: 236 233 228;
-  --immich-dark-gray: 42 40 37;
+  --gallery-float-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --gallery-float-2: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
+  --immich-primary: 11 87 208;
+  --immich-dark-primary: 168 199 250;
+  --immich-bg: 255 255 255;
+  --immich-fg: 31 31 31;
+  --immich-dark-bg: 19 19 20;
+  --immich-dark-fg: 227 227 227;
+  --immich-dark-gray: 40 42 44;
 }
 
 .dark {
   --gallery-theme: dark;
-  --immich-ui-primary-950: #f7f6ff;
-  --immich-ui-primary-900: #eeedff;
-  --immich-ui-primary-800: #e4e1ff;
-  --immich-ui-primary-700: #dad8ff;
-  --immich-ui-primary-600: #cfccff;
-  --immich-ui-primary-500: #c3c0ff;
-  --immich-ui-primary-400: #9e98f5;
-  --immich-ui-primary-300: #7a73e3;
-  --immich-ui-primary-200: #5650d4;
-  --immich-ui-primary-100: #3a34b0;
-  --immich-ui-primary-50: #1a1466;
+  --immich-ui-primary-950: #c2e7ff;
+  --immich-ui-primary-900: #d3e3fd;
+  --immich-ui-primary-800: #c6dafc;
+  --immich-ui-primary-700: #b6d0fb;
+  --immich-ui-primary-600: #a8c7fa;
+  --immich-ui-primary-500: #a8c7fa;
+  --immich-ui-primary-400: #7cacf8;
+  --immich-ui-primary-300: #4c8df6;
+  --immich-ui-primary-200: #0b57d0;
+  --immich-ui-primary-100: #004a77;
+  --immich-ui-primary-50: #041e49;
   --immich-ui-danger-500: #f2b8b5;
-  --immich-ui-light: #121110;
-  --immich-ui-dark: #ece9e4;
-  --immich-ui-muted: #b4aea6;
-  --immich-ui-gray: #22201e;
-  --immich-ui-default-border: #3a3733;
-  --gallery-chrome: #1b1a18;
-  --gallery-outline: #8f8981;
-  --gallery-surface-container-high: #2a2825;
-  --gallery-success: #8fd6a3;
+  --immich-ui-light: #131314;
+  --immich-ui-dark: #e3e3e3;
+  --immich-ui-muted: #c4c7c5;
+  --immich-ui-gray: #282a2c;
+  --immich-ui-default-border: #444746;
+  --gallery-chrome: #131314;
+  --gallery-surface-raised: #1e1f20;
+  --gallery-hover: rgb(227 227 227 / 0.08);
+  --gallery-outline: #8e918f;
+  --gallery-surface-container-high: #333537;
+  --gallery-success: #6dd58c;
   --gallery-warning: #f5c16c;
 }
 
 @theme {
-  /* warm gray ramp; neutral follows it so @immich/ui's light-* / dark-* ramps warm up too */
-  --color-gray-50: #faf9f7;
-  --color-gray-100: #f3f1ed;
-  --color-gray-200: #eae7e2;
-  --color-gray-300: #d9d4cd;
-  --color-gray-400: #b5afa7;
-  --color-gray-500: #8f8981;
-  --color-gray-600: #57534d;
-  --color-gray-700: #3a3733;
-  --color-gray-800: #2a2825;
-  --color-gray-900: #1b1a18;
-  --color-gray-950: #121110;
-  --color-neutral-50: #faf9f7;
-  --color-neutral-100: #f3f1ed;
-  --color-neutral-200: #eae7e2;
-  --color-neutral-300: #d9d4cd;
-  --color-neutral-400: #b5afa7;
-  --color-neutral-500: #8f8981;
-  --color-neutral-600: #57534d;
-  --color-neutral-700: #3a3733;
-  --color-neutral-800: #2a2825;
-  --color-neutral-900: #1b1a18;
-  --color-neutral-950: #121110;
+  /* Material neutral ramp; neutral follows it so @immich/ui's light-* / dark-* ramps match */
+  --color-gray-50: #f8fafd;
+  --color-gray-100: #f0f4f9;
+  --color-gray-200: #e9eef6;
+  --color-gray-300: #dde3ea;
+  --color-gray-400: #c4c7c5;
+  --color-gray-500: #8e918f;
+  --color-gray-600: #5e5e5e;
+  --color-gray-700: #444746;
+  --color-gray-800: #282a2c;
+  --color-gray-900: #1e1f20;
+  --color-gray-950: #131314;
+  --color-neutral-50: #f8fafd;
+  --color-neutral-100: #f0f4f9;
+  --color-neutral-200: #e9eef6;
+  --color-neutral-300: #dde3ea;
+  --color-neutral-400: #c4c7c5;
+  --color-neutral-500: #8e918f;
+  --color-neutral-600: #5e5e5e;
+  --color-neutral-700: #444746;
+  --color-neutral-800: #282a2c;
+  --color-neutral-900: #1e1f20;
+  --color-neutral-950: #131314;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
   --radius-xl: 16px;
-  --radius-2xl: 24px;
+  --radius-2xl: 28px;
   --radius-3xl: 28px;
 
-  --shadow-sm: 0 1px 2px rgb(28 27 25 / 0.06);
-  --shadow-md: 0 2px 6px rgb(28 27 25 / 0.12), 0 1px 2px rgb(28 27 25 / 0.08);
-  --shadow-lg: 0 12px 32px rgb(28 27 25 / 0.18);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+  --shadow-lg: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
 
   --font-sans: 'Parkinsans', ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-sans);
   --font-mono: 'GoogleSansCode', ui-monospace, monospace;
 
-  /* type scale (px = Android sp): display, headline, title-lg, title */
-  --text-4xl: 2.25rem;
-  --text-4xl--line-height: 2.75rem;
-  --text-4xl--letter-spacing: -0.02em;
+  /* Material 3 type scale: headline-large, headline-medium, headline-small/title-large, title-medium */
+  --text-4xl: 2rem;
+  --text-4xl--line-height: 2.5rem;
   --text-3xl: 1.75rem;
   --text-3xl--line-height: 2.25rem;
-  --text-3xl--letter-spacing: -0.015em;
   --text-2xl: 1.375rem;
   --text-2xl--line-height: 1.75rem;
-  --text-2xl--letter-spacing: -0.01em;
-  --text-lg: 1.125rem;
+  --text-lg: 1rem;
   --text-lg--line-height: 1.5rem;
 }
 
-/* Light-mode readability: mid grays carry secondary text on light surfaces. Dark mode pairs those
+/* Light-mode readability: mid grays carry secondary text on white. Dark mode pairs those
  * utilities with dark:text-gray-300/500 and keeps the ramp. */
 :root:not(.dark) {
-  --color-gray-400: #6f6a63;
-  --color-gray-500: #57534d;
+  --color-gray-400: #747775;
+  --color-gray-500: #444746;
 }
 
 @layer base {
@@ -150,23 +152,12 @@
   }
 }
 
-/* Two-tone chrome + rounded content panel:
- * - the page (body) takes the chrome tint; the navbar + sidebar match it
- * - the timeline (<main>) is the distinct surface, a rounded floating panel
- *   with an 8px chrome gutter. Light = white content on gray chrome;
- *   dark = darker content on lighter chrome (elevation flips per mode).
- * Couples to upstream ids #dashboard-navbar / #sidebar and the <main> content
- * column — if upstream restructures these, the styling degrades, not breaks.
- * Unlayered so it beats the sidebar's `bg-light` utility. */
-/* The pre-hydration boot screen (app.html's #stencil loader) hard-codes the
- * html background to black/white for FOUC prevention. Once this theme loads,
- * the chrome-tinted <body> paints only a band around the centered loader — the
- * stencil's tall top/bottom margins collapse the body box down to a strip — so
- * the loader ends up sitting on a chrome strip floating over the black html.
- * Paint the html root with the same chrome so the boot backdrop is seamless and
- * matches the running app's page tint (html shows otherwise only on overscroll).
- * :root.dark / :root:not(.dark) (specificity 0,2,0) outranks app.html's inline
- * html.dark / html.light (0,1,1); the matched class also resolves the var. */
+/* One-surface shell: page, navbar and sidebar all paint the page colour; there is no content
+ * card. Couples to upstream ids #dashboard-navbar / #sidebar and the <main> content column; if
+ * upstream restructures these, the styling degrades, not breaks. Unlayered so it beats the
+ * sidebar's `bg-light` utility.
+ * The root is painted too (outranks app.html's inline html.dark / html.light), so the boot
+ * screen and overscroll match the running app. */
 :root.dark,
 :root:not(.dark) {
   background-color: var(--gallery-chrome);
@@ -174,89 +165,66 @@
 body {
   background-color: var(--gallery-chrome);
 }
-/* The sidebar shell paints its surface on an inner scroll panel that is absolutely
- * positioned over the <nav>, so recoloring the nav alone leaves the user looking at the
- * panel's own `bg-light` — the darker *content* surface, not the chrome. Both are listed:
- * the nav still shows through during the rail's width transition. Panel identified by its
- * scroll-container class signature, as the <main> rule below does. */
 #dashboard-navbar,
 #sidebar,
 #sidebar > div.absolute.overflow-y-auto {
   background-color: var(--gallery-chrome);
 }
-/* Reserve the scrollbar gutter so expanding Spaces/Albums (which overflows the sidebar and shows the
- * thin scrollbar) doesn't shrink the pill width and shift the side margins. A gutter only applies to
- * a scroll container, so it has to name whichever element scrolls: /tags and /folders opt out of the
- * rail and scroll the <nav> itself. Doubles as the inline-end breathing room opposite `ps-2` —
- * without it the tree rows run flush to the edge.
- *
- * The rail shell's inner scroll panel deliberately does NOT get a gutter. Its pills are inset by
- * their own symmetric margins, and a gutter would stack on top of the end margin only, so the pill
- * would sit 12px from the start edge and 12px + a scrollbar from the end — the lopsided look this
- * inset exists to fix, and worse on platforms with classic scrollbars. Without it the scrollbar
- * simply narrows the panel's content box, so the pill keeps 12px from whichever edge it meets, the
- * scrollbar's or the panel's. That is what Google Photos does, and it cannot shift the rail's
- * start-anchored icons either, since a scrollbar only ever takes width from the end. */
+/* Reserve the scrollbar gutter on the tree pages (/tags, /folders), whose <nav> itself scrolls,
+ * so expanding a sub-tree doesn't shift the rows. The rail's inner panel has symmetric pill
+ * margins and deliberately gets none. */
 #sidebar {
   scrollbar-gutter: stable;
 }
-/* The Spaces/Albums expand-collapse caret is an absolute sibling of the pill link — it shouldn't carry
- * its own hover background. Kill it, and instead highlight the parent item's pill when the caret is
- * hovered, so the caret and label share a single hover state. */
+/* The Albums expand caret is an absolute sibling of the pill link: it shares the pill's hover. */
 #sidebar div.relative > button.absolute:hover {
   background-color: transparent;
 }
 #sidebar div.relative:has(> button.absolute:hover) > a[data-active='false'] {
-  background-color: var(--color-subtle);
+  background-color: var(--gallery-hover);
 }
-/* Drop the navbar's bottom divider — the chrome/content two-tone already
- * separates it (targets the navbar's inner grid row that carries `border-b`). */
 #dashboard-navbar > div {
   border-bottom-width: 0;
 }
 
-/* The rounded content panel. Scoped to the user-page-layout <main> via its
- * direct-child scroll container (absolute + overflow-y-auto) so it does NOT hit
- * the app's other <main> elements (asset viewer, shared-link pages, workflow
- * editor), which are full-bleed and must not be clipped/rounded/gutter'd. */
+/* The top bar is flat until content scrolls under it, then it gets a soft shadow. Pure CSS: the
+ * timeline scroller (#asset-grid) and the page scroller publish a named scroll timeline that
+ * body hoists, and the navbar animates its shadow over the first 24px of scroll. Browsers
+ * without scroll-driven animations just keep the flat bar. */
+body {
+  timeline-scope: --frames-page-scroll;
+}
+main:has(> div.absolute.overflow-y-auto) > div.absolute.overflow-y-auto:not(:has(#asset-grid)),
+#asset-grid {
+  scroll-timeline: --frames-page-scroll block;
+}
+@keyframes frames-navbar-lift {
+  from {
+    box-shadow: 0 0 0 transparent;
+  }
+  to {
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.12),
+      0 2px 6px 2px rgb(0 0 0 / 0.08);
+  }
+}
+@supports (animation-timeline: scroll()) {
+  #dashboard-navbar {
+    position: relative;
+    z-index: 20;
+    animation: frames-navbar-lift linear both;
+    animation-timeline: --frames-page-scroll;
+    animation-range: 0 24px;
+  }
+}
+
+/* The content column: no card, no radius, no gutter. */
 main:has(> div.absolute.overflow-y-auto) {
   background-color: var(--immich-ui-light);
-  border-radius: 16px;
-  overflow: clip;
-  /* Chrome gutter so the rounded corners read as a floating panel - but none at the inline
-   * start, where the sidebar already provides the boundary, and none at the top, where the
-   * navbar does. A start gutter widened the chrome band beyond the sidebar itself, so the
-   * rail's icons, centred in their 5rem column, sat left of centre in the grey the user
-   * actually sees. A top gutter did the same to the navbar: it paints the same chrome, so the
-   * two read as one band and the search field ended up 4px from the top of it and 12px from
-   * the bottom. --navbar-height carries the 8px instead, and UserPageLayout adds it to the
-   * ControlAppBar reserve on the pages that hide the navbar - so the panel's own top edge is
-   * unmoved either way, only the field inside the navbar shifts down onto the band's centre. */
-  margin-block: 0 8px;
-  margin-inline: 0 8px;
 }
-/* ...but the start gutter is only safe to omit while a sidebar is actually rendered. Below
- * 850px `sidebarModeStore.layout` is 'overlay', so UserPageLayout collapses the grid's first
- * column to --sidebar-width: 0px and the boundary the rule above relies on is simply not
- * there: the panel butts against the window edge, its left rounded corners squared off
- * against it while the other three sides keep their chrome band. Restore the gutter for
- * exactly that case, keyed on the same data-sidebar-width the layout already exposes (and
- * user-page-layout.spec.ts already asserts) rather than a second copy of the 850px query -
- * '0' means "no sidebar column", which is the condition that actually matters here. The
- * rail and expanded layouts are untouched, so the chrome band stays the width of the
- * sidebar itself and the rail's icons stay centred. */
-[data-sidebar-width='0'] main:has(> div.absolute.overflow-y-auto) {
-  margin-inline-start: 8px;
-}
-/* A rail and the panel meet on one straight line. */
-[data-sidebar-width='rail'] main:has(> div.absolute.overflow-y-auto) {
-  border-start-start-radius: 0;
-}
-/* Inset ONLY the page header row (title + actions: Albums, Settings, …) so it
- * clears the panel's rounded corners. Keyed on the stable page-header-title-row
- * testid; the timeline/content keeps its tighter gutter untouched. */
+/* Page header row (Albums, Settings, …) sits on the same 16px inset as the timeline. */
 main > div:has([data-testid='page-header-title-row']) {
-  padding-inline: 1.5rem;
+  padding-inline: 1rem;
 }
 
 /* Temporal filter (From/To inputs + year/month chips): the generous global
@@ -273,6 +241,9 @@ main > div:has([data-testid='page-header-title-row']) {
 
 /* Filter panel scrollbar — keep it subtle: thin, transparent track, a faint
  * thumb that firms up only on hover. Adapts to light/dark via --immich-ui-muted. */
+[data-testid='discovery-panel'] .immich-form-input:not(:focus-within) {
+  box-shadow: none;
+}
 [data-testid='discovery-panel'] {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--immich-ui-muted) 25%, transparent) transparent;
@@ -296,21 +267,15 @@ main > div:has([data-testid='page-header-title-row']) {
   background-color: color-mix(in oklab, var(--immich-ui-muted) 65%, transparent);
 }
 
-/* Admin pages use @immich/ui's AppShell (not the <main> layout above), so they
- * miss the treatments. Bring them in line:
- *  1. drop the AppShellHeader's own bottom border (navbar already has none),
- *  2/3. make the admin content a rounded floating panel with a chrome gutter —
- *       which also spaces the title off the sidebar. Keyed on the admin-page-header
- *       testid (its parent div is the content panel). */
+/* Admin pages use @immich/ui's AppShell (not the <main> layout above): no header border, and the
+ * content stays on the one page surface. */
 header:has(#dashboard-navbar) {
+  min-height: var(--navbar-height);
+  flex-shrink: 0;
   border-bottom-width: 0;
 }
 div:has(> [data-testid='admin-page-header']) {
   background-color: var(--immich-ui-light);
-  border-radius: 16px;
-  overflow: clip;
-  margin: 8px;
-  height: calc(100% - 16px); /* offset the vertical margin so it doesn't overflow the scroller */
 }
 /* The admin sidebar (@immich/ui AppShellSidebar) hardcodes bg-light (surface);
  * recolor it to the chrome tint so it matches the navbar + timeline sidebar.
@@ -322,7 +287,7 @@ div:has(> [data-testid='admin-page-header']) {
 /* Inset the admin page title (Job Queues, Users, …) off the panel edge — same
  * treatment as the timeline header. */
 [data-testid='admin-page-header'] {
-  padding-inline: 1.5rem;
+  padding-inline: 1rem;
 }
 
 /* One focus colour everywhere, including @immich/ui controls whose utilities set their own
@@ -331,35 +296,80 @@ div:has(> [data-testid='admin-page-header']) {
   outline-color: var(--immich-ui-primary-600);
 }
 
-/* Dialogs (@immich/ui Modal, a Card inside bits-ui's dialog content): float-2, separated by tone
- * not rules, title-lg. Dark mode lifts the surface one step since the shadow barely shows. */
+/* Dialogs (@immich/ui Modal, a Card inside bits-ui's dialog content): 28px radius, raised surface,
+ * float-2, separated by tone not rules, title-lg. */
 [data-dialog-content] > div > div {
   border-color: transparent;
+  border-radius: 28px;
+  background-color: var(--gallery-surface-raised);
   box-shadow: var(--gallery-float-2);
 }
-.dark [data-dialog-content] > div > div {
-  background-color: var(--immich-ui-gray);
-}
-[data-dialog-content] > div > div > :is(:first-child, :last-child) {
+/* Card > column > header / body / footer. */
+[data-dialog-content] > div > div > div > :is(:first-child, :last-child) {
   border-color: transparent;
 }
-[data-dialog-content] > div > div > :first-child p {
-  font-size: 1.375rem;
-  line-height: 1.75rem;
-  letter-spacing: -0.01em;
+[data-dialog-content] > div > div > div > .border-b:first-child {
+  padding: 1.5rem 1.5rem 0.5rem;
+}
+[data-dialog-content] > div > div > div > .border-b:first-child p {
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 2rem;
+}
+[data-dialog-content] > div > div > div > .immich-scrollbar {
+  padding-inline: 1.5rem;
+}
+/* Footer actions: Material text buttons, right-aligned, primary (error for destructive ones). */
+[data-dialog-content] > div > div > div > .border-t:last-child {
+  padding: 0.5rem 1.5rem 1.5rem;
+}
+[data-dialog-content] > div > div > div > .border-t:last-child > div {
+  justify-content: flex-end;
+}
+[data-dialog-content] > div > div > div > .border-t:last-child button {
+  width: auto;
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--immich-ui-primary-600);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+[data-dialog-content] > div > div > div > .border-t:last-child button[class*='outline-danger'] {
+  color: var(--immich-ui-danger-500);
+}
+[data-dialog-content] > div > div > div > .border-t:last-child button:not(:disabled):hover {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+[data-dialog-content] > div > div > div > .border-t:last-child button:disabled {
+  color: var(--immich-ui-muted);
+  opacity: 0.6;
 }
 
 /* Toasts (class set in routes/+layout.svelte): neutral surface with float-1; the icon badge keeps
  * the status colour, the text stays on-surface. */
 .frames-toasts > div {
   border-color: transparent;
-  border-radius: 10px;
-  background-color: var(--immich-ui-light);
+  border-radius: 8px;
+  background-color: var(--gallery-surface-raised);
   box-shadow: var(--gallery-float-1);
-}
-.dark .frames-toasts > div {
-  background-color: var(--immich-ui-gray);
 }
 .frames-toasts :is(.text-primary, .text-success, .text-info, .text-warning, .text-danger) {
   color: var(--immich-ui-dark);
+}
+
+/* Collection and admin pages: the admin breadcrumb doubles as the page title, so it gets the
+ * title-large size; map controls are raised Material buttons and the map itself a rounded card. */
+[data-testid='admin-page-header'] > nav {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+}
+main .maplibregl-map {
+  border-radius: var(--radius-lg);
+}
+.maplibregl-ctrl-group:not(:empty) {
+  border-radius: 8px;
+  background-color: var(--gallery-surface-raised);
+  box-shadow: var(--gallery-float-1);
 }

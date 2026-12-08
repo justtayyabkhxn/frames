@@ -16,9 +16,9 @@
   const assets = $derived(assetMultiSelectManager.assets);
 </script>
 
-<ControlAppBar {onClose} backIcon={mdiClose} class="bg-light shadow-lg dark:bg-subtle">
+<ControlAppBar {onClose} backIcon={mdiClose} class="bg-(--gallery-surface-raised) shadow-md">
   {#snippet leading()}
-    <div class="text-lg font-semibold text-dark tabular-nums">
+    <div class="text-[22px] leading-7 font-normal text-dark tabular-nums">
       <p class="block sm:hidden">{assets.length}</p>
       <p class="hidden sm:block">{$t('selected_count', { values: { count: assets.length } })}</p>
     </div>

@@ -108,7 +108,7 @@
           {@render leading?.()}
           {#if title}
             <div
-              class="min-w-0 truncate pe-8 text-3xl font-semibold outline-none"
+              class="min-w-0 truncate pe-2 text-[1.625rem] sm:pe-8 leading-8 font-normal outline-none"
               tabindex="-1"
               id={headerId}
               data-testid="page-header"
@@ -125,7 +125,7 @@
             </p>
           {/if}
           {#if descriptionTrailing}
-            <div class="shrink-0" data-testid="page-header-description-trailing">
+            <div class="shrink-0 max-sm:hidden" data-testid="page-header-description-trailing">
               {@render descriptionTrailing()}
             </div>
           {/if}

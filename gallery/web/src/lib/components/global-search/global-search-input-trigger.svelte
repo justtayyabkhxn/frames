@@ -2,7 +2,6 @@
   import SearchSortDropdown from '#lib/components/filter-panel/search-sort-dropdown.svelte';
   import GlobalSearch from '#lib/components/global-search/global-search.svelte';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
-  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { getSearchablePageState } from '#lib/utils/searchable-page-search.ts';
   import { page } from '$app/state';
 
@@ -17,7 +16,7 @@
     <div class="shrink-0">
       <SearchSortDropdown
         sortOrder={searchablePageState.sortOrder}
-        compact={!mediaQueryManager.minLg}
+        compact
         showRelevance={searchablePageState.query.length > 0}
         onSelect={(mode) => {
           void globalSearchManager.applySearchSort(mode, searchablePageState.query);

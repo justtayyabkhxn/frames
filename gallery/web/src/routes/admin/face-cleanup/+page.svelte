@@ -89,11 +89,11 @@
 {/snippet}
 
 <AdminPageLayout breadcrumbs={faceCleanupBreadcrumbs($t)}>
-  <div class="mx-auto max-w-screen-xl p-6 sm:p-8">
+  <div class="mx-auto max-w-screen-xl px-6 pb-6 sm:px-8 sm:pb-8">
     <!-- Header. The last-scan chip stays on the right; the explainer below is unconditional (design §3.4) —
          it used to be gated on `firstVisit`, which hid it from every visit after the first scan. -->
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <h1 class="text-2xl font-semibold tracking-tight text-dark">{$t('admin.face_cleanup')}</h1>
+      <h1 class="sr-only">{$t('admin.face_cleanup')}</h1>
       {#if !firstVisit && scan?.finishedAt}
         <span
           class="inline-flex flex-none items-center gap-1.5 rounded-full bg-subtle px-3 py-1 text-xs font-medium text-muted"
@@ -120,11 +120,11 @@
       <!-- Guided card: a status board that happens to be a fork — it carries the scan's live state so an
            admin can see whether guided work is waiting without clicking in. Always reachable. -->
       <div
-        class="group relative flex flex-col overflow-hidden rounded-2xl border border-(--immich-ui-default-border) bg-subtle p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg dark:hover:border-primary-500/40"
+        class="group relative flex flex-col overflow-hidden rounded-2xl border border-(--immich-ui-default-border) bg-light p-6 transition-colors duration-200 hover:bg-(--gallery-hover)"
         data-testid="chooser-card-guided"
       >
         <div
-          class="pointer-events-none absolute -top-14 -right-14 size-40 rounded-full bg-primary-100/70 blur-3xl dark:bg-primary-500/10"
+          class="pointer-events-none absolute -top-14 -right-14 hidden size-40 rounded-full bg-primary-100/70 blur-3xl dark:bg-primary-500/10"
           aria-hidden="true"
         ></div>
 
@@ -145,7 +145,7 @@
         </div>
 
         <!-- Live status well: recolours across the five scan states. -->
-        <div class="relative mt-5 rounded-xl bg-light p-4 ring-1 ring-transparent ring-inset">
+        <div class="relative mt-5 rounded-xl bg-subtle p-4 ring-1 ring-transparent ring-inset">
           {#if guidedState === 'first'}
             {@render statusChip('gray', $t('admin.face_cleanup_mode_needs_scan'))}
             <p class="mt-2 text-xs/relaxed text-muted">
@@ -265,16 +265,16 @@
            primary-blue guided door without implying a recommendation. -->
       <div
         class={[
-          'group relative flex flex-col overflow-hidden rounded-2xl border p-6 shadow-sm transition duration-200',
+          'group relative flex flex-col overflow-hidden rounded-2xl border p-6 transition-colors duration-200',
           scanRunning
             ? 'pointer-events-none border-(--immich-ui-default-border) bg-light opacity-60'
-            : 'border-(--immich-ui-default-border) bg-subtle hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg',
+            : 'border-(--immich-ui-default-border) bg-light hover:bg-(--gallery-hover)',
         ].join(' ')}
         aria-disabled={scanRunning ? 'true' : undefined}
         data-testid="chooser-card-manual"
       >
         <div
-          class="pointer-events-none absolute -top-14 -right-14 size-40 rounded-full bg-primary-100 blur-3xl"
+          class="pointer-events-none absolute -top-14 -right-14 hidden size-40 rounded-full bg-primary-100 blur-3xl"
           aria-hidden="true"
         ></div>
 
@@ -294,7 +294,7 @@
           </div>
         </div>
 
-        <div class="relative mt-5 rounded-xl bg-light p-4 ring-1 ring-transparent ring-inset">
+        <div class="relative mt-5 rounded-xl bg-subtle p-4 ring-1 ring-transparent ring-inset">
           {#if firstVisit}
             {@render statusChip('teal', $t('admin.face_cleanup_mode_manual_no_scan_needed'))}
           {:else}

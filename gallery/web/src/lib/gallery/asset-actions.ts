@@ -85,6 +85,8 @@ export const getGalleryAssetBulkActions = <
   // `ownedAssets` falls back to the full selection when unauthenticated, so gate on that too.
   const CreateSharedLink: ActionItem = {
     ...upstream.CreateSharedLink,
+    // Frames: no shared links, so no share button
+    $if: () => false,
     onAction: async () => {
       const ownedAssetIds = authManager.authenticated ? assetMultiSelectManager.ownedAssets.map(({ id }) => id) : [];
       if (shareSpaceId && authManager.authenticated) {
@@ -202,15 +204,6 @@ export const getGalleryAssetActions = <T extends UpstreamAssetActions>(
   const authUser = authManager.authenticated ? authManager.user : undefined;
   const isOwner = !!(authUser && authUser.id === asset.ownerId);
 
-  // Server-side `Permission.AssetShare` is owner ∪ partner only, so album or space membership grants
-  // no share access. Gating on `authUser` alone offered a shared-album/space viewer a button that
-  // `POST /shared-links` then rejected with "Not found or no asset.share access" (#871).
-  //
-  // `|| !asset.ownerId`: a `showMetadata: false` shared link returns SanitizedAssetResponseDto, which
-  // omits `ownerId` altogether, so ownership is unknowable client-side there — treat unknown as
-  // shareable rather than hiding the button from the owner of the asset they linked.
-  const canShare = !!authUser && (isOwner || !asset.ownerId);
-
   // #889: an asset the caller does not own reaches an album only through the #764 contribution
   // path, which the server accepts solely for albums linked to a space where the caller is
   // Owner/Editor, so the action is dropped for a space Viewer, who has no contribution path at all.
@@ -222,7 +215,8 @@ export const getGalleryAssetActions = <T extends UpstreamAssetActions>(
 
   const Share: ActionItem = {
     ...upstream.Share,
-    $if: () => canShare && !asset.isTrashed && asset.visibility !== AssetVisibility.Locked,
+    // Frames: no sharing
+    $if: () => false,
   };
 
   const Favorite: ActionItem = {

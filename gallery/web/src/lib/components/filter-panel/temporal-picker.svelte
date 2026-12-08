@@ -143,7 +143,7 @@
           aria-describedby={customRangeErrorTarget === 'from' || customRangeErrorTarget === 'range'
             ? CUSTOM_RANGE_ERROR_ID
             : undefined}
-          class="h-8 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-xs text-gray-700 transition-colors outline-none placeholder:text-gray-400 focus:border-immich-primary dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:focus:border-immich-dark-primary"
+          class="h-8 w-full rounded-lg border border-transparent bg-subtle px-2.5 text-xs text-dark transition-colors outline-none placeholder:text-muted focus:border-primary"
           data-testid="custom-date-from-input"
         />
       </label>
@@ -161,7 +161,7 @@
           aria-describedby={customRangeErrorTarget === 'to' || customRangeErrorTarget === 'range'
             ? CUSTOM_RANGE_ERROR_ID
             : undefined}
-          class="h-8 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-xs text-gray-700 transition-colors outline-none placeholder:text-gray-400 focus:border-immich-primary dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:focus:border-immich-dark-primary"
+          class="h-8 w-full rounded-lg border border-transparent bg-subtle px-2.5 text-xs text-dark transition-colors outline-none placeholder:text-muted focus:border-primary"
           data-testid="custom-date-to-input"
         />
       </label>
@@ -200,24 +200,24 @@
           type="button"
           class="flex flex-col items-center rounded-xl border p-2 transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none
             {isSelected
-            ? 'border-immich-primary bg-immich-primary text-white dark:border-immich-dark-primary dark:bg-immich-dark-primary'
+            ? 'border-transparent bg-primary-100 text-primary-950'
             : m.count === 0
-              ? 'cursor-default border-gray-200 opacity-30 dark:border-gray-700'
-              : 'cursor-pointer border-gray-200 hover:border-immich-primary hover:bg-immich-primary/5 dark:border-gray-700 dark:hover:border-immich-dark-primary dark:hover:bg-immich-dark-primary/5'}"
+              ? 'cursor-default border-transparent bg-subtle opacity-40'
+              : 'cursor-pointer border-transparent bg-subtle hover:bg-(--gallery-surface-container-high)'}"
           onclick={() => handleMonthClick(selectedYear!, m.month, m.count)}
           data-testid="month-btn-{m.month}"
           data-no-hover-grow
         >
           <span class="text-xs font-semibold">{m.label}</span>
-          <span class="text-xs {isSelected ? 'text-white/80' : 'text-gray-400 dark:text-gray-500'}">{m.count}</span>
+          <span class="text-xs {isSelected ? 'text-primary-950/70' : 'text-muted'}">{m.count}</span>
           <div
             class="mt-1 h-[3px] w-full overflow-hidden rounded-sm {isSelected
-              ? 'bg-white/30'
-              : 'bg-gray-200 dark:bg-gray-700'}"
+              ? 'bg-primary-950/20'
+              : 'bg-gray-300 dark:bg-gray-700'}"
           >
             <div
               class="h-full rounded-sm transition-[width] duration-300 {isSelected
-                ? 'bg-white'
+                ? 'bg-primary-950'
                 : 'bg-immich-primary dark:bg-immich-dark-primary'}"
               style="width: {m.count === 0 ? 0 : monthVolume}%"
             ></div>
@@ -233,15 +233,15 @@
           type="button"
           class="year-chip flex flex-col items-center rounded-xl border px-2 py-1.5 transition-all duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none
             {y.count === 0
-            ? 'cursor-default border-gray-200 opacity-30 dark:border-gray-700'
-            : 'cursor-pointer border-gray-200 hover:border-immich-primary hover:bg-immich-primary/5 dark:border-gray-700 dark:hover:border-immich-dark-primary dark:hover:bg-immich-dark-primary/5'}"
+            ? 'cursor-default border-transparent bg-subtle opacity-40'
+            : 'cursor-pointer border-transparent bg-subtle hover:bg-(--gallery-surface-container-high)'}"
           onclick={() => handleYearClick(y.year, y.count)}
           data-testid="year-btn-{y.year}"
           data-no-hover-grow
         >
           <span class="text-xs/tight font-semibold tabular-nums">{y.year}</span>
-          <span class="text-xs/tight text-gray-400 tabular-nums opacity-60 dark:text-gray-500">{y.count}</span>
-          <div class="mt-1 h-[3px] w-full overflow-hidden rounded-sm bg-gray-200 dark:bg-gray-700">
+          <span class="text-xs/tight text-muted tabular-nums">{y.count}</span>
+          <div class="mt-1 h-[3px] w-full overflow-hidden rounded-sm bg-gray-300 dark:bg-gray-700">
             <div
               class="year-bar h-full origin-left rounded-sm bg-immich-primary transition-[width] duration-300 dark:bg-immich-dark-primary"
               style="width: {y.volumePercent}%"

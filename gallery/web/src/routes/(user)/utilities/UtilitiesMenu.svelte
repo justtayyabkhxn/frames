@@ -25,35 +25,35 @@
 
 {#snippet row(icon: string, label: string)}
   <Icon {icon} class="shrink-0 text-muted transition-colors group-hover:text-dark" size="24" aria-hidden />
-  <span class="flex-1 text-[15px] font-medium">{label}</span>
+  <span class="flex-1 text-base">{label}</span>
   <Icon icon={mdiChevronRight} class="shrink-0 text-muted" size="20" aria-hidden />
 {/snippet}
 
-<h2 class="mb-2 px-4 text-[15px] font-semibold text-muted">{$t('organize_your_library')}</h2>
-<div class="divide-y divide-(--immich-ui-default-border) overflow-hidden rounded-lg bg-subtle text-dark">
+<h2 class="mb-2 px-4 text-sm font-medium text-primary">{$t('organize_your_library')}</h2>
+<div class="divide-y divide-(--immich-ui-default-border) overflow-hidden text-dark">
   {#each links as link (link.href)}
     <a
       href={link.href}
-      class="group flex min-h-14 w-full items-center gap-4 px-4 transition-colors duration-[90ms] hover:bg-(--gallery-surface-container-high)/60"
+      class="group flex min-h-14 w-full items-center gap-4 px-4 transition-colors duration-[90ms] hover:bg-(--gallery-hover)"
     >
       {@render row(link.icon, link.label)}
     </a>
   {/each}
 </div>
 
-<h2 class="mt-8 mb-2 px-4 text-[15px] font-semibold text-muted">{$t('download')}</h2>
-<div class="divide-y divide-(--immich-ui-default-border) overflow-hidden rounded-lg bg-subtle text-dark">
+<h2 class="mt-8 mb-2 px-4 text-sm font-medium text-primary">{$t('download')}</h2>
+<div class="divide-y divide-(--immich-ui-default-border) overflow-hidden text-dark">
   <button
     type="button"
     onclick={() => modalManager.show(ObtainiumConfigModal, {})}
-    class="group flex min-h-14 w-full items-center gap-4 px-4 text-start transition-colors duration-[90ms] hover:bg-(--gallery-surface-container-high)/60"
+    class="group flex min-h-14 w-full items-center gap-4 px-4 text-start transition-colors duration-[90ms] hover:bg-(--gallery-hover)"
   >
     {@render row(mdiLinkEdit, $t('obtainium_configurator'))}
   </button>
   <button
     type="button"
     onclick={() => modalManager.show(AppDownloadModal, {})}
-    class="group flex min-h-14 w-full items-center gap-4 px-4 text-start transition-colors duration-[90ms] hover:bg-(--gallery-surface-container-high)/60"
+    class="group flex min-h-14 w-full items-center gap-4 px-4 text-start transition-colors duration-[90ms] hover:bg-(--gallery-hover)"
   >
     {@render row(mdiCellphoneArrowDownVariant, $t('app_download_links'))}
   </button>

@@ -20,7 +20,7 @@
   ]);
 </script>
 
-<ControlBar>
+<ControlBar variant="ghost" class="min-h-12 px-0">
   <ControlBarHeader class="flex-row gap-4">
     <IconButton
       shape="round"
@@ -31,6 +31,6 @@
       href={node.parent ? getLink(node.parent.path) : undefined}
       disabled={!node.parent}
     />
-    <Breadcrumbs {items} class="[&_a]:text-primary" />
+    <Breadcrumbs {items} class="text-base [&_a]:text-muted [&_a]:no-underline [&_a:hover]:underline" />
   </ControlBarHeader>
 </ControlBar>

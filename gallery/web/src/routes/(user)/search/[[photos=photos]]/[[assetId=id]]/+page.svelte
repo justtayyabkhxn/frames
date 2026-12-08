@@ -291,8 +291,8 @@
 <OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} />
 
 {#if searchTermKeys.length > 0}
-  <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 sm:px-8 lg:px-12">
-    <div class="flex w-full flex-wrap place-content-center place-items-center gap-2">
+  <section id="search-chips" class="mt-20 w-full px-4">
+    <div class="flex w-full flex-wrap items-center gap-2">
       {#each searchTermKeys as searchKey (searchKey)}
         {const value = $derived(terms[searchKey])}
         <div class="inline-flex h-10 max-w-full items-center rounded-full bg-subtle p-1 text-sm">
@@ -359,7 +359,7 @@
       <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center">
         <div class="flex max-w-90 flex-col content-center items-center text-center">
           <Icon icon={mdiImageOffOutline} size="3em" class="text-muted" />
-          <p class="mt-4 text-2xl font-semibold text-dark">{$t('no_results')}</p>
+          <p class="mt-4 text-2xl text-dark">{$t('no_results')}</p>
           <p class="mt-2 text-[15px] text-muted">{$t('no_results_description')}</p>
         </div>
       </div>

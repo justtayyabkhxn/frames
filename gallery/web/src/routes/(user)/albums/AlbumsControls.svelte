@@ -106,7 +106,7 @@
 </script>
 
 <!-- Filter Albums by Sharing Status (All, Owned, Shared) -->
-<div class="hidden h-10 xl:block">
+<div class="hidden">
   <GroupTab
     label={$t('show_albums')}
     filters={Object.values(albumFilterNames)}
@@ -177,7 +177,7 @@
   </span>
 {/if}
 
-<div class="h-10">
+<div class="hidden h-10 md:block">
   <GroupTab
     label={$t('view')}
     filters={[AlbumViewMode.Cover, AlbumViewMode.List]}

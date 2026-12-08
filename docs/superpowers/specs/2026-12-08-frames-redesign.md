@@ -296,3 +296,66 @@ Verification per step: web `pnpm` build through the existing `frames.cmd` path o
 - New features, routes, settings or copy beyond empty-state sentences.
 - New fonts, icon sets or illustration assets.
 - PRODUCT.md (it still describes the retired Vue UI) is a separate update.
+
+## Google Photos direction (2026-12-08, supersedes the colour and shell sections above)
+
+The user found "Mat board" too close to the old look and asked for a redesign that looks and feels like Google Photos (Material 3). Keep the Frames name, logo and Parkinsans; never use Google logos, names or assets. Where this section and the older ones disagree, this one wins: colour tokens, the chrome/panel shell, radii, elevation, nav, top bar and timeline details. Typography roles, spacing, motion tokens, icon table, a11y rules and constraints above still apply.
+
+### Colour tokens (web `src/styles/gallery-theme.css`; Android should use the same hex)
+
+| Role                                        | Light                             | Dark                              | Web variable                                                       |
+| ------------------------------------------- | --------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| page / surface (also chrome)                | `#FFFFFF`                         | `#131314`                         | `--immich-ui-light`, `--gallery-chrome`                            |
+| raised (menus, dialogs, select bar)         | `#FFFFFF` + shadow                | `#1E1F20`                         | `--gallery-surface-raised`                                         |
+| surface-container (search, inputs)          | `#E9EEF6`                         | `#282A2C`                         | `--immich-ui-gray` (`bg-subtle`)                                   |
+| surface-container-high (hover)              | `#DDE3EA`                         | `#333537`                         | `--gallery-surface-container-high`                                 |
+| hover fill                                  | `#1F1F1F` at 8%                   | `#E3E3E3` at 8%                   | `--gallery-hover`                                                  |
+| on-surface (text)                           | `#1F1F1F`                         | `#E3E3E3`                         | `--immich-ui-dark`                                                 |
+| on-surface-variant (secondary, icons)       | `#444746`                         | `#C4C7C5`                         | `--immich-ui-muted`                                                |
+| outline / outline-variant                   | `#747775` / `#C4C7C5`             | `#8E918F` / `#444746`             | `--gallery-outline` / `--immich-ui-default-border`                 |
+| primary                                     | `#0B57D0`                         | `#A8C7FA`                         | `--immich-ui-primary-500` (and 600)                                |
+| primary-container (nav pill, selected tile) | `#D3E3FD`                         | `#004A77`                         | `--immich-ui-primary-100`                                          |
+| on-primary-container                        | `#041E49`                         | `#C2E7FF`                         | `--immich-ui-primary-950`                                          |
+| error / success / warning                   | `#B3261E` / `#146C2E` / `#8A5300` | `#F2B8B5` / `#6DD58C` / `#F5C16C` | `--immich-ui-danger-500`, `--gallery-success`, `--gallery-warning` |
+
+- Gray ramp is Material neutral: 50 `#F8FAFD`, 100 `#F0F4F9`, 200 `#E9EEF6`, 300 `#DDE3EA`, 400 `#C4C7C5`, 500 `#8E918F`, 600 `#5E5E5E`, 700 `#444746`, 800 `#282A2C`, 900 `#1E1F20`, 950 `#131314` (light override: 400 `#747775`, 500 `#444746` for text).
+- Radii: sm 8, md 12, lg/xl 16, 2xl/3xl 28 (dialogs 28). Timeline thumbnails stay square at rest.
+- Elevation: Material shadows (`--gallery-float-1` = `0 1px 2px rgb(0 0 0/.3), 0 1px 3px 1px rgb(0 0 0/.15)`, `--gallery-float-2` = `0 4px 8px 3px rgb(0 0 0/.15), 0 1px 3px rgb(0 0 0/.3)`). Dark raised things use `#1E1F20`.
+- Type: Parkinsans on the M3 scale (headline 32/40, 28/36, title-large 22/28, title-medium 16/24, body 14-16, label 14/500). Page titles 24-28 regular, day headers 16/500.
+
+### Shell (web)
+
+- One surface: page, top bar and nav are all the page colour. No grey chrome band, no rounded content card, no gutters (admin pages too).
+- Top bar 64px, no border; a soft shadow appears only once the timeline or page scrolls under it (CSS scroll-driven animation, `--frames-page-scroll`). Left: hamburger (narrow/rail), Frames logo + wordmark in the 256px nav column. Then a left-aligned search field, max 720px, 48px, fully rounded, `bg-subtle`, magnifier, placeholder "Search your photos"; focused it turns raised (white/`#1E1F20`) with float-1. Beside it: the compact sort icon and the filter (tune) button. Right: compact status chip (icon + short label; detail only at 2xl), settings, admin (hidden under 768px). No avatar, bell or theme toggle.
+- Left nav 256px, no background of its own; 48px fully rounded pills inset 12px, 24px outlined icons; active = primary-container fill, on-primary-container label at weight 600, filled icon; hover = 8% on-surface. Rail (80px) under 1280px, overlay under 850px.
+- Filters: the side panel is closed by default (localStorage key `frames-filter-collapsed`, renamed so old saved "open" values no longer apply) and opens from the tune button next to the search field (`pageFilterManager`). The Years/Months/All control lives at the top of that panel, not on the timeline; on phones the floating one only shows while a non-day grouping is active.
+
+### Timeline (web)
+
+- Justified rows, 4px gaps, target row height 220px desktop / 100px phone. Day headers "Mon, 30 Nov" (year when not current), 16px/500, 56px tall; the check circle appears on hover and stays while selecting.
+- Thumbnails: no hover lift or zoom. Hover = top gradient (black 35%) + white outlined check top-left. Selected = image insets (scale 0.88) into a 16px-radius frame on a primary-container tile, filled primary check on a white disc.
+- Selection bar replaces the top bar: raised surface + float-1, close, "3 selected" at 22px regular, action icons right.
+- Scrubber: track, year labels and dots appear only on hover/focus; the position line stays; the hover/drag tooltip is a raised pill ("Nov 2026").
+
+### Viewer, menus, dialogs (web)
+
+- Viewer stays pure black. Top bar: back left; share, edit, info, favourite, delete, more right (zoom, copy and rotate moved into More). Top bar and prev/next fade out after 3s without pointer/key input (cursor hides too); hovering them keeps them.
+- Info panel 360px, follows the theme (white in light); title 22px regular. The editor panel stays dark.
+- Slideshow controls: a raised `#1E1F20` pill with blur, outlined icons.
+- Filter panel: no border or header rule; year/month cells are tonal chips on surface-container, selected = primary-container; inputs filled without outline.
+- `ControlAppBar` (search, selection, album bars): full-width 64px rectangle on the page colour, no floating pill.
+- Menus: raised surface (white / `#1E1F20`), 8px radius, 48px rows, 20px muted icons, regular weight, 8% hover.
+- Dialogs: 24px regular title, no header/footer rules, right-aligned primary text buttons (error colour for destructive).
+
+### Android
+
+Match the same tokens: `ColorScheme` from the table above (surface = page, `surfaceContainer*` from the neutral ramp, primary `#0B57D0`/`#A8C7FA`, secondaryContainer = primary-container), app bars and NavigationBar on the page colour with elevation 0 (shadow only when scrolled under), NavigationBar indicator primary-container, search field 48-56dp fully rounded on surface-container, 4dp grid gaps, selected tiles as above, dialogs 28dp radius.
+
+### Collections, settings, admin (web)
+
+- Page titles (UserPageLayout) 26px regular; admin breadcrumb titles 22px; Explore section titles 22px regular, names 14px/500, place covers 16px radius, no hover zoom.
+- Settings accordions and the Utilities list are plain rows on the page with outline-variant dividers, 16px regular title, 14px muted subtitle, 8% hover; Utilities section labels 14px/500 primary.
+- Admin job cards are outlined (12px radius) on the page colour; Active stat = primary-container, Waiting = surface-container; side actions are primary text buttons behind a divider. Face cleanup chooser cards are outlined, no glow, lift or shadow.
+- Tags/Folders: breadcrumb row is a flat ghost bar with muted links; folder tiles are outlined. Sidebar storage has no card. Map: 16px radius, raised control groups.
+- Albums: no All/Owned/Shared filter (one library), compact sort/group labels, view toggle hidden under 768px. Add-all button is a primary text button. Person header: no avatar shadow, regular name.
+- Empty states: 240px muted illustration, 22px regular title, 14px muted text; Memories gets one. Copy never mentions upload, accounts or sharing (overrides in standalone/gallery-overlay.mjs EN map and gallery/i18n en.json files).

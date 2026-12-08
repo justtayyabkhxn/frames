@@ -94,7 +94,7 @@ export class MapFilterController {
 
   // Desktop filter-panel collapse — driven from a header filter button so the collapsed panel doesn't
   // float over the map's own controls (mobile keeps its separate drawer toggle).
-  filterCollapsed = $state(loadFilterCollapsed());
+  filterCollapsed = $state(loadFilterCollapsed(true));
   readonly noResults = $derived(this.mapMarkers.length === 0 && this.hasActiveFilters);
   readonly hasUnappliedSmartSearch = $derived(
     this.committedQuery.trim().length > 0 && !featureFlagsManager.value.smartSearchHasCutoff,

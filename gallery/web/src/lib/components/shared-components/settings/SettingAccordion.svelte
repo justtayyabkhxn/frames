@@ -54,23 +54,23 @@
   });
 </script>
 
-<div class="mt-3 rounded-lg bg-subtle transition-colors" bind:this={accordionElement}>
+<div class="border-b border-(--immich-ui-default-border)" bind:this={accordionElement}>
   <button
     type="button"
     aria-expanded={isOpen}
     onclick={toggleOpen}
-    class="flex min-h-18 w-full place-items-center gap-4 rounded-lg px-4 py-3 text-start transition-colors hover:bg-(--gallery-surface-container-high)/50"
+    class="flex min-h-18 w-full place-items-center gap-4 px-4 py-3 text-start transition-colors hover:bg-(--gallery-hover)"
   >
     {#if icon}
       <Icon {icon} class="shrink-0 {isOpen ? 'text-primary' : 'text-muted'}" size="24" aria-hidden />
     {/if}
     <div class="min-w-0 flex-1">
-      <h2 class="text-[15px] leading-5 font-semibold text-dark">
+      <h2 class="text-base leading-6 font-normal text-dark">
         {title}
       </h2>
 
       {#if subtitleSnippet}{@render subtitleSnippet()}{:else if subtitle}
-        <p class="mt-0.5 text-[13px] leading-[18px] text-muted">{subtitle}</p>
+        <p class="text-sm leading-5 text-muted">{subtitle}</p>
       {/if}
     </div>
 
@@ -91,10 +91,7 @@
   </button>
 
   {#if isOpen}
-    <ul
-      transition:slide={{ duration: 240 }}
-      class="mx-4 border-t border-(--immich-ui-default-border) pt-4 pb-4 [&_.immich-form-input]:bg-light"
-    >
+    <ul transition:slide={{ duration: 240 }} class="mx-4 pt-2 pb-6 md:ps-10">
       {@render children?.()}
     </ul>
   {/if}

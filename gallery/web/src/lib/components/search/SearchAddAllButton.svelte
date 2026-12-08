@@ -14,7 +14,8 @@
 {#if total > 0}
   <Button
     size="small"
-    color="secondary"
+    color="primary"
+    variant="ghost"
     shape="round"
     leadingIcon={mdiPlus}
     {onclick}

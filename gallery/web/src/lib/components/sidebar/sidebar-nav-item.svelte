@@ -44,10 +44,10 @@
   // Padding, not `justify-center`: justify-content cannot be transitioned.
   const linkClass = $derived(
     [
-      'group flex h-11 place-items-center gap-4 rounded-full text-sm font-medium transition-[padding,margin,width,background-color] delay-100 duration-100',
+      'group flex h-12 place-items-center gap-4 rounded-full text-sm transition-[padding,margin,width,background-color] delay-100 duration-100',
       collapsed ? 'ms-4 w-12 ps-[0.75rem]' : 'mx-3 w-[calc(100%-1.5rem)] ps-4',
       items && !collapsed ? 'pe-10' : '',
-      active ? 'bg-primary-100 text-primary-950' : 'text-dark hover:bg-subtle',
+      active ? 'bg-primary-100 font-semibold text-primary-950' : 'font-medium text-dark hover:bg-(--gallery-hover)',
     ]
       .filter(Boolean)
       .join(' '),

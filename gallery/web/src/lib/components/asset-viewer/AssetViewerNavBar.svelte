@@ -130,20 +130,15 @@
     <ActionButton action={Cast} />
     <ActionButton action={Actions.Share} />
     <ActionButton action={Actions.Offline} />
-    <ActionButton action={Actions.ZoomIn} />
-    <ActionButton action={Actions.ZoomOut} />
     <ActionButton action={Actions.PlayMotionPhoto} />
     <ActionButton action={Actions.StopMotionPhoto} />
     <ActionButton action={SpatialActions.ShowSpatialScene} />
     <ActionButton action={SpatialActions.HideSpatialScene} />
-    <ActionButton action={Actions.Copy} />
     <ActionButton action={Actions.SharedLinkDownload} />
+    <ActionButton action={Actions.Edit} />
     <ActionButton action={Actions.Info} />
     <ActionButton action={Actions.Favorite} />
     <ActionButton action={Actions.Unfavorite} />
-
-    <ActionButton action={Actions.RotateRight} />
-    <ActionButton action={Actions.Edit} />
 
     {#if isOwner}
       <DeleteAction {asset} {onAction} {preAction} {onUndoDelete} />
@@ -152,9 +147,13 @@
     {#if !sharedLink}
       <ButtonContextMenu direction="left" align="top-right" color="secondary" title={$t('more')} icon={mdiDotsVertical}>
         <ActionMenuItem action={Actions.PlaySlideshow} />
+        <ActionMenuItem action={Actions.ZoomIn} />
+        <ActionMenuItem action={Actions.ZoomOut} />
+        <ActionMenuItem action={Actions.Copy} />
 
         <ActionMenuItem action={Actions.Download} />
         <ActionMenuItem action={Actions.DownloadOriginal} />
+        <ActionMenuItem action={Actions.RotateRight} />
         <ActionMenuItem action={Actions.RotateLeft} />
         <ActionMenuItem action={Actions.Rotate180} />
 

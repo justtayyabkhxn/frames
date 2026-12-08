@@ -447,7 +447,6 @@
                       <div class="@container relative size-24 shrink-0 sm:size-40">
                         <ImageThumbnail
                           circle
-                          shadow
                           url={thumbnailData}
                           altText={person.name}
                           widthStyle="100%"
@@ -456,7 +455,7 @@
                         <PersonIndicator {person} />
                       </div>
                       <div class="flex min-w-0 flex-col justify-center gap-1">
-                        <p class="flex items-center gap-2 text-3xl font-semibold text-dark">
+                        <p class="flex items-center gap-2 text-3xl font-normal text-dark">
                           <span class="max-w-[50vw] truncate sm:max-w-md {person.name ? '' : 'text-muted'}"
                             >{person.name || $t('add_a_name')}</span
                           >

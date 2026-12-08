@@ -66,7 +66,7 @@
         aria-label={$t('close')}
         onclick={closeEditor}
       />
-      <p class="text-2xl font-semibold text-dark first-letter:uppercase">{$t('editor')}</p>
+      <h2 class="text-2xl text-dark first-letter:uppercase">{$t('editor')}</h2>
     </HStack>
     <Button shape="round" size="small" onclick={applyEdits} loading={editManager.isApplyingEdits}>{$t('save')}</Button>
   </HStack>

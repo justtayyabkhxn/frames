@@ -261,7 +261,7 @@
           separator={mdiSlashForward}
           class="text-muted"
         />
-        <Heading size="large" tag="h2" class="mt-1 tracking-tight">{data.meta.title}</Heading>
+        <Heading size="large" tag="h2" class="mt-1 font-normal">{data.meta.title}</Heading>
         {#if calendar}
           <Text size="small" color="muted" class="mt-1 tabular-nums" data-testid="cleanup-hub-subtitle">
             {$t('cleanup_days_reviewed', { values: { count: calendar.daysReviewed } })} · {$t('cleanup_streak', {
@@ -305,7 +305,11 @@
       <CleanupQuickWins {counts} {trash} {covers} {showTrash} onEmptyTrash={() => void onEmptyTrash()} />
     </div>
 
-    <Card class="mt-7 p-4 md:p-5" data-motion-reveal style="animation-delay: {staggerDelay(6)}">
+    <Card
+      class="mt-7 border-(--immich-ui-default-border) p-4 shadow-none md:p-5"
+      data-motion-reveal
+      style="animation-delay: {staggerDelay(6)}"
+    >
       {#if calendar}
         <CleanupCalendar
           days={calendar.days}

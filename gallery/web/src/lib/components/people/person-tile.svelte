@@ -44,7 +44,6 @@
       {#if deferThumbnail && thumbnailQueue}
         <DeferredPersonThumbnail
           queue={thumbnailQueue}
-          shadow
           url={person.thumbnailUrl}
           altText={person.displayName}
           title={person.displayName}
@@ -53,7 +52,6 @@
         />
       {:else}
         <ImageThumbnail
-          shadow
           url={person.thumbnailUrl}
           altText={person.displayName}
           title={person.displayName}

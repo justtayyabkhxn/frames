@@ -70,7 +70,7 @@
   const jobTypeGridClasses = 'grid grid-cols-[minmax(0,1fr)_8rem_5rem] items-center gap-4 px-4 py-2';
 </script>
 
-<div class="flex flex-col rounded-lg bg-subtle sm:flex-row">
+<div class="flex flex-col rounded-xl border border-(--immich-ui-default-border) sm:flex-row">
   <div class="flex w-full flex-col">
     {#if queue.isPaused}
       <QueueCardBadge color="warning">{$t('paused')}</QueueCardBadge>
@@ -78,7 +78,7 @@
       <QueueCardBadge color="success">{$t('active')}</QueueCardBadge>
     {/if}
     <div class="flex flex-col gap-2 p-5 sm:p-6">
-      <div class="flex items-center gap-2 text-lg font-semibold text-dark">
+      <div class="flex items-center gap-2 text-lg font-medium text-dark">
         <Link class="flex items-center gap-2 hover:underline" href={Route.viewQueue(queue)} underline={false}>
           <Icon {icon} size="24" class="hidden shrink-0 text-muted sm:block" />
           <span>{transformToTitleCase(title)}</span>
@@ -127,7 +127,7 @@
           )}
         >
           <p>{$t('active')}</p>
-          <p class="text-2xl font-semibold tabular-nums">
+          <p class="text-2xl font-normal tabular-nums">
             {statistics.active.toLocaleString($locale)}
           </p>
         </div>
@@ -135,10 +135,10 @@
         <div
           class={cleanClass(
             commonClasses,
-            'flex-row-reverse rounded-b-lg bg-light text-dark sm:rounded-s-none sm:rounded-e-lg',
+            'flex-row-reverse rounded-b-lg bg-subtle text-dark sm:rounded-s-none sm:rounded-e-lg',
           )}
         >
-          <p class="text-2xl font-semibold tabular-nums">
+          <p class="text-2xl font-normal tabular-nums">
             {waitingCount.toLocaleString($locale)}
           </p>
           <p>{$t('waiting')}</p>
@@ -147,7 +147,7 @@
 
       {#if jobTypeRows.length > 0}
         <div
-          class="mt-2 flex w-full max-w-xl flex-col divide-y divide-(--immich-ui-default-border) rounded-lg bg-light text-sm text-dark"
+          class="mt-2 flex w-full max-w-xl flex-col divide-y divide-(--immich-ui-default-border) rounded-lg bg-subtle text-sm text-dark"
         >
           <div class={cleanClass(jobTypeGridClasses, 'text-xs font-medium text-muted')}>
             <span>Job type</span>
@@ -174,7 +174,9 @@
       {/if}
     </div>
   </div>
-  <div class="flex w-full flex-row sm:w-32 sm:flex-col">
+  <div
+    class="flex w-full flex-row border-t border-(--immich-ui-default-border) sm:w-32 sm:flex-col sm:border-s sm:border-t-0"
+  >
     {#if disabled}
       <QueueCardButton
         disabled={true}

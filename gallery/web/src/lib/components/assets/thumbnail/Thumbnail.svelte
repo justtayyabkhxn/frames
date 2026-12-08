@@ -16,6 +16,7 @@
     mdiArchiveArrowDownOutline,
     mdiCameraBurst,
     mdiCheckCircle,
+    mdiCheckCircleOutline,
     mdiFileGifBox,
     mdiHeart,
     mdiMagnifyPlusOutline,
@@ -320,7 +321,7 @@
         {#if !usingMobileDevice && !disabled && !asset.isVideo}
           <div
             class={[
-              'absolute size-full bg-linear-to-b from-black/40 via-[transparent_30%] opacity-0 transition-opacity group-hover:opacity-100',
+              'absolute size-full bg-linear-to-b from-black/35 via-[transparent_28%] opacity-0 transition-opacity duration-(--motion-quick) group-hover:opacity-100',
               { 'rounded-lg': selected },
             ]}
           ></div>
@@ -413,10 +414,14 @@
           <Icon icon={mdiCheckCircle} size="24" class="text-zinc-800" />
         {:else if selected}
           <div class="rounded-full bg-white">
-            <Icon icon={mdiCheckCircle} size="24" class="text-primary-500 dark:text-primary-100" />
+            <Icon icon={mdiCheckCircle} size="24" class="text-primary-500 dark:text-primary-200" />
           </div>
         {:else}
-          <Icon icon={mdiCheckCircle} size="24" class="text-white/80 group-hover/select:text-white" />
+          <Icon
+            icon={mdiCheckCircleOutline}
+            size="24"
+            class="text-white/90 drop-shadow-sm group-hover/select:text-white"
+          />
         {/if}
       </button>
     {/if}

@@ -4,10 +4,12 @@
   import FilterPanel from '#lib/components/filter-panel/filter-panel.svelte';
   import FilterToolbar from '#lib/components/filter-panel/filter-toolbar.svelte';
   import SmartSearchResults from '#lib/components/search/smart-search-results.svelte';
+  import TimelineGroupingControl from '#lib/components/timeline/TimelineGroupingControl.svelte';
   import LibraryViewFilter from '#lib/gallery/library-view/LibraryViewFilter.svelte';
   import { libraryViewChips } from '#lib/gallery/library-view/library-view.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
+  import { pageFilterManager } from '#lib/managers/page-filter-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
   import { getTimelineManagerTimeBuckets } from '#lib/utils/timeline-zoom-navigation.ts';
   import type { ComponentProps, Snippet } from 'svelte';
@@ -42,6 +44,8 @@
     mainClass?: string;
     /** Content after the timeline column inside `<main>` (absolutely positioned overlays). */
     overlay?: Snippet;
+    /** The top bar owns the filter toggle; the Years/Months/All control moves into the panel. */
+    navbarFilter?: boolean;
   }
 
   let {
@@ -60,15 +64,39 @@
     isFilteredEmpty = false,
     mainClass,
     overlay,
+    navbarFilter = false,
   }: Props = $props();
 
   const selecting = $derived(assetMultiSelectManager.selectionActive);
   const pickerOpen = $derived(!!picker && picking);
   const pinnedChips = $derived(controller.libraryViewActive ? libraryViewChips() : []);
+  const groupingInPanel = $derived(navbarFilter && controller.isBrowse && !controller.showSearchResults);
+  const filterAvailable = $derived(
+    chrome && !pickerOpen && controller.isBrowse && !controller.isTimelineEmpty && !selecting,
+  );
+
+  $effect(() => {
+    if (!navbarFilter) {
+      return;
+    }
+    pageFilterManager.toggle = filterAvailable
+      ? () => (controller.filterCollapsed = !controller.filterCollapsed)
+      : undefined;
+    pageFilterManager.open = !controller.filterCollapsed;
+    pageFilterManager.active = controller.activeFilterCount > 0 || controller.libraryViewActive;
+    return () => (pageFilterManager.toggle = undefined);
+  });
 </script>
 
-{#snippet libraryViewSection()}
-  <LibraryViewFilter />
+{#snippet panelTop()}
+  {#if groupingInPanel}
+    <div class="px-4 pt-3 pb-1" data-testid="filter-panel-grouping">
+      <TimelineGroupingControl grouping={controller.grouping} onGroupingChange={controller.onGroupingChange} />
+    </div>
+  {/if}
+  {#if controller.showLibraryView}
+    <LibraryViewFilter />
+  {/if}
 {/snippet}
 
 {#snippet panel()}
@@ -96,7 +124,7 @@
         personNames={controller.personNames}
         tagNames={controller.tagNames}
         onFiltersChange={controller.onFiltersChange}
-        top={controller.showLibraryView ? libraryViewSection : undefined}
+        top={groupingInPanel || controller.showLibraryView ? panelTop : undefined}
       />
     {/key}
   {/if}
@@ -151,16 +179,17 @@
           class="mb-2"
           grouping={controller.grouping}
           onGroupingChange={controller.onGroupingChange}
-          showGrouping={controller.isBrowse && !controller.showSearchResults && !selecting}
+          showGrouping={!navbarFilter && controller.isBrowse && !controller.showSearchResults && !selecting}
           showFilters={controller.hasActiveFilters || pinnedChips.length > 0}
           filters={filtersBar}
-          showFilterButton={controller.filterCollapsed &&
+          showFilterButton={!navbarFilter &&
+            controller.filterCollapsed &&
             controller.isBrowse &&
             !controller.isTimelineEmpty &&
             !selecting}
           filterActive={controller.activeFilterCount > 0 || controller.libraryViewActive}
           onExpandFilters={() => (controller.filterCollapsed = false)}
-          showSearchButton={searchButton && controller.isBrowse && !selecting}
+          showSearchButton={!navbarFilter && searchButton && controller.isBrowse && !selecting}
           onSearch={searchButton ? () => globalSearchManager.open() : undefined}
         />
       {/if}

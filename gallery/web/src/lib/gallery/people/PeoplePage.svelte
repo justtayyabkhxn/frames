@@ -509,7 +509,9 @@
           onclick={() => goto('/people/manage')}
           size="small"
           variant="ghost"
-          color="secondary">{$t('show_and_hide_people')}</Button
+          color="secondary"
+          aria-label={$t('show_and_hide_people')}
+          ><span class="max-sm:hidden">{$t('show_and_hide_people')}</span></Button
         >
       </div>
     {/if}
@@ -520,8 +522,8 @@
       people={showPeople}
       gridClass="grid w-full grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-6"
       cardClass="mx-auto w-full max-w-36 rounded-2xl p-2 transition-colors duration-100 hover:bg-subtle"
-      nameInputClass="mt-2 w-full rounded-full border-0 bg-transparent px-2 py-1.5 text-center text-[15px] font-semibold text-dark placeholder:font-normal placeholder:text-muted hover:bg-light focus:bg-light dark:hover:bg-gray-800 dark:focus:bg-gray-800"
-      readonlyNameClass="mt-2 truncate text-center text-[15px] font-semibold text-dark"
+      nameInputClass="mt-2 w-full rounded-full border-0 bg-transparent px-1 py-1.5 text-center text-sm font-semibold sm:px-2 sm:text-[15px] text-dark placeholder:font-normal placeholder:text-muted hover:bg-light focus:bg-light dark:hover:bg-gray-800 dark:focus:bg-gray-800"
+      readonlyNameClass="mt-2 truncate text-center text-sm font-semibold sm:text-[15px] text-dark"
       {toManagedPerson}
       hasNextPage={!!nextPage && !searchName}
       loading={loadingPage}

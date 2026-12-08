@@ -222,7 +222,17 @@
     };
   });
 
+  let idle = $state(false);
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  const wake = () => {
+    idle = false;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => (idle = true), 3000);
+  };
+  onMount(wake);
+
   onDestroy(() => {
+    clearTimeout(idleTimer);
     activityManager.reset();
     assetViewerManager.resetPanelState();
     syncAssetViewerOpenClass(false);
@@ -515,6 +525,9 @@
 
 <svelte:document
   bind:fullscreenElement
+  onpointermove={wake}
+  onpointerdown={wake}
+  onkeydown={wake}
   use:shortcuts={[
     { shortcut: { key: 'ArrowUp' }, onShortcut: () => navigateStack('previous') },
     { shortcut: { key: 'ArrowDown' }, onShortcut: () => navigateStack('next') },
@@ -526,10 +539,11 @@
   class="group/viewer fixed inset-s-0 top-0 grid size-full grid-cols-4 grid-rows-[64px_1fr] overflow-hidden bg-black"
   use:focusTrap
   bind:this={assetViewerHtmlElement}
+  data-idle={idle || undefined}
 >
   <!-- Top navigation bar -->
   {#if $slideshowState === SlideshowState.None && !assetViewerManager.isShowEditor}
-    <div class="col-span-4 col-start-1 row-span-1 row-start-1 transition-transform">
+    <div class="viewer-chrome col-span-4 col-start-1 row-span-1 row-start-1 transition-transform">
       <AssetViewerNavBar
         {asset}
         {album}
@@ -559,7 +573,7 @@
   {/if}
 
   {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && previousAsset}
-    <div class="col-span-1 col-start-1 row-span-full row-start-1 my-auto justify-self-start">
+    <div class="viewer-chrome col-span-1 col-start-1 row-span-full row-start-1 my-auto justify-self-start">
       <PreviousAssetAction onPreviousAsset={() => navigateAsset('previous')} />
     </div>
   {/if}
@@ -641,7 +655,7 @@
   </div>
 
   {#if $slideshowState === SlideshowState.None && showNavigation && !assetViewerManager.isShowEditor && !assetViewerManager.isFaceEditMode && nextAsset}
-    <div class="col-span-1 col-start-4 row-span-full row-start-1 my-auto justify-self-end">
+    <div class="viewer-chrome col-span-1 col-start-4 row-span-full row-start-1 my-auto justify-self-end">
       <NextAssetAction onNextAsset={() => navigateAsset('next')} />
     </div>
   {/if}
@@ -651,8 +665,8 @@
       transition:fly={{ duration: 150 }}
       data-testid="detail-panel"
       class={[
-        'dark row-span-4 row-start-1 overflow-y-auto bg-light text-dark transition-all',
-        showDetailPanel ? 'w-90' : 'w-100',
+        'row-span-4 row-start-1 overflow-y-auto bg-light text-dark transition-all',
+        showDetailPanel ? 'w-90' : 'dark w-100',
       ]}
       translate="yes"
     >
@@ -717,6 +731,24 @@
 </section>
 
 <style>
+  .viewer-chrome {
+    transition: opacity 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  #immich-asset-viewer[data-idle] .viewer-chrome:not(:hover) {
+    opacity: 0;
+  }
+
+  #immich-asset-viewer[data-idle] {
+    cursor: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .viewer-chrome {
+      transition: none;
+    }
+  }
+
   #immich-asset-viewer {
     contain: layout;
   }

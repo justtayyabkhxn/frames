@@ -10,7 +10,7 @@
   import type { CommonPosition } from '#lib/utils/layout-utils.ts';
   import { fromTimelinePlainDate, getDateLocaleString } from '#lib/utils/timeline-util.ts';
   import { Icon } from '@immich/ui';
-  import { mdiCheckCircle, mdiCircleOutline } from '@mdi/js';
+  import { mdiCheckCircle, mdiCheckCircleOutline } from '@mdi/js';
   import type { Snippet } from 'svelte';
 
   type Props = {
@@ -71,14 +71,16 @@
   >
     <!-- Day title -->
     <div
-      class="flex h-6 place-items-center pt-7 pb-5 text-[15px] leading-5 font-semibold text-dark max-md:pt-5 max-md:pb-3 md:text-lg"
+      class="flex h-6 place-items-center pt-8 pb-6 text-sm leading-5 font-medium text-dark max-md:pt-5 max-md:pb-3 md:text-base"
       style:width={timelineDay.width + 'px'}
     >
       {#if !singleSelect}
         {const isTimelineDaySelected = $derived(assetInteraction.selectedGroup.has(timelineDay.groupTitle))}
         <div
-          class="w-0 overflow-hidden transition-all duration-200 ease-out hover:cursor-pointer"
-          class:w-8={hoveredTimelineDay === timelineDay.groupTitle || isTimelineDaySelected}
+          class="w-0 overflow-hidden transition-all duration-(--motion-quick) ease-(--ease-standard) hover:cursor-pointer"
+          class:w-8={hoveredTimelineDay === timelineDay.groupTitle ||
+            isTimelineDaySelected ||
+            assetInteraction.selectionActive}
           data-testid="select-day"
           onclick={() => onTimelineDaySelect(timelineDay, assetsSnapshot(timelineDay.getAssets()))}
           onkeydown={() => onTimelineDaySelect(timelineDay, assetsSnapshot(timelineDay.getAssets()))}
@@ -86,7 +88,7 @@
           {#if isTimelineDaySelected}
             <Icon icon={mdiCheckCircle} size="24" class="text-primary" />
           {:else}
-            <Icon icon={mdiCircleOutline} size="24" class="text-muted hover:text-dark" />
+            <Icon icon={mdiCheckCircleOutline} size="24" class="text-muted hover:text-dark" />
           {/if}
         </div>
       {/if}

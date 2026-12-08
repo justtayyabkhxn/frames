@@ -25,7 +25,7 @@
 </script>
 
 <div
-  class="min-w-52 bg-light-100 p-4 text-sm"
+  class="min-w-52 px-4 py-3 text-sm"
   title={$t('storage_usage', {
     values: {
       used: getByteUnitString(usedBytes, $locale, 3),

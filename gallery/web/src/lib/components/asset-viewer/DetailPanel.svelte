@@ -134,7 +134,7 @@
         color="secondary"
         variant="ghost"
       />
-      <p class="text-2xl font-semibold text-dark">{$t('info')}</p>
+      <h2 class="text-2xl text-dark">{$t('info')}</h2>
     </div>
 
     {#if asset.isOffline}

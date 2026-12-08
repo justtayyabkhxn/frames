@@ -154,6 +154,7 @@
   });
   const showMobileGroupingControl = $derived(
     Boolean(onGroupingChange) &&
+      activeGrouping !== 'day' &&
       (maxMd || usingMobileDevice) &&
       !isSelectionMode &&
       !assetInteraction.selectionActive &&
@@ -167,8 +168,8 @@
           headerHeight: 32,
         }
       : {
-          rowHeight: 235,
-          headerHeight: 48,
+          rowHeight: 220,
+          headerHeight: 56,
         };
     timelineManager.setLayoutOptions(layoutOptions);
   });

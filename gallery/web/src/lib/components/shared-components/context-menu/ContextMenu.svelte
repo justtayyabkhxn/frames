@@ -64,7 +64,8 @@
 <div
   bind:this={menuScrollView}
   class={[
-    'fixed z-70 w-max max-w-75 min-w-50 immich-scrollbar rounded-lg bg-slate-100 shadow-lg duration-250 ease-in-out',
+    'fixed z-70 w-max max-w-75 min-w-50 immich-scrollbar rounded-sm bg-(--gallery-surface-raised) duration-200 ease-in-out',
+    isVisible && 'shadow-lg',
     position.needScrollBar ? 'overflow-auto' : 'overflow-hidden',
   ]}
   style:left="{position.left}px"
@@ -81,7 +82,7 @@
     aria-label={ariaLabel}
     aria-labelledby={ariaLabelledBy}
     bind:this={menuElement}
-    class="flex flex-col outline-none"
+    class="flex flex-col py-2 outline-none"
     role="menu"
     tabindex="-1"
   >

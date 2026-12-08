@@ -2,6 +2,7 @@
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import UserPageLayout, { headerId } from '#lib/components/layouts/UserPageLayout.svelte';
+  import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import TreeBreadcrumbs from '#lib/components/shared-components/tree/TreeBreadcrumbs.svelte';
   import TreeItemThumbnails from '#lib/components/shared-components/tree/TreeItemThumbnails.svelte';
@@ -141,6 +142,8 @@
           <TreeItemThumbnails items={tag.children} icon={mdiTag} onClick={handleNavigation} />
         {/snippet}
       </Timeline>
+    {:else if tag.children.length === 0 && !tag.parent}
+      <EmptyPlaceholder text={$t('tags_empty')} class="mx-auto mt-10" />
     {:else}
       <TreeItemThumbnails items={tag.children} icon={mdiTag} onClick={handleNavigation} />
     {/if}

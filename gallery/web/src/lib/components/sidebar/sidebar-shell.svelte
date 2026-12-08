@@ -133,7 +133,7 @@
   -->
   <div
     data-testid="sidebar-panel"
-    class="absolute inset-s-0 top-0 flex h-full flex-col gap-1 overflow-x-hidden overflow-y-auto bg-light pt-8 transition-[width] duration-200 motion-reduce:transition-none"
+    class="absolute inset-s-0 top-0 flex h-full flex-col gap-1 overflow-x-hidden overflow-y-auto bg-light pt-2 transition-[width] duration-200 motion-reduce:transition-none"
     class:immich-scrollbar={isExpanded}
     class:scrollbar-hidden={!isExpanded}
     class:w-64={isExpanded}

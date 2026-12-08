@@ -22,8 +22,8 @@
     text,
     subtitle = '',
     icon,
-    activeColor = 'bg-slate-300',
-    textColor = 'text-immich-fg dark:text-immich-dark-bg',
+    activeColor = 'bg-(--gallery-hover)',
+    textColor = 'text-dark',
     onClick,
     shortcut = null,
     shortcutLabel = '',
@@ -55,25 +55,25 @@
   onclick={handleClick}
   onmouseover={() => ($selectedIdStore = id)}
   onmouseleave={() => ($selectedIdStore = undefined)}
-  class="w-full p-4 text-start text-sm font-medium {textColor} flex cursor-pointer items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset {isActive
+  class="w-full px-4 py-3 text-start text-sm {textColor} flex cursor-pointer items-center gap-3 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset {isActive
     ? activeColor
-    : 'bg-slate-100'}"
+    : ''}"
   role="menuitem"
 >
   {#if icon}
-    <Icon {icon} aria-hidden size="18" />
+    <Icon {icon} aria-hidden size="20" class="text-muted" />
   {/if}
   <div class="w-full">
     <div class="flex justify-between">
       {text}
       {#if shortcutLabel}
-        <span class="ps-4 text-gray-500">
+        <span class="ps-4 text-muted">
           {shortcutLabel}
         </span>
       {/if}
     </div>
     {#if subtitle}
-      <p class="text-xs text-gray-500">
+      <p class="text-xs text-muted">
         {subtitle}
       </p>
     {/if}

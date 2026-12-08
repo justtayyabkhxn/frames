@@ -2,11 +2,10 @@
   import { ControlBar, ControlBarContent, ControlBarHeader, ControlBarOverflow, ControlBarTitle } from '@immich/ui';
   import { mdiClose } from '@mdi/js';
   import type { Snippet } from 'svelte';
-  import type { ClassValue } from 'svelte/elements';
 
   interface Props {
     backIcon?: string;
-    class?: ClassValue;
+    class?: string;
     onClose?: () => void;
     title?: Snippet | string;
     leading?: Snippet;
@@ -17,8 +16,8 @@
   let { backIcon = mdiClose, class: className = '', onClose, title, leading, children, trailing }: Props = $props();
 </script>
 
-<div class="absolute top-0 w-full bg-transparent p-2" data-testid="control-bar">
-  <ControlBar closeIcon={backIcon} {onClose} shape="round" class={className}>
+<div class="absolute top-0 w-full bg-transparent" data-testid="control-bar">
+  <ControlBar closeIcon={backIcon} {onClose} shape="rectangle" class="bg-light px-3 {className}">
     {#if title || leading}
       <ControlBarHeader>
         {#if title}

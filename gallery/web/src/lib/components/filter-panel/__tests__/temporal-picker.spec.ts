@@ -315,7 +315,7 @@ describe('TemporalPicker component', () => {
   it('should highlight the selected month with active styling', async () => {
     const screen = await render(TemporalPicker, { timeBuckets: buckets, selectedYear: 2023, selectedMonth: 6 });
     const monthBtn = screen.getByTestId('month-btn-6').element();
-    expect(monthBtn.className).toContain('bg-immich-primary');
+    expect(monthBtn.className).toContain('bg-primary-100');
   });
 
   it('should call onYearSelect with the year when clicking an unselected year', async () => {

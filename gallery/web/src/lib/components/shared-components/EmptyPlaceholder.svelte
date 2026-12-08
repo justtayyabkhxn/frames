@@ -21,13 +21,13 @@
   type={onClick ? 'button' : undefined}
   onclick={onClick}
   class="{width} {className} flex flex-col place-content-center place-items-center rounded-2xl p-6 text-center transition-colors duration-[90ms] {onClick
-    ? 'hover:bg-subtle'
+    ? 'hover:bg-(--gallery-hover)'
     : ''}"
 >
-  <img {src} alt="" width="320" draggable="false" class="opacity-70 grayscale dark:opacity-40" />
+  <img {src} alt="" width="240" draggable="false" class="opacity-70 grayscale dark:opacity-40" />
 
   {#if title}
-    <h2 class="mt-4 text-2xl font-semibold text-dark">{title}</h2>
+    <h2 class="mt-6 text-[1.375rem] leading-7 font-normal text-dark">{title}</h2>
   {/if}
-  <p class="mt-2 text-[15px] leading-[22px] text-muted">{text}</p>
+  <p class="mt-2 max-w-80 text-sm leading-5 text-muted">{text}</p>
 </svelte:element>

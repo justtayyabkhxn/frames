@@ -2,6 +2,7 @@
   import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import MemoryCard from '#lib/components/memories/MemoryCard.svelte';
+  import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
   import MemoriesSettingsModal from '#lib/modals/MemoriesSettingsModal.svelte';
@@ -60,11 +61,11 @@
   {#if memoryManager.memories.length > 0}
     <div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {#if hasUpcoming}
-        <div class="col-span-full pt-2 text-lg font-semibold text-dark outline-none">{$t('memories_upcoming')}</div>
+        <div class="col-span-full pt-2 text-lg font-medium text-dark outline-none">{$t('memories_upcoming')}</div>
       {/if}
       {#each memoryManager.memories as memory, index (memory.id)}
         {#if hasUpcoming && index === upcomingCount}
-          <div class="col-span-full pt-6 text-lg font-semibold text-dark outline-none">{$t('memories_current')}</div>
+          <div class="col-span-full pt-6 text-lg font-medium text-dark outline-none">{$t('memories_current')}</div>
         {/if}
         <MemoryCard
           class="aspect-4/3 size-full"
@@ -89,5 +90,7 @@
     <div class="flex items-center justify-center py-16">
       <LoadingSpinner size="giant" />
     </div>
+  {:else if memoryManager.total !== undefined}
+    <EmptyPlaceholder text={$t('memories_empty')} class="mx-auto mt-10" />
   {/if}
 </UserPageLayout>

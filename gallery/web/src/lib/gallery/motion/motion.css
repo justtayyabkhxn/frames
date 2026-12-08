@@ -171,81 +171,6 @@
   transition-timing-function: var(--spring-bouncy);
 }
 
-/* Hovering a timeline photo lifts it out of the grid, over its neighbours. The thumbnail's one child
- * layer holds the photo, the hover gradient and the icons, so they all grow together (scaling only the
- * <img> left the gradient painting a dark block over the photo's old box). Selected photos already sit
- * shrunk in their frame, so they stay still.
- *
- * The frame's overflow-hidden never clipped that layer (the frame is not positioned and the layer is
- * absolute), so the photo always spilled out; what decided whether it covered a neighbour was paint
- * order. Each ancestor that clips or stacks is lifted while one of its photos is hovered: the image
- * grid (overflow-clip), the day section (contain: paint, a stacking context) and the month block
- * (transform, a stacking context).
- *
- * The raise outlives the hover: thumbnail-lift.ts keeps `data-motion-settling` on the photo while it
- * shrinks back (400ms, SETTLE_MS), so it settles into place smoothly instead of being clipped and buried
- * the moment the cursor leaves. */
-[data-thumbnail-focus-container] > div {
-  /* Each photo's layer is its own stacking context at rest, so its icons (z-2 inside it) stay with it. Without
-   * this they compete with the lifted photo (z-index 2) directly, and a later neighbour's badge paints over it. */
-  z-index: 0;
-  /* Set by thumbnail-lift.ts on entering: photos at the scroll area's edge grow only toward the open side. */
-  transform-origin: var(--gallery-lift-origin, center);
-  transition:
-    scale 400ms var(--ease-settle),
-    box-shadow 400ms var(--ease-settle);
-}
-
-[data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling]) > div {
-  z-index: 1;
-}
-
-/* The photo growing sits above one still shrinking back (z-index 1), whichever comes first in the page,
- * so moving to the next photo never leaves the last one painted over it. Same at each raised ancestor. */
-[data-thumbnail-focus-container]:not([data-selected]):hover > div {
-  z-index: 2;
-  scale: 1.1;
-  /* Three layers read as a raised card: a tight contact shadow at the edge, a mid shadow, and a wide soft
-   * one falling below. A hairline light edge keeps the outline in dark mode. */
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.18),
-    0 3px 6px rgb(0 0 0 / 0.5),
-    0 12px 24px -2px rgb(0 0 0 / 0.55),
-    0 32px 64px -6px rgb(0 0 0 / 0.85);
-  transition:
-    scale 600ms var(--ease-settle),
-    box-shadow var(--motion-base) var(--ease-settle);
-}
-
-[data-image-grid]:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
-  overflow: visible;
-}
-
-section[data-group]:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
-  contain: layout style;
-  z-index: 1;
-}
-
-.timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):is(:hover, [data-motion-settling])) {
-  z-index: 1;
-}
-
-section[data-group]:has([data-thumbnail-focus-container]:not([data-selected]):hover),
-.timeline-month:has([data-thumbnail-focus-container]:not([data-selected]):hover) {
-  z-index: 2;
-}
-
-/* A photo in a day's first row grows up toward the day's date; the date moves up by the same amount
- * (`--gallery-title-lift`, set by thumbnail-lift.ts) so the gap between them holds. Only while set: a
- * translate at rest would make every date row a stacking context. */
-section[data-group] > div:first-child {
-  transition: translate 500ms var(--ease-settle);
-}
-
-section[data-group][data-motion-title-lift] > div:first-child {
-  translate: 0 calc(-1 * var(--gallery-title-lift));
-}
-
 /* The check pops when a press selects something. `data-just-pressed` is set by press.ts for a
  * moment after a press, so checks that are already on when a page renders stay still. */
 [role='checkbox'][aria-checked='true'][data-just-pressed] [data-icon-select],
@@ -553,7 +478,6 @@ section > div > [data-motion-memory]:last-child {
     animation: none;
   }
 
-  [data-thumbnail-focus-container]:not([data-selected]):hover > div,
   a[href*='city=']:hover .overflow-hidden > img.object-cover,
   a[href*='/people/']:hover img.rounded-full {
     scale: none;

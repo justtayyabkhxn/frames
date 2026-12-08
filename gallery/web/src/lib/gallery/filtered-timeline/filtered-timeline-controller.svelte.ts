@@ -165,7 +165,7 @@ export class FilteredTimelineController {
   timelineReloadToken = $state(0);
   grouping = $state<TimelineGrouping>('day');
   temporalAnchor = $state<TimelineTemporalAnchor | undefined>();
-  filterCollapsed = $state(loadFilterCollapsed());
+  filterCollapsed = $state(loadFilterCollapsed(true));
   smartFacets = $state<SmartSearchFacetsResponseDto>();
 
   readonly personNames = new SvelteMap<string, string>();

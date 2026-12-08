@@ -251,7 +251,7 @@ describe('FilterPanel', () => {
   });
 
   describe('collapsed state persistence', () => {
-    const COLLAPSED_KEY = 'gallery-filter-collapsed';
+    const COLLAPSED_KEY = 'frames-filter-collapsed';
 
     beforeEach(() => {
       localStorage.clear();
@@ -493,7 +493,7 @@ describe('hidden prop', () => {
   });
 
   it('should render nothing when hidden and collapsed in localStorage', async () => {
-    localStorage.setItem('gallery-filter-collapsed', JSON.stringify(true));
+    localStorage.setItem('frames-filter-collapsed', JSON.stringify(true));
     await render(FilterPanel, {
       props: {
         config: { sections: ['rating'], providers: {} },

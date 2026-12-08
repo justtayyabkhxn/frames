@@ -34,7 +34,7 @@
 
   // Same pill as the user sidebar (sidebar-nav-item.svelte), over @immich/ui's NavbarItem
   const item =
-    'mx-3 h-11 w-[calc(100%-1.5rem)] rounded-full py-0 ps-4 text-dark hover:text-dark aria-[current=page]:bg-primary-100 aria-[current=page]:text-primary-950';
+    'mx-3 h-12 w-[calc(100%-1.5rem)] gap-4 rounded-full py-0 ps-4 text-dark hover:text-dark aria-[current=page]:bg-primary-100 aria-[current=page]:text-primary-950';
 </script>
 
 <AppShell>
@@ -45,7 +45,7 @@
     bind:open={sidebarStore.isOpen}
     class="flex h-full flex-col justify-between gap-2 border-none shadow-none"
   >
-    <div class="flex flex-col gap-1 pt-8">
+    <div class="flex flex-col gap-1 pt-2">
       <NavbarItem title={$t('admin.queues')} href={Route.queues()} icon={mdiTrayFull} class={item} />
       <NavbarItem title={$t('admin.face_cleanup')} href={Route.faceCleanup()} icon={mdiFaceRecognition} class={item} />
       <NavbarItem title={$t('settings')} href={Route.systemSettings()} icon={mdiCog} class={item} />

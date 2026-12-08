@@ -7,7 +7,7 @@
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { AssetTypeEnum } from '@immich/sdk';
   import { IconButton, modalManager } from '@immich/ui';
-  import { mdiChevronLeft, mdiChevronRight, mdiClose, mdiCog, mdiFullscreen, mdiPause, mdiPlay } from '@mdi/js';
+  import { mdiChevronLeft, mdiChevronRight, mdiClose, mdiCogOutline, mdiFullscreen, mdiPause, mdiPlay } from '@mdi/js';
   import { onDestroy, onMount } from 'svelte';
   import { useSwipe } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
@@ -180,7 +180,7 @@
 
 {#if showControls}
   <div
-    class="dark m-4 flex gap-1 rounded-full bg-black/55 p-1"
+    class="dark m-4 flex gap-1 rounded-full bg-[#1e1f20]/85 p-1 shadow-lg backdrop-blur-md"
     onmouseenter={() => (isOverControls = true)}
     onmouseleave={() => (isOverControls = false)}
     transition:fly={{ duration: 150 }}
@@ -225,7 +225,7 @@
       variant="ghost"
       shape="round"
       color="secondary"
-      icon={mdiCog}
+      icon={mdiCogOutline}
       onclick={onShowSettings}
       aria-label={$t('slideshow_settings')}
     />

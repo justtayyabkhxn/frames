@@ -736,7 +736,7 @@
       ? externalToggle
         ? 'w-0'
         : 'w-12'
-      : 'w-64 border-r border-gray-200/60 bg-light dark:border-white/5'}"
+      : 'w-64 bg-light'}"
     data-testid="filter-panel-shell"
   >
     {#if collapsed && !externalToggle}
@@ -767,11 +767,9 @@
         data-testid="discovery-panel"
         inert={collapsed}
       >
-        <div
-          class="sticky top-0 z-5 flex items-center justify-between border-b border-gray-200 bg-light px-4 py-2.5 dark:border-gray-700"
-        >
+        <div class="sticky top-0 z-5 flex h-14 items-center justify-between bg-light ps-4 pe-2">
           <div class="flex items-center gap-1">
-            <span class="text-sm font-medium">{$t('filters')}</span>
+            <span class="text-base font-medium">{$t('filters')}</span>
             {#if renderableSections.length > 0}
               <FilterSectionMenu
                 bind:open={sectionMenuOpen}
@@ -787,12 +785,12 @@
           </div>
           <button
             type="button"
-            class="flex size-6 items-center justify-center rounded-full text-gray-500 hover:bg-subtle dark:text-gray-400"
+            class="flex size-10 items-center justify-center rounded-full text-muted hover:bg-(--gallery-hover)"
             onclick={() => (collapsed = true)}
             data-testid="collapse-panel-btn"
             aria-label={$t('collapse')}
           >
-            <Icon icon={mdiClose} size="16" />
+            <Icon icon={mdiClose} size="20" />
           </button>
         </div>
 

@@ -32,7 +32,7 @@
   {sidebar}
   {buttons}
 >
-  <FilteredTimeline {...timeline}>
+  <FilteredTimeline navbarFilter={!hideNavbar} {...timeline}>
     {@render children()}
   </FilteredTimeline>
 </UserPageLayout>
