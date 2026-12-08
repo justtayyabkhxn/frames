@@ -8,19 +8,15 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pipeline } from 'node:stream';
 import { registerApi } from './lib/api.mjs';
-import { registerClusters } from './lib/clusters.mjs';
-import { registerDav } from './lib/dav.mjs';
 import { registerAi } from './lib/ai.mjs';
-import { registerDuplicates } from './lib/duplicates.mjs';
 import { registerMap } from './lib/map.mjs';
 import { registerMedia } from './lib/media.mjs';
 import { openDb } from './lib/db.mjs';
-import { HttpError, json, Router, sendFile } from './lib/http.mjs';
+import { HttpError, json, Router } from './lib/http.mjs';
 import { Indexer, mimeOf } from './lib/indexer.mjs';
 import { Library } from './lib/library.mjs';
 import { Previews } from './lib/previews.mjs';
 import { describe, resources } from './lib/resources.mjs';
-import { renderShell } from './lib/shell.mjs';
 import { registerImmich } from './lib/immich/server.mjs';
 import { APP_ROOT, findExiftool, findFfmpeg, GALLERY_BUILD, TOOLS } from './lib/tools.mjs';
 import {
@@ -63,7 +59,6 @@ const DATA = process.env.FRAMES_DATA ? path.resolve(process.env.FRAMES_DATA) : p
 process.env.TMP = process.env.TEMP = process.env.TMPDIR = path.join(DATA, 'tmp');
 fs.mkdirSync(process.env.TMP, { recursive: true });
 const CONFIG = path.join(DATA, 'config.json');
-const JS = process.env.FRAMES_JS ? path.resolve(process.env.FRAMES_JS) : path.join(APP_ROOT, 'js');
 const PORT = Number(process.env.PORT) || 7310;
 const argv = process.argv.slice(2);
 // Phones on the same network can connect (with the pairing code); --local keeps Frames to this PC
@@ -155,8 +150,7 @@ const probe = () =>
     async (r) => (r.headers.get('x-frames') === 'starting' ? { starting: true } : await r.json().catch(() => ({}))),
     () => null,
   );
-const appUrl = () =>
-  `http://localhost:${PORT}/${fs.existsSync(path.join(GALLERY_BUILD, 'index.html')) ? '' : 'apps/memories/'}`;
+const appUrl = () => `http://localhost:${PORT}/`;
 const ips = LAN ? lanAddresses() : [];
 /** A link in the browser, a folder in Explorer (so cmd never parses a folder name with &). */
 function open(target) {
@@ -305,8 +299,7 @@ for (;;) {
     if ((await key(`\n   ${c.bold('R')} try again   ${c.dim('any other key closes')}`)) !== 'r') quit();
   }
 }
-const MAIN_JS = path.join(JS, 'memories-main.js');
-if (!fs.existsSync(path.join(GALLERY_BUILD, 'index.html')) && !fs.existsSync(MAIN_JS)) {
+if (!fs.existsSync(path.join(GALLERY_BUILD, 'index.html'))) {
   console.error('The web interface is not built yet. Run: node standalone/build-gallery.mjs');
   process.exit(1);
 }
@@ -460,20 +453,15 @@ async function askRoot() {
 
 const locale = Intl.DateTimeFormat().resolvedOptions().locale;
 const ctx = {
-  version: JSON.parse(fs.readFileSync(path.join(APP_ROOT, 'package.json'), 'utf8')).version,
   port: PORT,
   uid: 'me',
   displayName: os.userInfo().username,
   token: randomBytes(24).toString('hex'),
-  buildId: (fs.statSync(MAIN_JS, { throwIfNoEntry: false })?.mtimeMs ?? 0).toString(36),
   language: locale.split('-')[0],
-  locale: locale.replace('-', '_'),
   dataDir: DATA,
   root: await askRoot(),
   et: await findExiftool(),
   ff: findFfmpeg(),
-  dayFilters: [],
-  clustersOf: {},
 };
 if (!ctx.ff) console.warn('ffmpeg not found: thumbnails and video previews will be missing.');
 // In a console these are in ? help
@@ -532,12 +520,9 @@ await ctx.lib.migrateLegacyFolders();
 
 const router = new Router();
 registerApi(router, ctx);
-registerClusters(router, ctx);
 registerMap(router, ctx);
 registerMedia(router, ctx);
 registerAi(router, ctx);
-registerDuplicates(router, ctx);
-registerDav(router, ctx);
 registerImmich(router, ctx);
 
 const MIME = {
@@ -556,7 +541,6 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
   '.txt': 'text/plain',
 };
-const hasGallery = fs.existsSync(path.join(GALLERY_BUILD, 'index.html'));
 const appLink = appUrl();
 /** Gallery's static web app with SPA fallback; index.html marks the browser signed in (single local user). */
 function serveGallery(req, res, p) {
@@ -581,7 +565,6 @@ function serveGallery(req, res, p) {
   pipeline(fs.createReadStream(file), res, () => {});
 }
 
-const shell = () => renderShell(ctx);
 const ALLOWED_HOSTS = localHosts(PORT);
 
 const QR = ips[0] ? qrLines(pairUrl(ips[0], PORT, KEY)) : null;
@@ -629,24 +612,13 @@ async function handler(req, res) {
       return res.end('// Frames: no service worker cache');
     }
 
-    if (p === '/apps/memories' || (p === '/' && !hasGallery))
-      return res.writeHead(302, { Location: '/apps/memories/' }).end();
-    if (p === '/custom.css') return res.writeHead(200, { 'Content-Type': 'text/css' }).end();
     if (p === '/.well-known/immich') return json(res, { api: { endpoint: '/api' } });
-    if (p.startsWith('/apps/memories/js/'))
-      return sendFile(req, res, path.join(JS, path.basename(p)), {
-        type: p.endsWith('.js') ? 'text/javascript' : undefined,
-        cache: 'no-cache',
-      });
-    if (p.startsWith('/apps/memories/img/'))
-      return sendFile(req, res, path.join(APP_ROOT, 'img', path.basename(p)), { type: 'image/svg+xml' });
     const m = router.match(req.method, p);
     if (m) return await m.fn(req, res, m.params, url);
-    if (req.method === 'GET' && p.startsWith('/apps/memories/') && !p.startsWith('/apps/memories/api/')) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end(shell());
-    }
-    if (hasGallery && SAFE.has(req.method) && !p.startsWith('/api/') && !p.startsWith('/remote.php/'))
+    // Bookmarks of the old interface
+    if (req.method === 'GET' && (p === '/apps/memories' || /^\/apps\/memories\/(?!api\/)/.test(p)))
+      return res.writeHead(302, { Location: '/' }).end();
+    if (SAFE.has(req.method) && !p.startsWith('/api/') && !p.startsWith('/apps/') && !p.startsWith('/remote.php/'))
       return serveGallery(req, res, p);
     if (p.startsWith('/api/') && !p.startsWith('/api/socket.io'))
       console.warn(`Gallery UI asked for ${req.method} ${p}, which Frames does not support yet`);

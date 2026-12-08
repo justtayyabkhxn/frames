@@ -1,16 +1,11 @@
 import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LensDaemon, PINS, SEARCH_TIMEOUT } from './ai-lens.mjs';
-import { DAV, destination, sendMultistatus } from './dav.mjs';
-import { badRequest, HttpError, json, notFound, readBody, readJson, sendFile } from './http.mjs';
-import { ARCHIVE } from './indexer.mjs';
+import { LensDaemon, PINS } from './ai-lens.mjs';
+import { badRequest, HttpError, json, notFound, sendFile } from './http.mjs';
 import { FFMPEG_JOB, pool, resources } from './resources.mjs';
 
-const API = '/apps/memories/api';
 const LENS = '/index.php/apps/memories/lens';
-/** Faces the user removed from a person; lens never auto-clusters them again. */
-const REJECTED = -1;
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS faces (
@@ -110,11 +105,8 @@ const VIDEO_TILE = 'scale=512:512:force_original_aspect_ratio=increase,crop=512:
 /** Seconds to sample (at 1/8, 3/8, 5/8, 7/8 of the length); short or unknown lengths sample near the start. */
 export const videoFrameTimes = (len) => [1, 3, 5, 7].map((k) => (len > 2 ? (len * k) / 8 : ((k - 1) * 10) / 100));
 
-/** "123-IMG_1.jpg" -> 123 */
-export const faceIdOf = (item) => Number(/^(\d+)-/.exec(item ?? '')?.[1]) || 0;
-
 export function registerAi(router, ctx) {
-  const { db, lib, uid } = ctx;
+  const { db, lib } = ctx;
   db.exec(SCHEMA);
   for (const col of ['hidden INTEGER NOT NULL DEFAULT 0', 'favorite INTEGER NOT NULL DEFAULT 0', 'birthdate TEXT'])
     if (!db.q('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get('people', col.split(' ')[0]))
@@ -138,7 +130,6 @@ export function registerAi(router, ctx) {
     db.q('SELECT 1 FROM faces WHERE cluster = ?1 UNION ALL SELECT 1 FROM people WHERE id = ?1').get(Number(name))
       ? Number(name)
       : undefined);
-  const mustCluster = (name) => clusterOf(name) ?? fail(notFound(`No such person: ${name}`));
   const facesOf = (cluster) =>
     cluster === null
       ? db.q('SELECT * FROM faces WHERE cluster IS NULL OR cluster < 0').all()
@@ -146,33 +137,7 @@ export function registerAi(router, ctx) {
   const bestFace = (cluster) =>
     db.q('SELECT * FROM faces WHERE cluster = ? ORDER BY score * w * h DESC LIMIT 1').get(cluster);
 
-  function listPeople(fileid) {
-    const rows = db
-      .q(
-        `SELECT f.cluster AS id, p.name, p.cover, count(DISTINCT f.fileid) AS count
-         FROM faces f JOIN media m ON m.id = f.fileid AND m.livevideo = 0 LEFT JOIN people p ON p.id = f.cluster
-         WHERE f.cluster > 0 AND (:fileid = 0 OR f.cluster IN (SELECT cluster FROM faces WHERE fileid = :fileid))
-         GROUP BY f.cluster ORDER BY p.name IS NULL, count DESC, f.cluster`,
-      )
-      .all({ fileid });
-    return rows.map((r) => {
-      const cover =
-        (r.cover && db.q('SELECT * FROM faces WHERE id = ? AND cluster = ?').get(r.cover, r.id)) || bestFace(r.id);
-      return {
-        id: r.id,
-        user_id: uid,
-        name: r.name ?? '',
-        count: r.count,
-        cover: cover?.id ?? null,
-        cover_etag: cover ? (lib.node(cover.fileid)?.etag ?? '') : '',
-        cluster_id: r.id,
-        cluster_type: 'recognize',
-      };
-    });
-  }
-  ctx.clustersOf.recognize = (fileid) => listPeople(fileid);
-
-  /** Assign faces to a person (REJECTED = unassign) in lens and locally. */
+  /** Assign faces to a person (-1 = removed from that person) in lens and locally. */
   async function assign(faces, cluster) {
     if (!faces.length) return;
     await mustLens().post('/v1/faces/assign', { ids: faces.map((f) => f.point), cluster_id: cluster });
@@ -185,66 +150,6 @@ export function registerAi(router, ctx) {
     if (id) return id;
     return db.q('INSERT INTO people (id, name) VALUES (?, ?) RETURNING id').get(newPersonId(), name).id;
   }
-
-  async function rename(from, to) {
-    const src = mustCluster(from);
-    const dst = clusterOf(to);
-    if (dst && dst !== src) {
-      await assign(facesOf(src), dst);
-      db.q('DELETE FROM people WHERE id = ?').run(src);
-    } else if (!dst) {
-      db.q('INSERT INTO people (id, name) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name').run(
-        src,
-        to,
-      );
-    }
-  }
-
-  /* ---------------- timeline filter ?recognize=<user>/<name> ---------------- */
-  ctx.dayFilters.push((p, f) => {
-    if (!p.has('recognize')) return;
-    const name = p.get('recognize').split('/').slice(1).join('/');
-    f.cluster = true;
-    f.joins.push('JOIN faces fc ON fc.fileid = n.id');
-    if (name === 'NULL') f.where.push('(fc.cluster IS NULL OR fc.cluster < 0)');
-    else {
-      f.where.push('fc.cluster = :rcl');
-      f.args.rcl = clusterOf(name) ?? 0;
-    }
-    f.select = `${f.select ?? ''}, fc.id AS faceid`;
-    if (!p.has('facerect')) return;
-    f.select += ', fc.x AS face_x, fc.y AS face_y, fc.w AS face_w, fc.h AS face_h';
-    f.post.push((o) => {
-      o.facerect = { x: o.face_x, y: o.face_y, w: o.face_w, h: o.face_h };
-      for (const k of ['face_x', 'face_y', 'face_w', 'face_h']) delete o[k];
-    });
-  });
-
-  /* ---------------- clusters API ---------------- */
-  router.add('GET', `${API}/clusters/recognize`, (req, res) => json(res, listPeople(0)));
-
-  router.add('GET', `${API}/clusters/recognize/preview`, async (req, res, _, url) => {
-    const cluster = mustCluster(url.searchParams.get('name'));
-    const cover = Number(url.searchParams.get('cover')) | 0;
-    const face = db.q('SELECT * FROM faces WHERE id = ? AND cluster = ?').get(cover, cluster) ?? bestFace(cluster);
-    const file = face && (await faceCrop(face));
-    if (!file) throw notFound('No photos found in this cluster');
-    sendFile(req, res, file, { type: 'image/jpeg' });
-  });
-
-  router.add('POST', `${API}/clusters/recognize/set-cover`, async (req, res) => {
-    const { name, fileid } = await readJson(req);
-    const cluster = mustCluster(String(name));
-    const face = db.q('SELECT id FROM faces WHERE cluster = ? AND fileid = ?').get(cluster, Number(fileid) | 0);
-    if (!face) throw notFound('Photo not in this cluster');
-    db.q('INSERT INTO people (id, cover) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET cover = excluded.cover').run(
-      cluster,
-      face.id,
-    );
-    json(res, {});
-  });
-
-  router.add('GET', `${API}/recognize/api-key`, (req, res) => json(res, { apiKey: '' }));
 
   async function basePreview(n) {
     const file = ctx.previews.file(n.id, 'base');
@@ -329,12 +234,6 @@ export function registerAi(router, ctx) {
   };
   const personName = (id) => db.q('SELECT name FROM people WHERE id = ?').get(id)?.name ?? '';
 
-  router.add('GET', `${API}/faces/:id/crop`, async (req, res, { id }) => {
-    const file = await faceCrop(faceById(id));
-    if (!file) throw notFound('No preview');
-    sendFile(req, res, file, { type: 'image/jpeg', cache: 'private, max-age=86400' });
-  });
-
   /** Unassigned faces that may be this person (Gallery's 0.5-0.7 band), minus ones turned down. */
   async function suggestions(id) {
     const exclude = db
@@ -359,7 +258,6 @@ export function registerAi(router, ctx) {
     else throw badRequest('Unknown action');
   }
 
-  /** Faces that look misfiled (Gallery's vote rule, in lens), each with its current local row; 'stay' faces skipped. */
   /** Faces that look misfiled (Gallery's vote rule, in lens), each with its current local row; 'stay' faces skipped. */
   async function audit({ maxDistance, minFaces } = {}) {
     const exclude = db
@@ -389,147 +287,6 @@ export function registerAi(router, ctx) {
     audit,
     newPersonId,
   };
-
-  router.add('GET', `${API}/people/:cluster/suggestions`, async (req, res, { cluster }) => {
-    const id = mustCluster(cluster);
-    const out = await suggestions(id);
-    json(res, { name: personName(id), total: out.length, items: out });
-  });
-
-  router.add('POST', `${API}/people/:cluster/suggestions/:faceid`, async (req, res, { cluster, faceid }) => {
-    const { action } = await readJson(req);
-    await actOnSuggestion(mustCluster(cluster), faceById(faceid), action);
-    json(res, { acted: action });
-  });
-
-  router.add('GET', `${API}/faces/cleanup`, async (req, res) => {
-    const people = new Map();
-    for (const { face: f, ...it } of await audit()) {
-      const p =
-        people.get(f.cluster) ??
-        people
-          .set(f.cluster, {
-            cluster: f.cluster,
-            name: personName(f.cluster),
-            total: db.q('SELECT count(*) AS n FROM faces WHERE cluster = ?').get(f.cluster).n,
-            faces: [],
-          })
-          .get(f.cluster);
-      const out = faceOut(f);
-      if (out)
-        p.faces.push({
-          ...out,
-          suspected: it.suspected,
-          suspectedName: personName(it.suspected),
-          votes: it.other,
-          own: it.own,
-        });
-    }
-    const list = [...people.values()].filter((p) => p.faces.length);
-    for (const p of list) p.overCap = p.faces.length / p.total > 0.5;
-    list.sort((a, b) => b.faces.length - a.faces.length);
-    json(res, { people: list });
-  });
-
-  router.add('POST', `${API}/faces/cleanup/apply`, async (req, res) => {
-    const { move = [], stay = [] } = await readJson(req);
-    const byTarget = Map.groupBy(move, (m) => Number(m.to));
-    for (const [to, items] of byTarget)
-      await assign(
-        items.map((m) => faceById(m.faceid)),
-        to,
-      );
-    for (const id of stay) {
-      const f = faceById(id);
-      verdict.run(f.point, f.cluster ?? 0, 'stay');
-    }
-    json(res, { moved: move.length, kept: stay.length });
-  });
-
-  /* ---------------- DAV: /recognize/<uid>/faces/<name>/<faceid>-<basename> ---------------- */
-  const facesHref = (...parts) => `${DAV}/recognize/${uid}/${parts.map(encodeURIComponent).join('/')}`;
-  const faceEntry = (area, name, face) => {
-    const n = lib.node(face.fileid);
-    if (!n) return null;
-    return {
-      href: facesHref(area, ...(name ? [name] : []), `${face.id}-${n.name}`),
-      props: {
-        'd:getcontenttype': n.mime,
-        'd:getcontentlength': n.size,
-        'd:getetag': `"${n.etag}"`,
-        'd:getlastmodified': new Date(n.mtime * 1000).toUTCString(),
-        'd:displayname': n.name,
-        'oc:fileid': n.id,
-      },
-    };
-  };
-
-  async function recognizeDav(req, res, segs) {
-    if (segs[1] !== uid) throw notFound();
-    const [, , area] = segs;
-    const unassigned = area === 'unassigned-faces';
-    if (!unassigned && area !== 'faces') throw notFound();
-    const name = unassigned ? 'NULL' : segs[3];
-    const item = unassigned ? segs[3] : segs[4];
-    const faceOf = () => db.q('SELECT * FROM faces WHERE id = ?').get(faceIdOf(item)) ?? fail(notFound());
-
-    switch (req.method) {
-      case 'PROPFIND': {
-        await readBody(req);
-        const list = [
-          { href: facesHref(area, ...(name && !unassigned ? [name] : [])) + '/', props: {}, collection: true },
-        ];
-        if (!name)
-          for (const p of listPeople(0))
-            list.push({ href: facesHref(area, p.name || String(p.id)) + '/', props: {}, collection: true });
-        else if (req.headers.depth !== '0')
-          for (const face of facesOf(unassigned ? null : mustCluster(name)))
-            list.push(faceEntry(area, unassigned ? null : name, face));
-        return sendMultistatus(res, list.filter(Boolean));
-      }
-      case 'MKCOL':
-        if (!name || unassigned || item) throw badRequest();
-        if (clusterOf(name)) throw new HttpError(405, 'Already exists');
-        ensurePerson(name);
-        return res.writeHead(201).end();
-      case 'MOVE': {
-        const [dRoot, dUid, dArea, dName] = destination(req);
-        if (dRoot !== 'recognize' || dUid !== uid || dArea !== 'faces' || !dName) throw badRequest('Bad Destination');
-        if (item) await assign([faceOf()], ensurePerson(dName));
-        else if (!unassigned) await rename(name, dName);
-        else throw badRequest();
-        return res.writeHead(201).end();
-      }
-      case 'DELETE':
-        if (item) await assign([faceOf()], REJECTED);
-        else if (name && !unassigned) {
-          const cluster = mustCluster(name);
-          await assign(facesOf(cluster), REJECTED);
-          db.q('DELETE FROM people WHERE id = ?').run(cluster);
-        } else throw badRequest();
-        return res.writeHead(204).end();
-    }
-    throw new HttpError(405, 'Method not allowed');
-  }
-  ctx.davCollections ??= {};
-  ctx.davCollections.recognize = recognizeDav;
-
-  /* ---------------- smart search ---------------- */
-  router.add('GET', `${API}/lens/search`, async (req, res, _, url) => {
-    const text = url.searchParams.get('text')?.trim();
-    if (!text) throw badRequest('Search text must not be empty');
-    const limit = Math.min(500, Math.max(1, Number(url.searchParams.get('limit')) || 50));
-    const exclude = db
-      .q('SELECT id FROM nodes WHERE dir = 1 AND (path = ? OR path LIKE ?)')
-      .all(ARCHIVE, `${ARCHIVE}/%`)
-      .map((r) => r.id);
-    const { hits } = await mustLens().post('/v1/search', { text, exclude, limit }, SEARCH_TIMEOUT);
-    const byId = db.q(
-      `SELECT n.id AS fileid, n.etag, n.mime AS mimetype, m.w, m.h, m.epoch, m.dayid
-       FROM nodes n JOIN media m ON m.id = n.id WHERE n.id = ? AND m.livevideo = 0`,
-    );
-    json(res, hits.map((h) => byId.get(h.fileid) && { ...byId.get(h.fileid), score: h.score }).filter(Boolean));
-  });
 
   /* ---------------- endpoints the lens daemon pulls from ---------------- */
   const lensAuth = () => `Basic ${Buffer.from(`frames:${ctx.token}`).toString('base64')}`;

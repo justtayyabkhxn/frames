@@ -16,22 +16,22 @@ Frames turns a folder of photos on the user's disk into a private, Google Photos
 
 ## Positioning
 
-Fully offline and local. Everything (index, thumbnails, place names, face grouping, natural-language search, video transcoding) runs on the user's own machine from a self-contained folder; photos never leave the disk. It is a fork of Nextcloud Memories (https://github.com/pulsejet/memories.git, AGPL-3.0) re-hosted on a local Node backend instead of Nextcloud.
+Fully offline and local. Everything (index, thumbnails, place names, face grouping, natural-language search, video transcoding) runs on the user's own machine from a self-contained folder; photos never leave the disk. It started as a fork of Nextcloud Memories (https://github.com/pulsejet/memories.git, AGPL-3.0); its interface is Gallery's web app (an Immich fork, AGPL-3.0) served by a local Node backend that answers the Immich API.
 
 ## Operating Context
 
 - Started by double-clicking `frames.cmd`; opens in the user's browser at `http://localhost:7310`, single user, no login.
 - First run asks for the photo folder, then indexes in the background with progress in the top bar; the user browses while it works.
-- Distributed as a portable folder (`dist/Frames`) copied to the user's personal PC; no installs, no internet after packaging (map tiles from OpenStreetMap only when online).
+- Distributed as a portable folder (`dist/Frames`) copied to the user's personal PC; no installs, no internet after packaging (maps use a built-in offline basemap).
 
 ## Capabilities and Constraints
 
-- Views: Timeline, Explore, Folders, Favorites, Albums, People, Archive, On this day, Places, Map, Tags, Trash, Videos, search.
-- Actions: view (photos, videos, live/motion photos, panoramas), edit (photo editor, dates, location, tags), favorite, archive, delete/restore, move, download/zip, albums, people naming/merging, ratings, filters, duplicates.
+- Views: Photos, Explore, Map, People, Places, Tags, Folders, Albums, Favorites, Archive, Locked folder, Trash, Memories, Recently added, Search, Utilities (duplicates, large files, cleanup).
+- Actions: view (photos, videos, live photos, panoramas), edit (dates, location, tags, ratings), favorite, archive, delete/restore, move, download/zip, albums, people naming/merging, ratings, filters, duplicates.
 - No uploads: photos are added by copying them into the library folder (then rescan); Frames only keeps its own metadata alongside.
 - Not available: share links and multi-user features (no public server).
-- Frontend is the Memories Vue 3 app (`src/`) using `@nextcloud/vue` components; the page shell and theme tokens are served by `standalone/lib/shell.mjs`. Product name is "Frames"; internal ids remain `memories`.
-- Translations exist for many languages (`l10n/`); UI strings go through `t('memories', …)`.
+- Frontend is Gallery's SvelteKit web app, vendored in `gallery/` and built to `gallery/web/build`; Frames' changes to it stay small (`standalone/gallery-overlay.mjs`, `standalone/gallery-files/`) so Gallery updates can be re-synced. Product name is "Frames".
+- Translations come from Gallery (`gallery/i18n/`).
 
 ## Brand Commitments
 

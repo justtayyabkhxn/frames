@@ -22,8 +22,6 @@ export function setup({ lensPost, lensGet, register } = {}) {
   const ctx = {
     db,
     root: tmp,
-    dayFilters: [],
-    clustersOf: {},
     indexer: { status: {}, indexPath: async () => {} },
     displayName: 'Me',
     uid: 'me',

@@ -1,6 +1,5 @@
-import { badRequest, HttpError, json, readJson } from './http.mjs';
+import { HttpError } from './http.mjs';
 
-const API = '/apps/memories/api';
 /** Cosine distance presets for the review screen (SigLIP image vectors). */
 export const SENSITIVITY = { strict: 0.015, normal: 0.03, loose: 0.06 };
 
@@ -14,7 +13,7 @@ export const groupKey = (ids) => [...ids].sort((a, b) => a - b).join(',');
 
 const shared = new WeakMap();
 
-/** Lens duplicate groups, dismissals and resolving, shared by Frames' and Gallery's APIs (one cache per ctx). */
+/** Lens duplicate groups, dismissals and resolving, for the Gallery API (one cache per ctx). */
 export function duplicatesOf(ctx) {
   if (shared.has(ctx)) return shared.get(ctx);
   const { db, lib } = ctx;
@@ -106,25 +105,4 @@ export function duplicatesOf(ctx) {
   const api = { scan, resolve, dismiss };
   shared.set(ctx, api);
   return api;
-}
-
-export function registerDuplicates(router, ctx) {
-  const dups = duplicatesOf(ctx);
-
-  router.add('GET', `${API}/duplicates`, async (req, res, _, url) => {
-    const p = url.searchParams;
-    json(res, await dups.scan(SENSITIVITY[p.get('sensitivity')] ?? SENSITIVITY.normal, { refresh: p.has('refresh') }));
-  });
-
-  router.add('POST', `${API}/duplicates/resolve`, async (req, res) => {
-    const { keep = [], trash = [] } = await readJson(req);
-    if (!Array.isArray(keep) || !Array.isArray(trash) || !trash.length) throw badRequest('Nothing to trash');
-    json(res, { trashed: (await dups.resolve(keep, trash)).length });
-  });
-
-  router.add('POST', `${API}/duplicates/dismiss`, async (req, res) => {
-    const { keys = [] } = await readJson(req);
-    dups.dismiss(keys);
-    json(res, { dismissed: keys.length });
-  });
 }

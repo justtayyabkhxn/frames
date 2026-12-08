@@ -114,14 +114,11 @@ export function renderTile(z, x, y, { land = [], borders = land, states = [] }) 
 
 /**
  * Offline basemap rendered from the planet boundaries (countries + states), cached on disk.
- * isOnline() tells whether the browser can use OSM tiles directly (rechecked at most every 5 min).
  */
 export function createTiles(ctx, places) {
   const dir = path.join(ctx.dataDir, 'tiles');
   let basemap = null;
   let blank = null;
-  let online = true;
-  let checked = 0;
 
   const save = (file, buf) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -165,17 +162,5 @@ export function createTiles(ctx, places) {
     return { buf, maxAge: 86400 };
   }
 
-  /** Last known reachability of the OSM tile server; refreshes in the background. */
-  function isOnline() {
-    if (Date.now() - checked > 5 * 60_000) {
-      checked = Date.now();
-      fetch('https://tile.openstreetmap.org/', { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then(
-        () => (online = true),
-        () => (online = false),
-      );
-    }
-    return online;
-  }
-
-  return { get, isOnline };
+  return { get };
 }

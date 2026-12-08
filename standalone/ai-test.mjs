@@ -1,19 +1,16 @@
-// Self-check for People logic in lib/ai.mjs (no Python needed): node standalone/ai-test.mjs
+// Self-check for People (lib/ai.mjs) and duplicates logic, no Python needed: node standalone/ai-test.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { faceCropFilter, faceIdOf, frameBox, legacyMatches, registerAi, videoBox, videoFrameTimes } from './lib/ai.mjs';
+import { faceCropFilter, frameBox, legacyMatches, registerAi, videoBox, videoFrameTimes } from './lib/ai.mjs';
 import { LensDaemon } from './lib/ai-lens.mjs';
-import { registerApi } from './lib/api.mjs';
-import { pickKeep, registerDuplicates } from './lib/duplicates.mjs';
+import { duplicatesOf, pickKeep } from './lib/duplicates.mjs';
 import { openDb } from './lib/db.mjs';
 import { Router } from './lib/http.mjs';
 
 assert.deepEqual(videoFrameTimes(8), [1, 3, 5, 7]);
 assert.deepEqual(videoFrameTimes(0), [0, 0.2, 0.4, 0.6]);
-assert.equal(faceIdOf('12-IMG 1.jpg'), 12);
-assert.equal(faceIdOf('IMG.jpg'), 0);
 assert.equal(
   faceCropFilter({ x: 0.1, y: 0.2, w: 0.2, h: 0.1 }),
   'crop=w=min(min(iw\\,ih)\\,1.5*max(0.20000*iw\\,0.10000*ih)):h=ow:x=max(0\\,min(iw-ow\\,0.20000*iw-ow/2)):y=max(0\\,min(ih-oh\\,0.25000*ih-oh/2)),scale=256:256',
@@ -46,117 +43,14 @@ for (const id of [2, 3, 4]) {
 const assigned = [];
 const ctx = {
   db,
-  uid: 'me',
   token: 't',
   dataDir,
-  dayFilters: [],
-  clustersOf: {},
   indexer: { status: {} },
-  lib: { node: (id) => db.q('SELECT * FROM nodes WHERE id = ?').get(id) },
+  lib: { node: (id) => db.q('SELECT * FROM nodes WHERE id = ?').get(id), trash: async () => {} },
   lens: { state: 'ready', post: async (p, body) => assigned.push([p, body]) },
 };
 const router = new Router();
 registerAi(router, ctx);
-
-db.exec(`INSERT INTO faces (id, point, fileid, cluster, x, y, w, h, score) VALUES
-  (10, 'a', 2, 100, 0, 0, .1, .1, .9), (11, 'b', 3, 100, 0, 0, .2, .2, .9), (12, 'c', 4, NULL, 0, 0, .1, .1, .9)`);
-
-const call = async (method, p, headers = {}) => {
-  const m = router.match(method, p.split('?')[0]);
-  const res = { writeHead: (s) => ((res.status = s), res), end: (b) => (res.body = b) };
-  await m.fn({ method, headers }, res, m.params, new URL(`http://x${p}`));
-  return res;
-};
-const dav = (method, p, dest) =>
-  ctx.davCollections.recognize(
-    { method, headers: dest ? { destination: `/remote.php/dav/recognize/me/${dest}` } : {} },
-    { writeHead: () => ({ end() {} }), end() {} },
-    p.split('/'),
-  );
-const people = async () => JSON.parse((await call('GET', '/apps/memories/api/clusters/recognize')).body);
-
-let list = await people();
-assert.deepEqual(
-  list.map((c) => [c.id, c.name, c.count, c.cover]),
-  [[100, '', 2, 11]],
-);
-
-// Unassigned face -> new person "Alice"
-await dav('MOVE', 'recognize/me/unassigned-faces/12-p4.jpg', 'faces/Alice/12-p4.jpg');
-const alice = db.q("SELECT id FROM people WHERE name = 'Alice'").get().id;
-assert.deepEqual(assigned.at(-1), ['/v1/faces/assign', { ids: ['c'], cluster_id: alice }]);
-
-// Rename unnamed cluster 100 to Alice -> merge into Alice
-await dav('MOVE', 'recognize/me/faces/100', 'faces/Alice');
-list = await people();
-assert.deepEqual(
-  list.map((c) => [c.name, c.count]),
-  [['Alice', 3]],
-);
-assert.deepEqual(
-  ctx.clustersOf.recognize(3).map((c) => c.name),
-  ['Alice'],
-);
-
-// A name made of digits is still a name, not a cluster id
-await dav('MOVE', 'recognize/me/faces/Alice', 'faces/2024');
-assert.deepEqual(
-  (await people()).map((c) => [c.id, c.name, c.count]),
-  [[alice, '2024', 3]],
-);
-await dav('MOVE', 'recognize/me/faces/2024', 'faces/Alice');
-
-// Timeline filter with face rects
-const f = { n: 0, args: {}, joins: [], where: [], post: [] };
-ctx.dayFilters[0](new URLSearchParams('recognize=me/Alice&facerect=1'), f);
-assert.equal(f.args.rcl, alice);
-assert.ok(f.cluster && f.select.includes('fc.id AS faceid'));
-const row = { face_x: 0.1, face_y: 0.2, face_w: 0.3, face_h: 0.4 };
-f.post[0](row);
-assert.deepEqual(row, { facerect: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 } });
-
-// Filter panel: rating, camera, person, place and type narrow each other
-registerApi(router, ctx);
-db.exec(`UPDATE media SET exif = json_object('Rating', id, 'Model', 'Cam' || (id % 2)) WHERE id > 1;
-  CREATE TABLE IF NOT EXISTS planet (osm_id INTEGER PRIMARY KEY, admin_level INTEGER, name TEXT);
-  CREATE TABLE IF NOT EXISTS places (fileid INTEGER, osm_id INTEGER);
-  INSERT INTO planet VALUES (9, 8, 'Pune'); INSERT INTO places VALUES (3, 9), (4, 9);`);
-const api = async (p) => JSON.parse((await call('GET', `/apps/memories/api/${p}`)).body);
-let facets = await api('filters?frating=3');
-assert.deepEqual(
-  facets.ratings.map((r) => [r.value, r.count]),
-  [
-    [4, 1],
-    [3, 1],
-    [2, 1],
-  ],
-);
-assert.deepEqual(
-  facets.cameras.map((r) => [r.value, r.count]),
-  [
-    ['Cam0', 1],
-    ['Cam1', 1],
-  ],
-);
-assert.deepEqual(
-  facets.places.map((r) => [r.name, r.count]),
-  [['Pune', 2]],
-);
-assert.deepEqual(
-  facets.people.map((r) => [r.name, r.count]),
-  [['Alice', 2]],
-);
-assert.deepEqual(
-  (await api(`days?frating=3&fcamera=Cam0&fplace=9&fperson=${alice}&ftype=photo`)).map((d) => d.count),
-  [1],
-);
-
-// Remove one face, then delete the person
-await dav('DELETE', 'recognize/me/faces/Alice/10-p2.jpg');
-assert.equal(db.q('SELECT cluster FROM faces WHERE id = 10').get().cluster, -1);
-await dav('DELETE', 'recognize/me/faces/Alice');
-assert.deepEqual(await people(), []);
-assert.equal(db.q('SELECT count(*) AS n FROM people').get().n, 0);
 
 // Duplicates: largest file wins, then more metadata; missing files and dismissed groups drop out
 assert.equal(
@@ -173,7 +67,7 @@ assert.equal(
   ]),
   2,
 );
-registerDuplicates(router, ctx);
+const dupsOf = duplicatesOf(ctx);
 db.exec('UPDATE nodes SET size = id * 10');
 ctx.lens.get = async () => ({
   groups: [
@@ -181,24 +75,13 @@ ctx.lens.get = async () => ({
     [4, 99],
   ],
 });
-const dups = await api('duplicates');
+const dups = await dupsOf.scan();
 assert.deepEqual(
   dups.groups.map((g) => [g.key, g.keep]),
   [['2,3', 3]],
 );
-const post = async (p, body) => {
-  const m = router.match('POST', `/apps/memories/api/${p}`);
-  const req = {
-    method: 'POST',
-    headers: {},
-    async *[Symbol.asyncIterator]() {
-      yield Buffer.from(JSON.stringify(body));
-    },
-  };
-  await m.fn(req, { writeHead: () => ({ end() {} }), end() {} }, m.params, new URL('http://x/'));
-};
-await post('duplicates/dismiss', { keys: ['2,3'] });
-assert.deepEqual((await api('duplicates')).groups, []);
+dupsOf.dismiss(['2,3']);
+assert.deepEqual((await dupsOf.scan(undefined, { reuse: true })).groups, []);
 
 // Face suggestions: rejected faces are not offered again; confirming assigns
 db.exec(`INSERT INTO people (id, name) VALUES (500, 'Bob');
@@ -219,26 +102,27 @@ ctx.lens.post = async (p, body) => {
     return { faces: [{ id: 's1', cluster_id: 500, suspected: 600, own: 0, other: 4, nearest: 0.2 }] };
   return lensPost(p, body);
 };
-let sugg = await api('people/500/suggestions');
+const F = ctx.faces;
+let sugg = await F.suggestions(500);
 assert.deepEqual(
-  sugg.items.map((i) => i.faceid),
+  sugg.map((i) => i.faceid),
   [21, 22],
 );
-await post('people/500/suggestions/21', { action: 'reject' });
-await post('people/500/suggestions/22', { action: 'confirm' });
+await F.actOnSuggestion(500, F.faceById(21), 'reject');
+await F.actOnSuggestion(500, F.faceById(22), 'confirm');
 assert.equal(db.q('SELECT cluster FROM faces WHERE id = 22').get().cluster, 500);
-sugg = await api('people/500/suggestions');
+sugg = await F.suggestions(500);
 assert.deepEqual(sent.at(-1)[1].exclude, ['s2']);
-assert.deepEqual(sugg.items, []);
+assert.deepEqual(sugg, []);
 
 // Face cleanup: flagged faces grouped by person; "keep here" excludes them from later scans
-const cleanup = await api('faces/cleanup');
+const flagged = await F.audit();
 assert.deepEqual(
-  cleanup.people.map((p) => [p.name, p.faces.map((f) => [f.faceid, f.suspected])]),
-  [['Bob', [[20, 600]]]],
+  flagged.map((it) => [it.face.id, it.suspected]),
+  [[20, 600]],
 );
-await post('faces/cleanup/apply', { stay: [20] });
-await api('faces/cleanup');
+db.exec("INSERT INTO face_verdicts VALUES ('s1', 500, 'stay')");
+await F.audit();
 assert.deepEqual(sent.at(-1)[1].exclude, ['s1']);
 
 // AI engine: a start that can't spawn resolves false instead of crashing Frames
@@ -260,8 +144,6 @@ LensDaemon.prototype.req = async (_, p) =>
 const live = {
   db: openDb(':memory:'),
   dataDir,
-  dayFilters: [],
-  clustersOf: {},
   indexer: { status: {}, indexIds() {} },
 };
 // Its first poll syncs faces after a face-model change: new ids continue past the old ones (crops are cached by id)

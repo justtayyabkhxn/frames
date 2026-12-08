@@ -57,7 +57,7 @@ const PREFERENCES = {
   download: { archiveSize: 4 * 1024 ** 3, includeEmbeddedVideos: false },
   purchase: { showSupportBadge: false, hideBuyButtonUntil: '2100-01-01T00:00:00.000Z' },
   cast: { gCastEnabled: false },
-  recentlyAdded: { sidebarWeb: false },
+  recentlyAdded: { sidebarWeb: true },
 };
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -174,7 +174,7 @@ export function registerServer(router, ctx, A) {
     sources: {
       frames: {
         type: 'raster',
-        tiles: [`http://${req.headers.host}/apps/memories/api/map/tiles/{z}/{x}/{y}.png`],
+        tiles: [`http://${req.headers.host}/api/map/tiles/{z}/{x}/{y}.png`],
         tileSize: 256,
         maxzoom: 19,
         attribution: '&copy; OpenStreetMap contributors',

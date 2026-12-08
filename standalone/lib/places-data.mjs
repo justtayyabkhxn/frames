@@ -69,20 +69,6 @@ export function bboxOf(ring) {
   return { minlat, maxlat, minlon, maxlon };
 }
 
-/** Area-weighted centroid of a flat ring, or the first vertex if degenerate. */
-export function centroid(ring) {
-  let a = 0,
-    cy = 0,
-    cx = 0;
-  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-    const f = ring[j + 1] * ring[i] - ring[i + 1] * ring[j];
-    a += f;
-    cx += (ring[j + 1] + ring[i + 1]) * f;
-    cy += (ring[j] + ring[i]) * f;
-  }
-  return a ? [cy / (3 * a), cx / (3 * a)] : [ring[0], ring[1]];
-}
-
 /**
  * OSM ids containing the point. Rings sharing a poly id are summed by type
  * (+1 outer, -1 inner), so holes cancel out, like Memories' SQL.
@@ -337,44 +323,5 @@ export function createPlaces(ctx) {
       .filter((n, i, a) => n !== a[i - 1]);
   }
 
-  /** Nominatim-like search over admin area names. */
-  function search(q, limit = 8) {
-    if (!ready() || !q) return [];
-    const rows = db
-      .q(
-        `SELECT osm_id, admin_level, name, other_names FROM planet
-         WHERE name LIKE :p OR other_names LIKE :o
-         ORDER BY lower(name) = lower(:q) DESC, admin_level LIMIT :limit`,
-      )
-      .all({ p: `${q}%`, o: `%"${q}%`, q, limit });
-    return rows.flatMap((r) => {
-      const g = db
-        .q(
-          `SELECT g.id FROM planet_geom g JOIN planet_rtree t ON t.id = g.id WHERE g.osm_id = ? AND g.type > 0
-           ORDER BY (t.maxlat - t.minlat) * (t.maxlon - t.minlon) DESC LIMIT 1`,
-        )
-        .get(r.osm_id);
-      if (!g) return [];
-      const pts = ring(g.id);
-      let [lat, lon] = centroid(pts);
-      if (!pointInRing(lat, lon, pts)) [lat, lon] = [pts[0], pts[1]];
-      const parents = lookup(lat, lon)
-        .filter((p) => p.admin_level < r.admin_level)
-        .reverse()
-        .map((p) => db.q('SELECT name, other_names FROM planet WHERE osm_id = ?').get(p.osm_id))
-        .filter(Boolean)
-        .map((p) => translate(p.name, p.other_names));
-      const names = [translate(r.name, r.other_names), ...parents].filter((n, i, a) => n !== a[i - 1]);
-      return [
-        {
-          osm_id: r.osm_id,
-          lat: lat.toFixed(6),
-          lon: lon.toFixed(6),
-          display_name: names.join(', '),
-        },
-      ];
-    });
-  }
-
-  return { ready, setup, sync, lookup, addressOf, search, translate, rowsIn, ring };
+  return { ready, setup, sync, lookup, addressOf, translate, rowsIn, ring };
 }

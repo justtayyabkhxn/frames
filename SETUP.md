@@ -17,7 +17,7 @@ The rest of this document describes the same steps done by hand. The steps are w
 ## What you end up with
 
 - `tools\` holds downloaded, portable tools: Node.js 24, exiftool, ffmpeg, place data, and optionally Python with the AI models.
-- `js\` holds the built web interface.
+- `gallery\web\build\` holds the built web interface; `gallery\node_modules\` the packages it is built from.
 - `data\` is created on the first run. It holds the index, thumbnails, AI index and settings.
 - Frames is served at `http://localhost:7310` and opens in the browser.
 - Phones on the same Wi-Fi can open it too: scan the QR code in the Frames window (see README, _On your phone_). `--local` turns this off.
@@ -28,13 +28,13 @@ None of these folders are in git, so a fresh clone only contains source code.
 
 - **System:** Windows 10 or 11, x64. These steps use PowerShell. For other systems, see "Linux / macOS" at the end.
 - **Git**, to clone the repository.
-- **Internet, during setup only.** Frames runs offline afterwards; when online it also shows OpenStreetMap map tiles.
+- **Internet, during setup only.** Frames runs offline afterwards, maps included.
 - **Disk space:**
 
   | Part                            | Size         |
   | ------------------------------- | ------------ |
   | Tools and place data            | about 400 MB |
-  | `node_modules`                  | about 600 MB |
+  | `gallery\node_modules`          | about 600 MB |
   | AI models and Python (optional) | about 4.5 GB |
 
   `data\` then grows with the library, roughly 100–200 KB per photo for thumbnails, plus the place index.
@@ -80,7 +80,7 @@ This downloads the following into `tools\`. It verifies each download against it
 
 - `tools\node`: portable Node.js 24 LTS. Frames and the build use this one.
 - `tools\exiftool`: exiftool 13.63, which reads and writes photo metadata.
-- `tools\ffmpeg`: the gyan.dev "essentials" build, used for thumbnails, video and the photo editor.
+- `tools\ffmpeg`: the gyan.dev "essentials" build, used for thumbnails and video.
 - `tools\places\planet_postgres.zip`: OpenStreetMap place boundaries, about 108 MB, used for place names.
 
 The last line printed should be `Tools ready in ...\tools`.
@@ -95,17 +95,16 @@ node -v   # must print v24.x
 ## 4. Build the web interface
 
 ```powershell
-npm ci
-npm run build
+node standalone\build-gallery.mjs
 ```
 
-- `npm ci` installs the exact dependency versions from `package-lock.json`. Expect warnings, but there should be no errors.
-- `npm run build` writes the interface to `js\`. It takes about 1–2 minutes and must end with `webpack ... compiled successfully`.
+- It installs the exact package versions from `gallery\pnpm-lock.yaml` with pnpm (through the corepack that ships with Node), then builds Gallery's web app into `gallery\web\build`. The first run needs internet and takes a few minutes; later builds reuse the installed packages and work offline.
+- `frames.cmd` runs it by itself when the build is missing or older than its sources, for example after a `git pull`.
 
 Check the result:
 
 ```powershell
-Test-Path js\memories-main.js   # True
+Test-Path gallery\web\build\index.html   # True
 ```
 
 ## 5. Optional: people, explore and smart search
@@ -133,6 +132,9 @@ node standalone\test.mjs
 node standalone\map-test.mjs
 node standalone\media-test.mjs
 node standalone\ai-test.mjs
+node standalone\lan-test.mjs
+node standalone\ui-test.mjs
+Get-ChildItem standalone\immich-*-test.mjs | ForEach-Object { node $_.FullName }   # the Immich API
 ```
 
 ## 7. Run Frames
@@ -152,7 +154,7 @@ For an agent or a headless check, start without opening a browser, then poll the
 
 ```powershell
 Start-Process -WindowStyle Hidden tools\node\node.exe -ArgumentList 'standalone\server.mjs','--no-open','--dir','D:\Photos'
-Invoke-RestMethod http://localhost:7310/apps/memories/api/frames/status
+Invoke-RestMethod http://localhost:7310/api/frames/status
 ```
 
 The status response has these fields:
@@ -176,15 +178,15 @@ The status response has these fields:
 
 ## Where things are stored
 
-| Location                  | Contents                                                                         |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| `data\frames.db`          | SQLite index: files, metadata, albums, tags, favorites, places, people, settings |
-| `data\previews\`          | Thumbnails and previews                                                          |
-| `data\lens\`              | AI search and face index                                                         |
-| `data\vod\`, `data\live\` | Video transcoding and live-photo cache (temporary)                               |
-| `data\config.json`        | The chosen photo folder                                                          |
-| `data\trash\`             | Deleted photos (the Bin) until it is emptied                                     |
-| `data\exports\`           | Metadata exports (Settings → Backup and restore)                                 |
+| Location           | Contents                                                                         |
+| ------------------ | -------------------------------------------------------------------------------- |
+| `data\frames.db`   | SQLite index: files, metadata, albums, tags, favorites, places, people, settings |
+| `data\previews\`   | Thumbnails and previews                                                          |
+| `data\lens\`       | AI search and face index                                                         |
+| `data\vod\`        | Video transcoding cache (temporary)                                              |
+| `data\config.json` | The chosen photo folder                                                          |
+| `data\trash\`      | Deleted photos (the Bin) until it is emptied                                     |
+| `data\exports\`    | Metadata exports (Settings → Backup and restore)                                 |
 
 To start over, stop Frames and delete `data\`. Your photos are not affected.
 

@@ -130,16 +130,6 @@ export class Library {
     return n.id;
   }
 
-  /** Copy a file to newRel and index the copy. Returns the new id. */
-  async copy(id, newRel) {
-    const n = this.mustNode(id);
-    if (n.dir) throw badRequest('Copying folders is not supported');
-    newRel = this.freeRel(cleanRel(newRel));
-    fs.mkdirSync(path.dirname(this.abs(newRel)), { recursive: true });
-    fs.copyFileSync(this.abs(n.path), this.abs(newRel));
-    return this.ctx.indexer.indexPath(newRel);
-  }
-
   /** Ids of everything inside a folder node. */
   under(n) {
     if (!n.dir) return [];

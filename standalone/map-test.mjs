@@ -1,4 +1,4 @@
-// Self-check for map/places geometry and the Memories API: node standalone/map-test.mjs
+// Self-check for map/places geometry, tiles and the timeline filter: node standalone/map-test.mjs
 import assert from 'node:assert/strict';
 import cp from 'node:child_process';
 import fs from 'node:fs';
@@ -7,11 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { registerApi } from './lib/api.mjs';
-import { registerClusters } from './lib/clusters.mjs';
 import { openDb } from './lib/db.mjs';
 import { Router } from './lib/http.mjs';
 import { createTiles, encodePng, projector, renderTile, tileBounds } from './lib/map-tiles.mjs';
-import { bboxOf, centroid, containingIds, pointInRing, simplifyRing } from './lib/places-data.mjs';
+import { bboxOf, containingIds, pointInRing, simplifyRing } from './lib/places-data.mjs';
 import { exiftool, TOOLS } from './lib/tools.mjs';
 
 // Square 0..10 (lat, lon) with a hole 4..6
@@ -33,7 +32,6 @@ assert.deepEqual(ids(2, 2), [1]);
 assert.deepEqual(ids(20, 20), []);
 
 assert.deepEqual(bboxOf(square), { minlat: 0, maxlat: 10, minlon: 0, maxlon: 10 });
-assert.deepEqual(centroid(square), [5, 5]);
 const dense = [0, 0, 0, 0.001, 0, 0.002, 0, 5, 5, 5, 5, 0];
 assert.deepEqual(simplifyRing(dense, 0.01), [0, 0, 0, 5, 5, 5, 5, 0]);
 
@@ -55,7 +53,7 @@ assert.deepEqual(pix(128, 128), [242, 239, 233]);
 assert.deepEqual(pix(2, 2), [170, 211, 223]);
 assert.equal(encodePng(1, 1, new Uint8Array(3)).length > 40, true);
 
-// Tile service: renders without data (not cached), detects offline once, then waits before rechecking
+// Tile service: renders without data (not cached), and never goes online
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-map-'));
 let calls = 0;
 globalThis.fetch = async () => (calls++, Promise.reject(new Error('offline')));
@@ -63,23 +61,18 @@ const tiles = createTiles({ dataDir }, { ready: () => false });
 const t1 = tiles.get(1, 0, 0);
 assert.equal(t1.maxAge, 60);
 assert.deepEqual([...t1.buf.subarray(1, 4)], [80, 78, 71]);
-assert.equal(tiles.isOnline(), true); // optimistic until the probe answers
-await new Promise((r) => setTimeout(r, 10));
-assert.equal(tiles.isOnline(), false);
-assert.equal(calls, 1);
+assert.equal(calls, 0);
 fs.rmSync(dataDir, { recursive: true });
 
-// Memories API on a scratch library
+// Timeline filter on a scratch library
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'frames-api-'));
 const db = openDb(':memory:');
 const lib = {
-  nodeByPath: (rel) => db.q('SELECT * FROM nodes WHERE path = ?').get(rel),
   mustNode: (id) => db.q('SELECT * FROM nodes WHERE id = ?').get(id),
   abs: (rel) => path.join(root, rel),
 };
-const ctx = { db, lib, uid: 'me', dayFilters: [], clustersOf: {}, indexer: { indexPath: async () => {} } };
+const ctx = { db, lib, indexer: { indexPath: async () => {} } };
 registerApi(new Router(), ctx);
-registerClusters(new Router(), ctx);
 db.exec(`INSERT INTO nodes (id, path, name, dir) VALUES (1, '', '', 1)`);
 const add = (rel, { dir = 0, archived = 0 } = {}) => {
   const { id } = db
@@ -102,11 +95,9 @@ const view = (params) => {
 add('Trips 🏖', { dir: 1 });
 const [top, deep, hidden] = [add('Trips 🏖/a.jpg'), add('Trips 🏖/sub/b.jpg'), add('Trips 🏖/c.jpg', { archived: 1 })];
 add('Trips 🏖x/d.jpg');
-assert.deepEqual(view({ folder: 'Trips 🏖', recursive: '1' }), [top, deep]);
-// Albums include archived files, like their counts and Gallery
-db.exec(`INSERT INTO albums (id, name, created, updated) VALUES (1, 'Trip', 0, 0)`);
-db.exec(`INSERT INTO album_files (album, fileid, added) VALUES (1, ${top}, 0), (1, ${hidden}, 0)`);
-assert.deepEqual(view({ albums: 'me/Trip' }), [top, hidden]);
+db.setKv('user.timelinePath', 'Trips 🏖');
+assert.deepEqual(view({}), [top, deep]);
+assert.deepEqual(view({ archive: '1' }), [hidden]);
 
 // Overlapping rating writes to one file take turns: two exiftools at once can delete the photo
 const et = path.join(TOOLS, 'exiftool', 'exiftool.exe');

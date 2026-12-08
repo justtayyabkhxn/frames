@@ -173,7 +173,6 @@ export class Vod {
     fs.rmSync(this.dir, { recursive: true, force: true });
     this.probes = new Map();
     this.streams = new Map();
-    this.boards = new Map();
     setInterval(() => this.tick(), 5000).unref();
   }
 
@@ -346,77 +345,5 @@ export class Vod {
         fs.rm(s.dir, { recursive: true, force: true }, () => {});
       }
     }
-  }
-
-  /* ---------------- storyboard ---------------- */
-
-  /** go-vod storyboard plan: <=150 thumbs every >=5s, 10x10 sprites of ~160x90 tiles. */
-  static plan(p) {
-    const secs = p.duration > 0 ? p.duration : 5;
-    const interval = Math.max(5, secs / 150);
-    const count = Math.max(1, Math.ceil(secs / interval - 1e-9));
-    const rows = Math.min(10, Math.ceil(count / 10));
-    const aspect = p.w / p.h || 16 / 9;
-    const tw = even(Math.sqrt(160 * 90 * aspect));
-    const th = even(Math.sqrt((160 * 90) / aspect));
-    return { secs, interval, count, rows, per: 10 * rows, sprites: Math.ceil(count / (10 * rows)), tw, th };
-  }
-
-  static vtt(pl, query) {
-    const ts = (s) => new Date(Math.round(Math.max(0, s) * 1000)).toISOString().slice(11, 23);
-    let out = 'WEBVTT\n';
-    for (let i = 0; i < pl.count; i++) {
-      const start = i * pl.interval;
-      const end = i === pl.count - 1 ? pl.secs : Math.min(start + pl.interval, pl.secs);
-      const tile = i % pl.per;
-      const x = (tile % 10) * pl.tw;
-      const y = Math.floor(tile / 10) * pl.th;
-      out += `\n${ts(start)} --> ${ts(end)}\nstoryboard-${Math.floor(i / pl.per)}.jpg${query}#xywh=${x},${y},${pl.tw},${pl.th}\n`;
-    }
-    return out;
-  }
-
-  async storyboard(n, file, query) {
-    const p = await this.probe(n);
-    const pl = Vod.plan(p);
-    if (file === 'storyboard.vtt') return { vtt: Vod.vtt(pl, query) };
-    const k = /^storyboard-(\d+)\.jpg$/.exec(file)?.[1];
-    if (k == null || +k >= pl.sprites) throw notFound();
-    const dir = path.join(this.dir, `${n.id}-${n.etag}`, 'sb');
-    const key = `${n.id}-${n.etag}`;
-    if (!this.boards.has(key)) {
-      fs.mkdirSync(dir, { recursive: true });
-      const vf = `fps=1/${pl.interval.toFixed(6)}:eof_action=pass,scale=${pl.tw}:${pl.th},format=yuv420p,tile=10x${pl.rows}`;
-      // Shared ffmpeg pool and thread cap: this decodes every keyframe of the video; urgent, a viewer waits on it
-      const job = this.ctx.ff.run(
-        [
-          '-v',
-          'error',
-          '-y',
-          '-skip_frame',
-          'nokey',
-          ...this.ctx.ff.input(this.ctx.abs(n.path)),
-          '-an',
-          '-vf',
-          vf,
-          '-start_number',
-          '0',
-          '-frames:v',
-          String(pl.sprites),
-          '-q:v',
-          '4',
-          path.join(dir, 'storyboard-%d.jpg'),
-        ],
-        { urgent: true },
-      );
-      this.boards.set(key, job);
-    }
-    const r = await this.boards.get(key);
-    const out = path.join(dir, `storyboard-${k}.jpg`);
-    if (r.code !== 0 || !fs.existsSync(out)) {
-      this.boards.delete(key); // retry on the next request instead of caching the failure
-      throw notFound('Storyboard not available');
-    }
-    return { file: out };
   }
 }

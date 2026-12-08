@@ -4,7 +4,7 @@
 
 Point Frames at a folder of photos and videos. It indexes every file once, then lets you browse the whole library in your browser, Google Photos–style: by date, folder, place, person and album, with search by description. Nothing leaves your computer: no account, no cloud, no server to maintain.
 
-> Frames is a fork of [Memories](https://github.com/pulsejet/memories) by Varun Patil and contributors (AGPL-3.0). It keeps the Memories web interface and replaces the Nextcloud/PHP backend with a small local Node.js server.
+> Frames started as a fork of [Memories](https://github.com/pulsejet/memories) by Varun Patil and contributors (AGPL-3.0). Its web interface is the one from Gallery, a fork of [Immich](https://github.com/immich-app/immich) (AGPL-3.0), served by a small local Node.js server instead of the Immich server.
 
 ## Contents
 
@@ -34,13 +34,12 @@ Point Frames at a folder of photos and videos. It indexes every file once, then 
 
 **View**
 
-- Photos, panoramas, live and motion photos
-- Video with direct playback, and on-the-fly HLS transcoding for formats the browser cannot play
+- Photos, panoramas and live photos
+- Video playback; the Android app streams videos as HLS, transcoded on the fly when it cannot play the format
 
 **Organize and edit**
 
-- Photo editor: adjustments, filters, crop, rotate
-- Edit dates, locations, tags and other metadata
+- Edit dates, locations, ratings, tags and other metadata
 - Move, archive, delete and restore from Trash
 - Rescan for new, changed or deleted files; download a selection as ZIP
 
@@ -139,46 +138,44 @@ In a small window the QR code is printed above instead. Once a phone has paired,
 - Your photos change only when you edit, move, archive or delete them in Frames.
   - Archiving only marks a file; it stays where it is.
   - Deleted files go to the Bin (`data\trash`) until you empty it.
-- Internet is used only during setup (tools, models, place data) and, when available, for OpenStreetMap map tiles. A built-in offline basemap is used otherwise.
+- Internet is used only during setup (tools, models, place data). Maps use Frames' built-in offline basemap.
 
 ## How it works
 
 ```
-Browser (Memories Vue 3 UI)
-        │  HTTP on :7310 (phones: pairing code)
+Browser (Gallery web app)     Frames for Android
+        │  Immich-compatible /api on :7310 (phones: pairing code)
 Node.js server (standalone/)
         ├─ SQLite index (node:sqlite)      data\frames.db
         ├─ exiftool                        metadata read/write
-        ├─ ffmpeg                          thumbnails, HLS video, editor
-        ├─ OpenStreetMap boundaries        offline place names
+        ├─ ffmpeg                          thumbnails, HLS video for the app
+        ├─ OpenStreetMap boundaries        offline place names and basemap
         └─ lens/ (Python, optional)        faces and image search on CPU
 ```
 
-| Path                     | What                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `standalone/`            | Local backend: HTTP server, indexer, Memories API, WebDAV subset, previews, map and places, video, AI bridge |
-| `src/`, `l10n/`, `img/`  | Memories web interface (Vue 3) and translations, built into `js/`                                            |
-| `lens/`                  | Python AI service (faces, image search), run locally by Frames                                               |
-| `frames.cmd`             | Windows launcher                                                                                             |
-| `android-app/`           | Frames for Android (Flutter): browse the PC library from a phone                                             |
-| `tools/`, `data/`, `js/` | Created by setup and first run; not in git                                                                   |
+| Path                                    | What                                                                                                 |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `standalone/`                           | Local backend: HTTP server, indexer, Immich API (`lib/immich/`), previews, places and map, AI bridge |
+| `gallery/`                              | Gallery's web app (SvelteKit), SDK and translations, vendored by `standalone/sync-gallery.mjs`       |
+| `standalone/gallery-files/`             | Frames' additions to the web app, applied with `standalone/gallery-overlay.mjs`                      |
+| `lens/`                                 | Python AI service (faces, image search), run locally by Frames                                       |
+| `frames.cmd`                            | Windows launcher                                                                                     |
+| `android-app/`                          | Frames for Android (Flutter): browse the PC library from a phone                                     |
+| `tools/`, `data/`, `gallery/web/build/` | Created by setup and first run; not in git                                                           |
 
 ## Development
 
 Use the portable Node in `tools\node` (Node 24).
 
 ```powershell
-npm run build                                  # rebuild the UI -> js\
-npx vue-tsc --noEmit                           # typecheck
-npx prettier --write src standalone            # format
+node standalone\build-gallery.mjs              # rebuild the web app -> gallery\web\build (frames.cmd does this after a pull)
+node gallery\node_modules\.pnpm\prettier@3.9.10\node_modules\prettier\bin\prettier.cjs --write standalone   # format
 
-node standalone\test.mjs                       # self-checks; each prints ok
-node standalone\map-test.mjs
-node standalone\media-test.mjs
-node standalone\ai-test.mjs
+node standalone\test-all.mjs                   # all self-checks: standalone\test.mjs and standalone\*-test.mjs
+node standalone\map-test.mjs                   # or one at a time
 ```
 
-The server loads its code at start, so restart it after backend or theme changes. See [AGENTS.md](AGENTS.md) for architecture notes and conventions, and [PRODUCT.md](PRODUCT.md) for product context.
+The server loads its code at start, so restart it after backend changes. See [AGENTS.md](AGENTS.md) for architecture notes and conventions, and [PRODUCT.md](PRODUCT.md) for product context.
 
 ## Troubleshooting
 
@@ -200,5 +197,6 @@ More in [SETUP.md](SETUP.md#troubleshooting).
 Frames is licensed under AGPL-3.0; see [COPYING](COPYING).
 
 - Based on [Memories](https://github.com/pulsejet/memories) by Varun Patil and contributors.
+- The web interface is Gallery, a fork of [Immich](https://github.com/immich-app/immich) (AGPL-3.0).
 - `lens/` is derived from Memories Lens (Apache-2.0; see [lens/LICENSE](lens/LICENSE)).
 - Uses [exiftool](https://exiftool.org), [ffmpeg](https://ffmpeg.org) and place data from [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.

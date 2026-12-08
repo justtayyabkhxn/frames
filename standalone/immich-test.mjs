@@ -20,7 +20,7 @@ assert.throws(() => fromUuid('not-a-uuid', 'asset'));
 assert.throws(() => fromUuid(toUuid('album', 5), 'asset'));
 
 const db = openDb(':memory:');
-const ctx = { db, root: process.cwd(), dayFilters: [], clustersOf: {}, indexer: { status: {} }, displayName: 'Me' };
+const ctx = { db, root: process.cwd(), indexer: { status: {} }, displayName: 'Me' };
 const router = new Router();
 Object.assign(ctx, { uid: 'me', lib: { node: (id) => db.q('SELECT * FROM nodes WHERE id = ?').get(id) } });
 const lensCalls = [];

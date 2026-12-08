@@ -1,4 +1,4 @@
-# Dependencies and build output (recreated by SETUP.md)
+# Installed packages; js/ is the old Vue UI build, left behind on existing installs
 node_modules/
 js/
 *.tsbuildinfo
