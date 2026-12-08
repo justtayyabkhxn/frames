@@ -23,14 +23,14 @@
 
   const rootClass = $derived(
     twMerge(
-      'inline-flex items-center gap-1 rounded-full bg-white/95 p-1 ring-1 ring-black/10 dark:bg-immich-dark-gray dark:ring-white/10',
-      variant === 'floating' && 'shadow-xl',
+      'inline-flex items-center gap-1 rounded-full bg-light p-1 ring-1 ring-[var(--gallery-outline)]',
+      variant === 'floating' && 'shadow-lg ring-0',
       className,
     ),
   );
 
   const buttonClass =
-    'rounded-full px-3 py-1 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 aria-pressed:bg-immich-primary aria-pressed:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white';
+    'rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors duration-(--motion-instant) hover:bg-subtle hover:text-dark aria-pressed:bg-primary-100 aria-pressed:text-primary-950 disabled:cursor-not-allowed disabled:opacity-60';
 
   const getModeIndex = (mode: TimelineGrouping) => modes.findIndex((item) => item.grouping === mode);
 

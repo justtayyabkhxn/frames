@@ -33,7 +33,7 @@
 
 <UserPageLayout
   title={$t('places')}
-  description={countVisiblePlaces === 0 && !searchQuery ? undefined : `(${countVisiblePlaces.toLocaleString($locale)})`}
+  description={countVisiblePlaces === 0 && !searchQuery ? undefined : countVisiblePlaces.toLocaleString($locale)}
 >
   {#snippet buttons()}
     <div class="flex place-items-center gap-2">

@@ -523,7 +523,7 @@
 
 <section
   id="immich-asset-viewer"
-  class="fixed inset-s-0 top-0 grid size-full grid-cols-4 grid-rows-[64px_1fr] overflow-hidden bg-black"
+  class="group/viewer fixed inset-s-0 top-0 grid size-full grid-cols-4 grid-rows-[64px_1fr] overflow-hidden bg-black"
   use:focusTrap
   bind:this={assetViewerHtmlElement}
 >
@@ -651,7 +651,7 @@
       transition:fly={{ duration: 150 }}
       data-testid="detail-panel"
       class={[
-        'row-span-4 row-start-1 overflow-y-auto bg-light transition-all dark:border-l dark:border-s-immich-dark-gray',
+        'dark row-span-4 row-start-1 overflow-y-auto bg-light text-dark transition-all',
         showDetailPanel ? 'w-90' : 'w-100',
       ]}
       translate="yes"
@@ -740,7 +740,7 @@
 
   /* Handle on hover */
   .horizontal-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #adcbfa;
+    background: rgba(255, 255, 255, 0.6);
     border-radius: 16px;
   }
 </style>

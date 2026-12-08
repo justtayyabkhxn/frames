@@ -62,7 +62,7 @@
   -->
   <div class="flex w-full place-items-start justify-between gap-4 py-4 text-start" data-testid="detail-panel-location">
     <div class="flex gap-4">
-      <div><Icon icon={mdiMapMarkerOutline} size="24" /></div>
+      <div><Icon icon={mdiMapMarkerOutline} size="24" class="text-muted" /></div>
 
       <div>
         {#if asset.exifInfo?.city}
@@ -82,7 +82,7 @@
           </p>
         {/if}
         {#if asset.exifInfo?.state}
-          <div class="flex gap-2 text-sm">
+          <div class="flex gap-2 text-[13px] text-muted">
             <p>
               {#if canFilter && state}
                 <button
@@ -100,7 +100,7 @@
           </div>
         {/if}
         {#if asset.exifInfo?.country}
-          <div class="flex gap-2 text-sm">
+          <div class="flex gap-2 text-[13px] text-muted">
             <p>
               {#if canFilter && country}
                 <button
@@ -158,11 +158,11 @@
     data-testid="detail-panel-location"
   >
     <div class="flex gap-4">
-      <div><Icon icon={mdiMapMarkerOutline} size="24" /></div>
+      <div><Icon icon={mdiMapMarkerOutline} size="24" class="text-muted" /></div>
       <p>{$t('add_a_location')}</p>
     </div>
     <div class="p-1 focus:outline-none">
-      <Icon icon={mdiPencil} size="20" />
+      <Icon icon={mdiPencil} size="20" class="text-muted" />
     </div>
   </button>
 {/if}

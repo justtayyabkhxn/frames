@@ -77,126 +77,106 @@
 
 <OnEvents {onPersonThumbnailReady} />
 
-<UserPageLayout title={data.meta.title}>
-  {#if hasPeople}
-    <div class="mt-2 mb-6 px-2 md:px-4">
-      <div class="flex justify-between">
-        <p class="mb-4 font-medium dark:text-immich-dark-fg">{$t('people')}</p>
-        <a
-          href={Route.people()}
-          class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false">{$t('view_all')}</a
-        >
-      </div>
-      <SingleGridRow class="grid grid-flow-col grid-auto-fill-20 gap-x-4 md:grid-auto-fill-28">
-        {#snippet children({ itemCount })}
-          {#each people.slice(0, itemCount) as person (person.id)}
-            <a href={getPersonHref(person)} class="text-center">
-              <div class="@container relative">
-                <ImageThumbnail
-                  circle
-                  shadow
-                  url={getPersonThumbnail(person)}
-                  altText={person.name}
-                  widthStyle="100%"
-                />
-                <PersonIndicator {person} />
-              </div>
-              <p class="mt-2 text-sm font-medium text-ellipsis dark:text-white">{person.name}</p>
-            </a>
-          {/each}
-        {/snippet}
-      </SingleGridRow>
-    </div>
-  {/if}
+{#snippet header(title: string, href: string)}
+  <div class="mb-3 flex items-center justify-between gap-4">
+    <h2 class="text-2xl font-semibold text-dark">{title}</h2>
+    <a
+      {href}
+      class="-me-3 rounded-full px-3 py-2 text-sm font-medium text-primary transition-colors duration-100 hover:bg-subtle"
+      draggable="false">{$t('view_all')}</a
+    >
+  </div>
+{/snippet}
 
-  {#if places.length > 0}
-    <div class="mt-2 mb-6 px-2 md:px-4">
-      <div class="flex justify-between">
-        <p class="mb-4 font-medium dark:text-immich-dark-fg">{$t('places')}</p>
-        <a
-          href={Route.places()}
-          class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false">{$t('view_all')}</a
-        >
-      </div>
-      <SingleGridRow class="grid grid-flow-col grid-auto-fill-28 gap-x-4 md:grid-auto-fill-36">
-        {#snippet children({ itemCount })}
-          {#each places.slice(0, itemCount) as item (item.data.id)}
-            <a
-              class="relative"
-              href={Route.photos({ city: item.value, country: item.data.exifInfo?.country ?? undefined })}
+<UserPageLayout title={data.meta.title}>
+  <div class="flex flex-col gap-8 pt-2 pb-8">
+    {#if hasPeople}
+      <section>
+        {@render header($t('people'), Route.people())}
+        <SingleGridRow class="grid grid-flow-col grid-auto-fill-24 gap-x-6 md:grid-auto-fill-32">
+          {#snippet children({ itemCount })}
+            {#each people.slice(0, itemCount) as person (person.id)}
+              <a href={getPersonHref(person)} class="rounded-2xl text-center" draggable="false">
+                <div class="@container relative">
+                  <ImageThumbnail circle url={getPersonThumbnail(person)} altText={person.name} widthStyle="100%" />
+                  <PersonIndicator {person} />
+                </div>
+                <p class="mt-2 truncate text-[15px] font-semibold {person.name ? 'text-dark' : 'text-muted'}">
+                  {person.name || $t('add_a_name')}
+                </p>
+              </a>
+            {/each}
+          {/snippet}
+        </SingleGridRow>
+      </section>
+    {/if}
+
+    {#if places.length > 0}
+      <section>
+        {@render header($t('places'), Route.places())}
+        <SingleGridRow class="grid grid-flow-col grid-auto-fill-32 gap-x-4 md:grid-auto-fill-40">
+          {#snippet children({ itemCount })}
+            {#each places.slice(0, itemCount) as item (item.data.id)}
+              <a
+                class="group rounded-lg"
+                href={Route.photos({ city: item.value, country: item.data.exifInfo?.country ?? undefined })}
+                draggable="false"
+              >
+                <div class="overflow-hidden rounded-lg bg-subtle">
+                  <img
+                    src={getAssetMediaUrl({ id: item.data.id, size: AssetMediaSize.Thumbnail })}
+                    alt={item.value}
+                    class="aspect-square w-full object-cover transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none"
+                  />
+                </div>
+                <p class="mt-2 truncate text-[15px] font-semibold text-dark capitalize">{item.value}</p>
+                {#if item.data.exifInfo?.country}
+                  <p class="truncate text-[13px] text-muted">{item.data.exifInfo.country}</p>
+                {/if}
+              </a>
+            {/each}
+          {/snippet}
+        </SingleGridRow>
+      </section>
+    {/if}
+
+    {#if memories.length > 0}
+      <section>
+        {@render header($t('memories'), Route.memories())}
+        <ImageCarousel items={memories} class="mt-0">
+          {#snippet child(item)}
+            <MemoryCard {item} />
+          {/snippet}
+        </ImageCarousel>
+      </section>
+    {/if}
+
+    {#if recents.length > 0}
+      <section>
+        {@render header($t('recently_added'), Route.recentlyAdded())}
+        <div class="flex h-24 max-w-fit flex-wrap gap-0.5 overflow-hidden md:h-42">
+          {#each recents as item (item.data.id)}
+            <button
+              type="button"
+              class="relative h-full flex-auto overflow-hidden bg-subtle"
+              onclick={() => onViewAsset(item.data.id)}
               draggable="false"
             >
-              <div class="flex justify-center overflow-hidden rounded-xl brightness-75 filter">
-                <img
-                  src={getAssetMediaUrl({ id: item.data.id, size: AssetMediaSize.Thumbnail })}
-                  alt={item.value}
-                  class="aspect-square w-full object-cover"
-                />
-              </div>
-              <span
-                class="absolute bottom-2 w-full px-1 text-center text-sm font-medium text-ellipsis text-white capitalize backdrop-blur-[1px] hover:cursor-pointer"
-              >
-                {item.value}
-              </span>
-            </a>
+              <img
+                src={getAssetMediaUrl({ id: item.data.id, size: AssetMediaSize.Thumbnail })}
+                alt={$getAltText(toTimelineAsset(item.data))}
+                class="size-full min-w-max object-cover"
+              />
+            </button>
           {/each}
-        {/snippet}
-      </SingleGridRow>
-    </div>
-  {/if}
+        </div>
+      </section>
+    {/if}
 
-  {#if memories.length > 0}
-    <div class="mt-2 mb-6">
-      <div class="flex justify-between">
-        <p class="mb-4 font-medium dark:text-immich-dark-fg">{$t('memories')}</p>
-        <a
-          href={Route.memories()}
-          class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false">{$t('view_all')}</a
-        >
-      </div>
-      <ImageCarousel items={memories}>
-        {#snippet child(item)}
-          <MemoryCard {item} />
-        {/snippet}
-      </ImageCarousel>
-    </div>
-  {/if}
-
-  {#if recents.length > 0}
-    <div class="mt-2 mb-6 px-2 md:px-4">
-      <div class="flex justify-between">
-        <p class="mb-4 font-medium dark:text-immich-dark-fg">{$t('recently_added')}</p>
-        <a
-          href={Route.recentlyAdded()}
-          class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false">{$t('view_all')}</a
-        >
-      </div>
-      <div class="flex h-24 max-w-fit flex-wrap gap-x-1 overflow-hidden md:h-42">
-        {#each recents as item (item.data.id)}
-          <button
-            type="button"
-            class="relative h-full flex-auto"
-            onclick={() => onViewAsset(item.data.id)}
-            draggable="false"
-          >
-            <img
-              src={getAssetMediaUrl({ id: item.data.id, size: AssetMediaSize.Thumbnail })}
-              alt={$getAltText(toTimelineAsset(item.data))}
-              class="size-full min-w-max rounded-xl object-cover"
-            />
-          </button>
-        {/each}
-      </div>
-    </div>
-  {/if}
-
-  {#if !hasPeople && places.length === 0 && recents.length === 0}
-    <EmptyPlaceholder text={$t('no_explore_results_message')} class="mx-auto mt-10" />
-  {/if}
+    {#if !hasPeople && places.length === 0 && recents.length === 0}
+      <EmptyPlaceholder text={$t('no_explore_results_message')} class="mx-auto mt-10" />
+    {/if}
+  </div>
 </UserPageLayout>
 
 {#if assetViewerManager.isViewing}

@@ -159,7 +159,9 @@
         })}
       </span>
       <span
-        class="{chip} {isBurstId ? 'bg-subtle' : 'border-warning/30 bg-warning/10 text-warning'}"
+        class="{chip} {isBurstId
+          ? 'bg-subtle'
+          : 'border-(--gallery-warning)/30 bg-(--gallery-warning)/10 text-(--gallery-warning)'}"
         data-testid="cleanup-burst-source"
         data-tone={isBurstId ? 'neutral' : 'warning'}
       >

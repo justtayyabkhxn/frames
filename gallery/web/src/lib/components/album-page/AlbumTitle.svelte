@@ -29,7 +29,7 @@
     );
   };
 
-  const textClasses = 'text-2xl lg:text-6xl text-primary';
+  const textClasses = 'text-3xl font-semibold text-dark lg:text-4xl';
 </script>
 
 <div class="mb-2">

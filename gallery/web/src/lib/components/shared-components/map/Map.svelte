@@ -470,7 +470,7 @@
         >
           {#snippet children({ feature })}
             <div
-              class="flex size-10 items-center justify-center rounded-full bg-immich-primary font-mono font-bold text-white opacity-90 shadow-lg transition-all duration-200 hover:bg-immich-dark-primary hover:text-immich-dark-bg"
+              class="flex size-10 items-center justify-center rounded-full bg-primary text-xs font-semibold text-light tabular-nums shadow-md ring-2 ring-light transition-transform duration-100 hover:scale-110 motion-reduce:transition-none"
             >
               {feature.properties?.point_count?.toLocaleString()}
             </div>
@@ -491,7 +491,7 @@
             {:else}
               <img
                 src={getAssetMediaUrl({ id: feature.properties?.id })}
-                class="size-15 rounded-full border-2 border-immich-primary bg-immich-primary object-cover shadow-lg transition-all duration-200 hover:scale-150 hover:border-immich-dark-primary"
+                class="size-10 rounded-lg bg-subtle object-cover shadow-md ring-2 ring-white transition-transform duration-150 hover:scale-150 motion-reduce:transition-none"
                 alt={feature.properties?.city && feature.properties.country
                   ? $t('map_marker_for_image', {
                       values: { city: feature.properties.city, country: feature.properties.country },

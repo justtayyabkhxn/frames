@@ -35,5 +35,5 @@
     },
   })}
 >
-  <Icon icon={mdiCloudOutline} size="1.375em" aria-label={$t('storage')} />
+  <Icon icon={mdiCloudOutline} size="24" class="text-muted" aria-label={$t('storage')} />
 </div>

@@ -31,8 +31,8 @@
 
 <div
   class="flex h-14 w-full place-items-center {suggestedPeople.length > 0
-    ? 'rounded-t-lg dark:border-immich-dark-gray'
-    : 'rounded-lg'} border border-gray-200 bg-gray-100 p-2 dark:border-immich-dark-gray dark:bg-gray-700"
+    ? 'rounded-t-xl'
+    : 'rounded-xl'} bg-subtle p-2 ring-2 ring-primary-600"
 >
   <ImageThumbnail circle shadow url={thumbnailData} altText={person.name} widthStyle="2rem" heightStyle="2rem" />
   <form class="ms-4 flex w-full justify-between gap-16" autocomplete="off" {onsubmit}>
@@ -42,7 +42,7 @@
       type="input"
       numberPeopleToSearch={5}
       withSharedSpaces
-      inputClass="w-full gap-2 bg-gray-100 dark:bg-gray-700 dark:text-white"
+      inputClass="w-full gap-2 bg-transparent text-dark"
       bind:showLoadingSpinner={isSearchingPeople}
     />
     <Button size="small" shape="round" type="submit">{$t('done')}</Button>

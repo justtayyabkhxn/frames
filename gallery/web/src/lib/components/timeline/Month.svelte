@@ -71,7 +71,7 @@
   >
     <!-- Day title -->
     <div
-      class="flex h-6 place-items-center pt-7 pb-5 text-xs font-medium text-immich-fg max-md:pt-5 max-md:pb-3 md:text-sm dark:text-immich-dark-fg"
+      class="flex h-6 place-items-center pt-7 pb-5 text-[15px] leading-5 font-semibold text-dark max-md:pt-5 max-md:pb-3 md:text-lg"
       style:width={timelineDay.width + 'px'}
     >
       {#if !singleSelect}
@@ -86,7 +86,7 @@
           {#if isTimelineDaySelected}
             <Icon icon={mdiCheckCircle} size="24" class="text-primary" />
           {:else}
-            <Icon icon={mdiCircleOutline} size="24" class="text-light-500" />
+            <Icon icon={mdiCircleOutline} size="24" class="text-muted hover:text-dark" />
           {/if}
         </div>
       {/if}

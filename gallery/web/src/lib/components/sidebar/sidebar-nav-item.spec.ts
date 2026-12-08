@@ -104,7 +104,7 @@ describe('sidebar-nav-item', () => {
   it('leads with the icon and gaps the label when expanded', async () => {
     await render(SidebarNavItem, { title: 'Photos', href: '/photos', icon: mdiImageMultiple });
 
-    expect(link().className).toContain('ps-7');
+    expect(link().className).toContain('ps-4');
     expect(link().className).toContain('gap-4');
     expect(link().className).not.toContain('justify-center');
   });
@@ -113,7 +113,7 @@ describe('sidebar-nav-item', () => {
   // reserved scrollbar gutter left a gap at the other - the ends visibly disagreed. It now carries
   // the same 0.75rem margin at both ends (Google Photos' inset at this sidebar width) and gives
   // that width back, so the two ends match and nothing overflows the panel. The margin comes out
-  // of the padding rather than being added to it - `ps-7` above, not `ps-10` - because the icon's
+  // of the padding rather than being added to it - `ps-4` above - because the icon's
   // distance is measured from the sidebar, not from the pill.
   it('insets the expanded pill equally at both ends', async () => {
     await render(SidebarNavItem, { title: 'Photos', href: '/photos', icon: mdiImageMultiple });
@@ -187,11 +187,8 @@ describe('sidebar-nav-item', () => {
     expect(page.getByTestId('subtree').query()).not.toBeInTheDocument();
   });
 
-  // The chevron is absolutely positioned, so with no start inset it sat against the sidebar's
-  // edge, ~11px in. `inset-s-3` gives it room - and lines it up with the pill's own 0.75rem
-  // margin, so it no longer overhangs the pill's rounded start cap; the space rows' own chevrons
-  // then step further in at `inset-s-8`, so a parent caret never sits directly above its children's.
-  it('insets the sub-tree chevron from the sidebar edge', async () => {
+  // The icon now sits where the old start-side chevron was, so the chevron moves to the pill end.
+  it('parks the sub-tree chevron at the end of the pill', async () => {
     await render(SidebarNavItem, {
       title: 'Albums',
       href: '/albums',
@@ -200,7 +197,7 @@ describe('sidebar-nav-item', () => {
     });
 
     const chevron = page.getByRole('button', { name: /expand|collapse/i }).element();
-    expect(chevron.className).toContain('inset-s-3');
+    expect(chevron.className).toContain('inset-e-5');
   });
 
   it('shows the sub-tree when expanded', async () => {

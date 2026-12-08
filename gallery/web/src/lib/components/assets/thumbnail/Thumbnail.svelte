@@ -195,13 +195,16 @@
     };
   });
   const backgroundColorClass = $derived.by(() => {
-    if (loaded && !selected) {
+    if (selected) {
+      return 'bg-primary-100';
+    }
+    if (loaded) {
       return 'bg-transparent';
     }
     if (disabled) {
       return 'bg-gray-300';
     }
-    return 'dark:bg-neutral-700 bg-neutral-200';
+    return 'bg-gray-200 dark:bg-gray-800';
   });
 </script>
 
@@ -209,7 +212,6 @@
   class={[
     'group flex overflow-hidden focus-visible:outline-none',
     backgroundColorClass,
-    { 'rounded-xl': selected },
     disabled ? 'cursor-not-allowed' : 'cursor-pointer',
   ]}
   style:width="{width}px"
@@ -238,7 +240,12 @@
   role="link"
 >
   <div class="group absolute inset-y-0" style:width="inherit" style:height="inherit">
-    <div class={['absolute size-full bg-transparent transition-transform select-none', { 'scale-[0.85]': selected }]}>
+    <div
+      class={[
+        'absolute size-full bg-transparent transition-transform duration-(--motion-quick) ease-(--ease-standard) select-none',
+        { 'scale-[0.88]': selected },
+      ]}
+    >
       <ImageThumbnail
         class={['absolute group-focus-visible:rounded-lg', imageClass]}
         brokenAssetClass={['z-1 absolute group-focus-visible:rounded-lg', brokenAssetClass]}
@@ -299,7 +306,7 @@
           data-testid="thumbhash"
           class={[
             'absolute top-0 object-cover group-focus-visible:rounded-lg',
-            { 'rounded-xl': selected, hidden: skipFade },
+            { 'rounded-lg': selected, hidden: skipFade },
           ]}
           style="width: {width}px; height: {height}px"
           draggable="false"
@@ -313,8 +320,8 @@
         {#if !usingMobileDevice && !disabled && !asset.isVideo}
           <div
             class={[
-              'absolute size-full bg-linear-to-b from-black/25 via-[transparent_25%] opacity-0 transition-opacity group-hover:opacity-100',
-              { 'rounded-xl group-focus-visible:rounded-lg': selected },
+              'absolute size-full bg-linear-to-b from-black/40 via-[transparent_30%] opacity-0 transition-opacity group-hover:opacity-100',
+              { 'rounded-lg': selected },
             ]}
           ></div>
         {/if}
@@ -360,12 +367,9 @@
         <!-- Stacked asset -->
         {#if asset.stack && showStackedIcon}
           <div
-            class={[
-              'absolute z-2 flex place-items-center gap-1 pe-2 pt-2 text-xs font-medium text-white',
-              asset.isImage && !asset.livePhotoVideoId ? 'inset-e-0 top-0' : 'inset-e-1 top-7',
-            ]}
+            class="absolute inset-e-0 top-0 z-2 flex place-items-center gap-1 pe-2 pt-2 text-xs font-medium text-white"
           >
-            <p>{asset.stack.assetCount.toLocaleString($locale)}</p>
+            <p class="tabular-nums">{asset.stack.assetCount.toLocaleString($locale)}</p>
             <Icon icon={mdiCameraBurst} size="24" />
           </div>
         {/if}
@@ -388,7 +392,7 @@
     {#if selectionCandidate}
       <div
         data-testid="selection-candidate"
-        class={['absolute top-0 z-2 size-full bg-immich-primary opacity-40', { 'rounded-xl': selected }]}
+        class={['absolute top-0 z-2 size-full bg-primary opacity-40', { 'rounded-lg': selected }]}
         in:fade={{ duration: 100 }}
         out:fade={{ duration: 100 }}
       ></div>
@@ -408,8 +412,8 @@
         {#if disabled}
           <Icon icon={mdiCheckCircle} size="24" class="text-zinc-800" />
         {:else if selected}
-          <div class="rounded-full bg-[#D9DCEF] dark:bg-[#232932]">
-            <Icon icon={mdiCheckCircle} size="24" class="text-primary" />
+          <div class="rounded-full bg-white">
+            <Icon icon={mdiCheckCircle} size="24" class="text-primary-500 dark:text-primary-100" />
           </div>
         {:else}
           <Icon icon={mdiCheckCircle} size="24" class="text-white/80 group-hover/select:text-white" />
@@ -438,8 +442,8 @@
     <!-- Outline on focus -->
     <div
       class={[
-        'pointer-events-none absolute z-1 size-full outline-immich-primary group-focus-visible:outline-4 group-focus-visible:-outline-offset-4 dark:outline-immich-dark-primary',
-        { 'rounded-xl': selected },
+        'pointer-events-none absolute z-3 size-full outline-primary-600 group-focus-visible:outline-2 group-focus-visible:-outline-offset-3 group-focus-visible:shadow-[inset_0_0_0_4px_white]',
+        { 'rounded-lg': selected },
       ]}
       data-outline
     ></div>

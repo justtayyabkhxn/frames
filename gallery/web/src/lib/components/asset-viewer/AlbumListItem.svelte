@@ -150,14 +150,10 @@
       {/if}
       {#if badgeIcon}
         <span
-          class="absolute -inset-e-1.5 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-immich-bg ring-2 ring-immich-bg dark:bg-immich-dark-gray dark:ring-immich-dark-gray"
+          class="absolute -inset-e-1.5 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-light ring-2 ring-light"
           data-testid="collection-row-badge"
         >
-          <Icon
-            icon={badgeIcon}
-            size="0.9rem"
-            class={badgeClass ?? 'text-immich-primary dark:text-immich-dark-primary'}
-          />
+          <Icon icon={badgeIcon} size="0.9rem" class={badgeClass ?? 'text-primary'} />
         </span>
       {/if}
     </span>

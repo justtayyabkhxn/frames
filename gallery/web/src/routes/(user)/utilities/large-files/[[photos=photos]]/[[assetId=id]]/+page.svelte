@@ -2,6 +2,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import type { Action } from '#lib/components/asset-viewer/actions/action.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
+  import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { handlePromiseError } from '#lib/utils.ts';
@@ -69,17 +70,15 @@
 <OnEvents {onAssetsDelete} />
 
 <UserPageLayout title={data.meta.title} scrollbar={true}>
-  <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-    {#if assets && assets.length > 0}
+  {#if assets && assets.length > 0}
+    <div class="grid grid-auto-fill-44 gap-x-4 gap-y-6 px-2 pt-2 pb-8">
       {#each assets as asset (asset.id)}
         <LargeAssetData {asset} {onViewAsset} />
       {/each}
-    {:else}
-      <p class="flex place-content-center place-items-center text-center text-lg dark:text-white">
-        {$t('no_assets_to_show')}
-      </p>
-    {/if}
-  </div>
+    </div>
+  {:else}
+    <EmptyPlaceholder text={$t('no_assets_to_show')} class="mx-auto mt-10" />
+  {/if}
 </UserPageLayout>
 
 {#if assetViewerManager.isViewing}

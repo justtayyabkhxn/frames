@@ -184,11 +184,11 @@
     {#if option === StorageTemplateOption.Custom && selectedOption === StorageTemplateOption.Custom}
       <div class="mt-4 flex flex-col gap-2" transition:slide={{ duration }}>
         <div class="flex flex-col">
-          <label class="text-sm font-medium text-primary" for="preset-select">
+          <label class="text-[15px] font-semibold text-dark" for="preset-select">
             {$t('preset')}
           </label>
           <select
-            class="mt-2 immich-form-input rounded-lg bg-slate-200 p-2 text-sm hover:cursor-pointer dark:bg-gray-600"
+            class="mt-2 immich-form-input rounded-lg bg-subtle p-2 text-sm hover:cursor-pointer"
             {disabled}
             name="presets"
             id="preset-select"
@@ -262,10 +262,10 @@
   </div>
 {/snippet}
 
-<section class="mt-2 dark:text-immich-dark-fg">
+<section class="mt-2 text-dark">
   {#if !minified}
     <div in:fade={{ duration }} class="mx-4 flex flex-col gap-4 py-4">
-      <p class="text-sm dark:text-immich-dark-fg">
+      <p class="text-[13px] text-muted">
         <FormatMessage key="admin.storage_template_more_details">
           {#snippet children({ tag, message })}
             {#if tag === 'template-link'}

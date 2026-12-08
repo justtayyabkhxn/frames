@@ -64,23 +64,38 @@ describe('L2 neutrals', () => {
 });
 
 describe('L3 typography', () => {
-  it('imports the self-hosted variable fonts', () => {
-    expect(css).toMatch(/@import\s+['"]@fontsource-variable\/dm-sans['"]/);
-    expect(css).toMatch(/@import\s+['"]@fontsource-variable\/bricolage-grotesque['"]/);
+  it('no longer imports the retired fontsource faces', () => {
+    expect(css).not.toMatch(/@import\s+['"]@fontsource-variable\//);
   });
-  it('sets sans + display font tokens', () => {
-    expect(css).toMatch(/--font-sans:\s*['"]DM Sans Variable['"]/);
-    expect(css).toMatch(/--font-display:\s*['"]Bricolage Grotesque Variable['"]/);
-  });
-  it('applies the display font to headings', () => {
-    expect(css).toMatch(/h1,\s*h2,\s*h3[\s\S]*font-family:\s*var\(--font-display\)/);
-  });
-  it('declares the font tokens inside the @theme block', () => {
+  it('declares Parkinsans as the one family inside the @theme block', () => {
     const theme = css.match(/@theme\s*\{[\s\S]*?\n\}/);
     expect(theme, '@theme block present').not.toBeNull();
-    expect(theme![0]).toMatch(/--font-sans:\s*['"]DM Sans Variable['"]/);
-    expect(theme![0]).toMatch(/--font-display:\s*['"]Bricolage Grotesque Variable['"]/);
+    expect(theme![0]).toMatch(/--font-sans:\s*['"]Parkinsans['"]/);
+    expect(theme![0]).toMatch(/--font-display:\s*var\(--font-sans\)/);
   });
+});
+
+describe('Mat board contrast (spec table)', () => {
+  const t = readThemeTokens(css);
+  const pairs: Array<[string, string, string, number]> = [
+    ['on-surface / chrome', '--immich-ui-dark', '--gallery-chrome', 4.5],
+    ['on-surface-variant / chrome', '--immich-ui-muted', '--gallery-chrome', 4.5],
+    ['on-surface-variant / surface-container', '--immich-ui-muted', '--immich-ui-gray', 4.5],
+    ['primary / surface', '--immich-ui-primary-500', '--immich-ui-light', 4.5],
+    ['focus ring / chrome', '--immich-ui-primary-600', '--gallery-chrome', 3],
+    ['on-primary-container / primary-container', '--immich-ui-primary-950', '--immich-ui-primary-100', 4.5],
+    ['outline / surface', '--gallery-outline', '--immich-ui-light', 3],
+    ['outline / chrome', '--gallery-outline', '--gallery-chrome', 3],
+    ['error / surface', '--immich-ui-danger-500', '--immich-ui-light', 4.5],
+    ['success / surface', '--gallery-success', '--immich-ui-light', 4.5],
+    ['warning / surface', '--gallery-warning', '--immich-ui-light', 4.5],
+  ];
+  for (const [name, fg, bg, min] of pairs) {
+    it(`${name} (light + dark)`, () => {
+      expect(contrastRatio(t.light[fg], t.light[bg]), `light ${name}`).toBeGreaterThanOrEqual(min);
+      expect(contrastRatio(t.dark[fg], t.dark[bg]), `dark ${name}`).toBeGreaterThanOrEqual(min);
+    });
+  }
 });
 
 describe('content panel chrome gutter', () => {

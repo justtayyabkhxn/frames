@@ -16,16 +16,16 @@
   let { color, disabled = false, onClick = () => {}, children }: Props = $props();
 
   const styles = tv({
-    base: 'flex size-full flex-col place-content-center place-items-center gap-2 px-6 py-2 text-xs text-gray-600 -outline-offset-2 outline-primary transition-colors first:rounded-es-2xl last:rounded-ee-2xl focus-visible:outline-2 sm:first:rounded-se-2xl sm:first:rounded-es-none dark:text-gray-200',
+    base: 'flex size-full flex-col place-content-center place-items-center gap-2 px-6 py-2 text-sm font-medium text-dark transition-colors duration-[90ms] first:rounded-es-lg last:rounded-ee-lg sm:first:rounded-se-lg sm:first:rounded-es-none',
     variants: {
       color: {
-        'light-gray': 'bg-gray-300/80 dark:bg-gray-700',
-        gray: 'bg-gray-300/90 dark:bg-gray-700/90',
-        'dark-gray': 'bg-gray-300 dark:bg-gray-700/80',
+        'light-gray': 'bg-(--gallery-surface-container-high)/60',
+        gray: 'bg-(--gallery-surface-container-high)/80',
+        'dark-gray': 'bg-(--gallery-surface-container-high)',
       },
       disabled: {
         true: 'cursor-not-allowed',
-        false: 'hover:bg-immich-primary hover:text-white dark:hover:bg-immich-dark-primary dark:hover:text-black',
+        false: 'hover:bg-primary-100 hover:text-primary-950',
       },
     },
   });

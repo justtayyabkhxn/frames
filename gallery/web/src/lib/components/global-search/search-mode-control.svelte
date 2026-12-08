@@ -131,7 +131,7 @@
       data-scoped={scoped}
       onclick={() => (open = !open)}
       onkeydown={onMenuKeydown}
-      class="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2 py-1 text-[11px] font-semibold tracking-wide text-gray-600 transition-colors duration-150 hover:border-primary/50 hover:text-primary dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300 dark:hover:text-primary {scoped
+      class="flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-muted transition-colors duration-150 hover:bg-light hover:text-dark {scoped
         ? 'opacity-50'
         : ''}"
     >
@@ -147,7 +147,7 @@
         tabindex="-1"
         bind:this={menuElement}
         onkeydown={onMenuKeydown}
-        class="absolute inset-e-0 top-full z-60 mt-1.5 min-w-[180px] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-[0_18px_48px_rgba(15,23,42,0.18)] dark:border-gray-700 dark:bg-immich-dark-bg"
+        class="absolute inset-e-0 top-full z-60 mt-1.5 min-w-[180px] overflow-hidden rounded-lg bg-light py-1 shadow-md dark:bg-subtle"
       >
         {#each options as option (option.value)}
           <button
@@ -157,12 +157,12 @@
             data-testid="search-mode-option-{option.value}"
             title={unavailableTitle(option.value)}
             onclick={() => select(option.value)}
-            class="flex w-full items-center gap-2.5 px-3 py-2 text-start text-sm transition-colors duration-80 hover:bg-subtle {mode ===
+            class="flex h-10 w-full items-center gap-3 px-3 text-start text-sm transition-colors duration-80 hover:bg-subtle dark:hover:bg-(--gallery-surface-container-high) {mode ===
             option.value
-              ? 'font-semibold text-primary'
-              : 'text-gray-700 dark:text-gray-200'} {unavailableTitle(option.value) ? 'opacity-50' : ''}"
+              ? 'font-medium text-primary'
+              : 'text-dark'} {unavailableTitle(option.value) ? 'opacity-50' : ''}"
           >
-            <Icon icon={option.icon} size="1.05em" aria-hidden />
+            <Icon icon={option.icon} size="20" aria-hidden />
             <span>{$t(option.labelKey)}</span>
           </button>
         {/each}

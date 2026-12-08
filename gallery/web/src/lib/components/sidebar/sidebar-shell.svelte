@@ -139,7 +139,7 @@
     class:w-64={isExpanded}
     class:w-20={isRail && !isExpanded}
     class:w-0={isHidden}
-    class:shadow-2xl={isExpanded && layout !== 'expanded'}
+    class:shadow-lg={isExpanded && layout !== 'expanded'}
   >
     {@render children?.()}
   </div>

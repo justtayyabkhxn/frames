@@ -67,7 +67,7 @@
 
       showControls = false;
       setCursorStyle('none');
-    }, 2500);
+    }, 2000);
   };
 
   onMount(() => {
@@ -180,7 +180,7 @@
 
 {#if showControls}
   <div
-    class="dark m-4 flex gap-2 rounded-3xl bg-black/40 px-2 backdrop-blur-sm"
+    class="dark m-4 flex gap-1 rounded-full bg-black/55 p-1"
     onmouseenter={() => (isOverControls = true)}
     onmouseleave={() => (isOverControls = false)}
     transition:fly={{ duration: 150 }}

@@ -13,7 +13,7 @@ describe('Logo Component', () => {
     const { container } = await render(Logo);
     const img = container.querySelector('img');
     expect(img).toBeDefined();
-    expect(img?.alt).toBe('Gallery logo');
+    expect(img?.alt).toBe('Frames logo');
   });
 
   it('should render icon variant by default', async () => {

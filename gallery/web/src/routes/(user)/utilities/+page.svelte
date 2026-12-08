@@ -11,8 +11,8 @@
 </script>
 
 <UserPageLayout title={data.meta.title}>
-  <div class="m-auto w-full max-w-xl">
-    <div class="mt-5">
+  <div class="mx-auto w-full max-w-180 pb-12">
+    <div class="mt-4">
       <UtilitiesMenu />
     </div>
   </div>

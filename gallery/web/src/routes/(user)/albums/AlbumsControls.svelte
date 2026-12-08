@@ -23,18 +23,16 @@
     type AlbumGroupOptionMetadata,
     type AlbumSortOptionMetadata,
   } from '#lib/utils/album-utils.ts';
-  import { Button, IconButton, Text } from '@immich/ui';
+  import { Button, IconButton } from '@immich/ui';
   import {
     mdiArrowDownThin,
     mdiArrowUpThin,
     mdiFolderArrowDownOutline,
     mdiFolderArrowUpOutline,
     mdiFolderRemoveOutline,
-    mdiFormatListBulletedSquare,
     mdiPlusBoxOutline,
     mdiUnfoldLessHorizontal,
     mdiUnfoldMoreHorizontal,
-    mdiViewGridOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
@@ -71,11 +69,6 @@
       $albumViewSettings.sortBy = id;
       $albumViewSettings.sortOrder = defaultOrder;
     }
-  };
-
-  const handleChangeListMode = () => {
-    $albumViewSettings.view =
-      $albumViewSettings.view === AlbumViewMode.Cover ? AlbumViewMode.List : AlbumViewMode.Cover;
   };
 
   let groupIcon = $derived.by(() => {
@@ -184,28 +177,15 @@
   </span>
 {/if}
 
-<!-- Cover/List Display Toggle -->
-{#if $albumViewSettings.view === AlbumViewMode.List}
-  <Button
-    leadingIcon={mdiViewGridOutline}
-    onclick={() => handleChangeListMode()}
-    size="small"
-    variant="ghost"
-    color="secondary"
-  >
-    <Text class="hidden md:block">{$t('covers')}</Text>
-  </Button>
-{:else}
-  <Button
-    leadingIcon={mdiFormatListBulletedSquare}
-    onclick={() => handleChangeListMode()}
-    size="small"
-    variant="ghost"
-    color="secondary"
-  >
-    <Text class="hidden md:block">{$t('list')}</Text>
-  </Button>
-{/if}
+<div class="h-10">
+  <GroupTab
+    label={$t('view')}
+    filters={[AlbumViewMode.Cover, AlbumViewMode.List]}
+    labels={[$t('covers'), $t('list')]}
+    selected={$albumViewSettings.view}
+    onSelect={(view) => ($albumViewSettings.view = view)}
+  />
+</div>
 
 <!-- Create Album -->
 <Button

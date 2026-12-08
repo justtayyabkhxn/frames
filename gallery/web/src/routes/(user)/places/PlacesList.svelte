@@ -96,10 +96,10 @@
     {/each}
   {/if}
 {:else}
-  <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
-    <div class="flex flex-col content-center items-center text-center">
-      <Icon icon={mdiMapMarkerOff} size="3.5em" />
-      <p class="mt-5 text-3xl font-medium">{$t('no_places')}</p>
+  <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center">
+    <div class="flex max-w-90 flex-col content-center items-center text-center">
+      <Icon icon={mdiMapMarkerOff} size="3em" class="text-muted" />
+      <p class="mt-4 text-2xl font-semibold text-dark">{$t('no_places')}</p>
     </div>
   </div>
 {/if}

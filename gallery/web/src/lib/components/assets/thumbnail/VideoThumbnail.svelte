@@ -66,7 +66,7 @@
   <video
     bind:this={player}
     class={cleanClass('h-full w-full object-cover', className)}
-    class:rounded-xl={curve}
+    class:rounded-lg={curve}
     muted
     autoplay
     loop
@@ -91,36 +91,34 @@
 {/if}
 
 <div
-  class="@container absolute inset-x-0 top-0 flex place-items-center justify-end gap-1 text-xs font-medium text-white text-shadow-[1px_1px_6px_rgb(0_0_0)]"
+  class="@container absolute inset-x-0 bottom-0 flex justify-end p-1.5 text-xs font-medium tracking-[0.02em] text-white"
 >
-  {#if showTime}
-    <span class="hidden pt-2 tabular-nums @min-[100px]:inline">
-      {#if remainingSeconds < 60}
-        {Duration.fromObject({ seconds: remainingSeconds }).toFormat('m:ss')}
-      {:else if remainingSeconds < 3600}
-        {Duration.fromObject({ seconds: remainingSeconds }).toFormat('mm:ss')}
+  <div class="flex place-items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5">
+    {#if showTime}
+      <span class="hidden ps-0.5 tabular-nums @min-[100px]:inline">
+        {#if remainingSeconds < 60}
+          {Duration.fromObject({ seconds: remainingSeconds }).toFormat('m:ss')}
+        {:else if remainingSeconds < 3600}
+          {Duration.fromObject({ seconds: remainingSeconds }).toFormat('mm:ss')}
+        {:else}
+          {Duration.fromObject({ seconds: remainingSeconds }).toFormat('h:mm:ss')}
+        {/if}
+      </span>
+    {/if}
+
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <span class="flex" onmouseenter={onMouseEnter} onmouseleave={onMouseLeave}>
+      {#if enablePlayback}
+        {#if loading}
+          <LoadingSpinner size="tiny" color="secondary" />
+        {:else if error}
+          <Icon icon={mdiAlertCircleOutline} size="16" class="text-danger-300" />
+        {:else}
+          <Icon icon={pauseIcon} size="16" />
+        {/if}
       {:else}
-        {Duration.fromObject({ seconds: remainingSeconds }).toFormat('h:mm:ss')}
+        <Icon icon={playIcon} size="16" />
       {/if}
     </span>
-  {/if}
-
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <span
-    class="pe-2 pt-2 drop-shadow-[1px_1px_6px_rgb(0_0_0)] @max-[99px]:scale-75 @max-[99px]:pe-1 @max-[99px]:pt-1"
-    onmouseenter={onMouseEnter}
-    onmouseleave={onMouseLeave}
-  >
-    {#if enablePlayback}
-      {#if loading}
-        <LoadingSpinner size="large" />
-      {:else if error}
-        <Icon icon={mdiAlertCircleOutline} size="24" class="text-red-600" />
-      {:else}
-        <Icon icon={pauseIcon} size="24" />
-      {/if}
-    {:else}
-      <Icon icon={playIcon} size="24" />
-    {/if}
-  </span>
+  </div>
 </div>

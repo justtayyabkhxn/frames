@@ -29,11 +29,11 @@
     strokeLinejoin: 'round',
   };
 
-  // Adapted as well as possible from classlist 'border-2 border-blue-500 bg-blue-500/10 hover:border-blue-600 hover:border-3'
+  // Adapted as well as possible from classlist 'border-2 border-white/80 bg-white/10 hover:border-white hover:border-3'
   const OCR_BOX_SVG_STYLE = {
-    fill: 'var(--color-blue-500)',
+    fill: '#ffffff',
     fillOpacity: '0.1',
-    stroke: 'var(--color-blue-500)',
+    stroke: '#ffffff',
     strokeWidth: '2px',
   };
 

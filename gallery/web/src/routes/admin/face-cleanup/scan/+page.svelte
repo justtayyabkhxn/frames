@@ -375,7 +375,7 @@
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">{$t('admin.face_cleanup')}</h1>
         {#if scan?.status === 'completed' && scan.totals}
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <p class="mt-1 text-sm text-muted">
             {$t('admin.face_cleanup_summary', {
               values: { flagged: scan.totals.flaggedFaces, people: scan.totals.affectedPersons },
             })}
@@ -384,7 +384,7 @@
       </div>
       <div class="flex flex-none flex-col items-end gap-2">
         {#if scan?.finishedAt}
-          <span class="text-xs text-gray-400">
+          <span class="text-xs text-muted">
             {$t('admin.face_cleanup_last_scan')} · {formatDate(scan.finishedAt)}
           </span>
         {/if}
@@ -392,7 +392,7 @@
           <Button color="secondary" variant="ghost" size="small" href={Route.faceCleanupResolutions()}>
             {$t('admin.face_cleanup_view_resolutions')}
           </Button>
-          <div class="mx-0.5 h-5 w-px bg-gray-200 dark:bg-gray-700" aria-hidden="true"></div>
+          <div class="mx-0.5 h-5 w-px bg-(--gallery-surface-container-high)" aria-hidden="true"></div>
           <!-- Before the first scan the tuning knobs are recessed to `ghost`: the defaults are what run one
                wants, and an admin who has never seen a scan's output has no basis for changing maxDistance or
                minFaces. Recessed rather than hidden, so it stays reachable for anyone who does know. -->
@@ -427,7 +427,7 @@
 
     <!-- Loading -->
     {#if loading}
-      <div class="flex items-center justify-center py-20 text-gray-400">
+      <div class="flex items-center justify-center py-20 text-muted">
         <span>{$t('loading')}</span>
       </div>
 
@@ -435,7 +435,7 @@
            a clean instance that has never scanned, and rendering it as the latter hides the failure. -->
     {:else if loadError}
       <div
-        class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+        class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
         data-testid="load-error-banner"
       >
         <span class="flex-1">{$t('admin.face_cleanup_load_error')}</span>
@@ -446,9 +446,9 @@
 
       <!-- No scan yet -->
     {:else if !scan}
-      <div class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700">
-        <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_empty_no_scan')}</div>
-        <p class="mx-auto mt-2 max-w-xl text-sm/relaxed text-gray-400">
+      <div class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center">
+        <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_empty_no_scan')}</div>
+        <p class="mx-auto mt-2 max-w-xl text-sm/relaxed text-muted">
           {$t('admin.face_cleanup_empty_no_scan_sub')}
         </p>
         <!-- The copy used to say "Click Re-scan", pointing at a small button in the opposite corner. The
@@ -477,27 +477,27 @@
           {scan.status === 'pending' ? $t('admin.face_cleanup_scan_pending') : $t('admin.face_cleanup_scan_running')}
         </div>
         {#if scan.progress}
-          <div class="mb-3 text-sm text-gray-500">
+          <div class="mb-3 text-sm text-muted">
             {scan.progress.scanned.toLocaleString()} / {scan.progress.total.toLocaleString()}
             {$t('admin.face_cleanup_faces')}
           </div>
-          <div class="mx-auto h-2 max-w-xs overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+          <div class="mx-auto h-2 max-w-xs overflow-hidden rounded-full bg-(--gallery-surface-container-high)">
             <div
               class="h-full rounded-full bg-primary transition-all"
               style={`width:${scan.progress.total > 0 ? Math.round((scan.progress.scanned / scan.progress.total) * 100) : 0}%`}
             ></div>
           </div>
         {:else}
-          <div class="text-sm text-gray-400">{$t('admin.face_cleanup_scan_preparing')}</div>
+          <div class="text-sm text-muted">{$t('admin.face_cleanup_scan_preparing')}</div>
         {/if}
       </div>
 
       <!-- Scan failed -->
     {:else if scan.status === 'failed'}
-      <div class="rounded-2xl border border-red-200 bg-red-50 p-6 dark:border-red-900/30 dark:bg-red-900/10">
-        <div class="font-semibold text-red-700 dark:text-red-400">{$t('admin.face_cleanup_scan_failed')}</div>
+      <div class="rounded-2xl border border-danger/30 bg-danger/10 p-6">
+        <div class="font-semibold text-danger">{$t('admin.face_cleanup_scan_failed')}</div>
         {#if scan.error}
-          <p class="mt-1 font-mono text-xs text-red-500">{scan.error}</p>
+          <p class="mt-1 font-mono text-xs text-danger">{scan.error}</p>
         {/if}
         <div class="mt-3">
           <Button color="secondary" onclick={handleRescan} disabled={scanning}>
@@ -510,19 +510,19 @@
     {:else if scan.status === 'completed'}
       {#if !vm || (vm.confident.length === 0 && vm.reviewFirst.length === 0)}
         <!-- Nothing flagged: a clean scan speaks for itself. -->
-        <div class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700">
-          <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_empty_clean')}</div>
-          <p class="mt-2 text-sm text-gray-400">{$t('admin.face_cleanup_empty_clean_sub')}</p>
+        <div class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center">
+          <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_empty_clean')}</div>
+          <p class="mt-2 text-sm text-muted">{$t('admin.face_cleanup_empty_clean_sub')}</p>
         </div>
       {:else}
         <!-- Apply error banner: a failed bulk-approve (most importantly a 409 — a scan started mid-apply)
              surfaces here without discarding the lanes. -->
         {#if applyError}
           <div
-            class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+            class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
           >
             <span class="flex-1">{applyError}</span>
-            <button type="button" onclick={() => (applyError = null)} class="flex-none text-red-400 hover:text-red-600">
+            <button type="button" onclick={() => (applyError = null)} class="flex-none text-danger hover:text-danger">
               <Icon icon={mdiClose} size="16" />
             </button>
           </div>
@@ -538,12 +538,12 @@
         {#if scan.totals}
           {const tot = $derived(scan.totals)}
           <div class="mt-4 flex flex-wrap gap-x-6 gap-y-1 px-1">
-            <span class="inline-flex items-center gap-2 text-xs text-gray-400">
-              <span class="size-1.5 rounded-full bg-green-500"></span>
+            <span class="inline-flex items-center gap-2 text-xs text-muted">
+              <span class="size-1.5 rounded-full bg-(--gallery-success)"></span>
               {$t('admin.face_cleanup_footnote_repaired', { values: { count: tot.toRepair } })}
             </span>
-            <span class="inline-flex items-center gap-2 text-xs text-gray-400">
-              <span class="size-1.5 rounded-full bg-red-500"></span>
+            <span class="inline-flex items-center gap-2 text-xs text-muted">
+              <span class="size-1.5 rounded-full bg-danger"></span>
               {$t('admin.face_cleanup_footnote_unattributable', {
                 values: { count: tot.reviewOnlyByReason?.unAttributable ?? 0 },
               })}

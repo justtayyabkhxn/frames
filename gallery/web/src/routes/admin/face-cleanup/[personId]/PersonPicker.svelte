@@ -129,12 +129,12 @@
 <Modal title={$t('admin.face_cleanup_review_picker_title', { values: { count: faceCount } })} {onClose} size="small">
   <ModalBody>
     <div data-testid="person-picker" class="flex flex-col gap-3">
-      <p class="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+      <p class="-mt-2 text-xs text-muted">
         {$t('admin.face_cleanup_review_picker_subtitle')}
       </p>
 
-      <div class="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 dark:border-gray-700">
-        <Icon icon={mdiMagnify} size="16" class="flex-none text-gray-400" />
+      <div class="flex items-center gap-2 rounded-xl border border-(--immich-ui-default-border) px-3 py-2">
+        <Icon icon={mdiMagnify} size="16" class="flex-none text-muted" />
         <input
           type="text"
           class="w-full border-none bg-transparent p-0 text-sm outline-none"
@@ -156,18 +156,18 @@
           <Label
             label={$t('admin.face_cleanup_review_picker_lock_label')}
             for="person-picker-lock"
-            class="text-xs text-gray-500 dark:text-gray-400"
+            class="text-xs text-muted"
           />
         </div>
       {/if}
 
       {#if createError}
-        <p class="text-xs font-medium text-red-600 dark:text-red-400" data-testid="person-picker-create-error">
+        <p class="text-xs font-medium text-danger" data-testid="person-picker-create-error">
           {$t('admin.face_cleanup_review_picker_create_error')}
         </p>
       {/if}
       {#if loadError}
-        <p class="text-xs font-medium text-red-600 dark:text-red-400" data-testid="person-picker-load-error">
+        <p class="text-xs font-medium text-danger" data-testid="person-picker-load-error">
           {$t('admin.face_cleanup_review_picker_load_error')}
         </p>
       {/if}
@@ -178,18 +178,18 @@
           {const unnamed = $derived(!person.name.trim())}
           <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+            class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-subtle"
             onclick={() => choosePerson(person)}
             data-testid={`person-picker-row-${person.id}`}
           >
             <img
               src={thumbUrl(person.id, person.thumbnailFaceId)}
               alt=""
-              class="size-9 flex-none rounded-xl bg-gray-100 object-cover dark:bg-gray-700"
+              class="size-9 flex-none rounded-xl bg-subtle object-cover"
             />
             <div class="min-w-0">
               <div class="truncate text-sm font-bold">{displayName(person.name)}</div>
-              <div class={['truncate text-[11.5px] text-gray-400', unnamed && !suggested ? 'font-mono' : ''].join(' ')}>
+              <div class={['truncate text-[11.5px] text-muted', unnamed && !suggested ? 'font-mono' : ''].join(' ')}>
                 {#if suggested}
                   {$t('admin.face_cleanup_review_picker_suggestion')}
                 {:else if unnamed}
@@ -206,7 +206,7 @@
         {#if trimmedQuery}
           <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left font-bold text-primary hover:bg-gray-100 dark:hover:bg-gray-800"
+            class="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left font-bold text-primary hover:bg-subtle"
             onclick={createNew}
             disabled={creating}
             data-testid="person-picker-create"
@@ -221,7 +221,7 @@
         {/if}
 
         {#if showEmpty}
-          <p class="py-8 text-center text-xs text-gray-400" data-testid="person-picker-empty">
+          <p class="py-8 text-center text-xs text-muted" data-testid="person-picker-empty">
             {$t('admin.face_cleanup_review_picker_empty')}
           </p>
         {/if}

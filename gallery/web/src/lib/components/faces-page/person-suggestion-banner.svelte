@@ -51,7 +51,7 @@
   <div
     data-motion-reveal
     data-testid="person-suggestion-banner"
-    class="mx-4 my-3 flex w-fit max-w-full flex-col gap-3 rounded-2xl border border-gray-200 bg-light p-4 sm:mx-6 sm:max-w-2xl dark:border-gray-700"
+    class="mx-4 my-3 flex w-fit max-w-full flex-col gap-3 rounded-xl bg-subtle p-4 sm:mx-6 sm:max-w-2xl"
   >
     <div class="flex items-center justify-between gap-3">
       <div class="flex min-w-0 items-center gap-3">
@@ -61,9 +61,9 @@
           alt={person.name || $t('face_suggestion_reference')}
           class="size-9 shrink-0 rounded-full object-cover"
         />
-        <p class="truncate font-medium text-primary">{title}</p>
+        <p class="truncate text-[15px] font-semibold text-dark">{title}</p>
       </div>
-      <p class="shrink-0 text-sm text-gray-500 dark:text-gray-400">
+      <p class="shrink-0 text-[13px] text-muted tabular-nums">
         {$t('face_suggestion_count', { values: { count: total } })}
       </p>
     </div>
@@ -86,7 +86,14 @@
       >
         {$t('face_suggestion_review')}
       </Button>
-      <Button size="small" shape="round" color="secondary" data-testid="suggestion-snooze-btn" onclick={snooze}>
+      <Button
+        size="small"
+        shape="round"
+        color="secondary"
+        variant="ghost"
+        data-testid="suggestion-snooze-btn"
+        onclick={snooze}
+      >
         {$t('face_suggestion_not_now')}
       </Button>
     </div>

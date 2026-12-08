@@ -734,7 +734,7 @@
         </span>
       </div>
       <div
-        class="mt-1 h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+        class="mt-1 h-2 overflow-hidden rounded-full bg-(--gallery-surface-container-high)"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={total}
@@ -789,7 +789,7 @@
       {/each}
       {#if unloadedCount > 0}
         <div use:observeSentinel class="grid place-items-center py-6" data-testid="cleanup-rewind-sentinel">
-          <span class="h-3 w-40 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></span>
+          <span class="h-3 w-40 animate-pulse rounded-full bg-(--gallery-surface-container-high)"></span>
         </div>
       {:else if total > 0}
         <!-- The end of the day's photos: finish here, without scrolling back up to a button. -->

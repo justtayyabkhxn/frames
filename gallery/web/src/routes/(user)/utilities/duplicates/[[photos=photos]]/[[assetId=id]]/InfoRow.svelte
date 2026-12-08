@@ -13,9 +13,9 @@
 </script>
 
 <div class="grid w-full grid-cols-[20px_auto_1fr] gap-1 overflow-hidden px-2 py-1.5" title={title ?? tooltip}>
-  <Icon {icon} size="16" class="self-center text-dark/25" />
+  <Icon {icon} size="16" class="self-center text-muted" />
 
-  <Text size="tiny" class="self-center truncate pe-1 text-immich-fg/40 dark:text-immich-dark-fg/40">
+  <Text size="tiny" class="self-center truncate pe-1 text-muted">
     {title}
   </Text>
 

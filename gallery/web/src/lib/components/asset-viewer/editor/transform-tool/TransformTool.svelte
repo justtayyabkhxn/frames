@@ -119,7 +119,7 @@
     class="mt-6 flex h-10 w-full items-center justify-between text-sm"
     class:hidden={imageAdjustManager.mode !== 'crop'}
   >
-    <h2>{$t('crop')}</h2>
+    <h2 class="text-[15px] font-semibold text-muted">{$t('crop')}</h2>
   </div>
 
   <!-- Aspect Ratio Grid -->
@@ -136,20 +136,16 @@
         >
           {#if ratio.isFree}
             <!-- Free crop icon with dashed border -->
-            <div
-              class="size-6 shrink-0 rounded-xs border-2 border-dashed {ratioSelected(ratio)
-                ? 'border-black'
-                : 'border-white'}"
-            ></div>
+            <div class="size-6 shrink-0 rounded-xs border-2 border-dashed border-current"></div>
           {:else}
             <!-- Aspect ratio box -->
             <div
-              class="shrink-0 rounded-xs border-2 {ratioSelected(ratio) ? 'border-black' : 'border-white'}"
+              class="shrink-0 rounded-xs border-2 border-current"
               style="width: {ratio.width}px; height: {ratio.height}px;"
             ></div>
           {/if}
         </Button>
-        <span class="text-sm text-white">{ratio.label}</span>
+        <span class="text-sm font-medium text-dark">{ratio.label}</span>
       </HStack>
     {/each}
   </div>

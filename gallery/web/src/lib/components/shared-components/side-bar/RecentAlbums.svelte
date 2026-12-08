@@ -18,13 +18,13 @@
   <a
     href={Route.viewAlbum(album)}
     title={album.albumName}
-    class="flex place-items-center gap-4 rounded-e-full py-3 transition-[padding,margin,width] delay-100 duration-100 hover:cursor-pointer hover:bg-subtle hover:text-immich-primary dark:text-immich-dark-fg dark:hover:bg-immich-dark-gray dark:hover:text-immich-dark-primary {collapsed
+    class="flex h-9 place-items-center gap-4 rounded-full text-dark transition-[padding,margin,width] delay-100 duration-100 hover:bg-subtle {collapsed
       ? 'ms-4 w-12 ps-3'
-      : 'mx-3 w-[calc(100%-1.5rem)] justify-between ps-12 group-hover:sm:pe-4 md:pe-4'}"
+      : 'mx-3 w-[calc(100%-1.5rem)] justify-between ps-14 pe-4'}"
   >
     <div class="shrink-0">
       <div
-        class="size-6 rounded-sm bg-gray-200 bg-cover dark:bg-gray-600"
+        class="size-6 rounded-sm bg-subtle bg-cover"
         style={album.albumThumbnailAssetId
           ? `background-image:url('${getAssetMediaUrl({ id: album.albumThumbnailAssetId })}')`
           : ''}
@@ -32,7 +32,7 @@
     </div>
     <!-- Kept mounted and collapsed to zero width rather than unmounted, so rail <-> expanded
          stays a CSS transition. `grow` has to go with it or the name would still claim width. -->
-    <div class="truncate text-sm font-medium" class:grow={!collapsed} class:w-0={collapsed} class:opacity-0={collapsed}>
+    <div class="truncate text-sm" class:grow={!collapsed} class:w-0={collapsed} class:opacity-0={collapsed}>
       {album.albumName}
     </div>
   </a>

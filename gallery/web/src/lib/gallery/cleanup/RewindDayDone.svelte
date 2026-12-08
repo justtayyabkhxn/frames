@@ -61,7 +61,7 @@
       ? ''
       : 'motion-safe:animate-[gallery-pop_var(--spring-bouncy-duration)_var(--spring-bouncy)]'}"
   >
-    <svg viewBox="0 0 52 52" class="mx-auto size-18 text-success" aria-hidden="true">
+    <svg viewBox="0 0 52 52" class="mx-auto size-18 text-(--gallery-success)" aria-hidden="true">
       <circle cx="26" cy="26" r="24" fill="currentColor" opacity="0.15" />
       <circle
         cx="26"

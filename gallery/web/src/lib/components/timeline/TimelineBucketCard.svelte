@@ -104,14 +104,14 @@
 
 <button
   type="button"
-  class="group relative block size-full min-h-56 overflow-hidden rounded-lg border border-gray-200 bg-gray-200 text-left text-white shadow-sm transition hover:border-gray-300 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-immich-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700"
+  class="group relative block size-full min-h-56 overflow-hidden rounded-xl bg-subtle text-left text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
   aria-label={accessibleLabel}
   {disabled}
   data-state={renderState}
   data-testid="timeline-bucket-card"
   onclick={activate}
 >
-  <div class="absolute inset-0 overflow-hidden bg-gray-200 dark:bg-gray-800" data-testid="timeline-bucket-card-media">
+  <div class="absolute inset-0 overflow-hidden bg-subtle" data-testid="timeline-bucket-card-media">
     {#if hasImage && imageUrl}
       {#if bucket.representativeThumbhash && !imageLoaded}
         <Thumbhash

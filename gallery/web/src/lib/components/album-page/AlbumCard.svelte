@@ -27,14 +27,11 @@
   const owner = $derived(album.albumUsers[0].user);
 </script>
 
-<div
-  class="group relative rounded-2xl border border-transparent p-5 hover:border-gray-200 hover:bg-gray-100 dark:hover:border-gray-800 dark:hover:bg-gray-900"
-  data-testid="album-card"
->
+<div class="group relative rounded-2xl p-2 transition-colors duration-100 hover:bg-subtle" data-testid="album-card">
   {#if contextMenuItems}
     <div
       id="icon-{album.id}"
-      class="absolute inset-e-6 top-6 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+      class="absolute inset-e-4 top-4 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
       data-testid="context-button-parent"
     >
       <ContextMenuButton
@@ -47,11 +44,11 @@
     </div>
   {/if}
 
-  <AlbumCover {album} {preload} class="transition-all duration-300 hover:shadow-lg" />
+  <AlbumCover {album} {preload} class="rounded-lg bg-subtle" />
 
-  <div class="mt-4">
+  <div class="mt-2 px-1 pb-1">
     <p
-      class="line-clamp-2 w-full text-lg/6 font-semibold wrap-break-word text-black group-hover:text-primary dark:text-white"
+      class="line-clamp-2 w-full text-[15px]/5 font-semibold wrap-break-word text-dark"
       data-testid="album-name"
       title={album.albumName}
     >
@@ -59,12 +56,12 @@
     </p>
 
     {#if showDateRange && album.startDate && album.endDate}
-      <p class="flex text-sm capitalize dark:text-immich-dark-fg">
+      <p class="flex text-[13px] text-muted capitalize">
         {getShortDateRange(album.startDate, album.endDate)}
       </p>
     {/if}
 
-    <span class="flex gap-2 text-sm dark:text-immich-dark-fg" data-testid="album-details">
+    <span class="flex gap-2 text-[13px] text-muted tabular-nums" data-testid="album-details">
       {#if showItemCount}
         <p>
           {$t('items_count', { values: { count: album.assetCount } })}

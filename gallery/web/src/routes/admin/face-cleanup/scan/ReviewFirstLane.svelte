@@ -35,7 +35,7 @@
   const COL_FLAGGED = 'hidden w-28 flex-none sm:block';
   const COL_DEST = 'hidden w-36 flex-none md:flex';
   const COL_REASONS = 'hidden w-28 flex-none lg:flex';
-  const COL_HEADING = 'text-[11px] font-semibold tracking-wide text-gray-400 uppercase';
+  const COL_HEADING = 'text-[11px] font-semibold tracking-wide text-muted uppercase';
 
   const matches = (p: FaceCleanupPerson) => {
     const q = query.trim().toLowerCase();
@@ -57,30 +57,28 @@
 
 {#if people.length > 0}
   <section
-    class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+    class="overflow-hidden rounded-2xl border border-(--immich-ui-default-border) bg-subtle shadow-sm"
     data-testid="review-lane"
   >
     <div class="flex flex-wrap items-center gap-4 p-5">
       <div
-        class="flex size-11 flex-none items-center justify-center rounded-2xl bg-amber-50 text-amber-600 ring-1 ring-amber-100 ring-inset dark:bg-amber-900/25 dark:text-amber-400 dark:ring-amber-900/40"
+        class="flex size-11 flex-none items-center justify-center rounded-2xl bg-(--gallery-warning)/10 text-(--gallery-warning) ring-1 ring-(--gallery-warning)/20 ring-inset"
       >
         <Icon icon={mdiAlertCircle} size="22" />
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline gap-2.5">
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          <h2 class="text-base font-semibold text-dark">
             {$t('admin.face_cleanup_review_lane_title')}
           </h2>
-          <span class="text-sm font-bold text-gray-500 tabular-nums">
+          <span class="text-sm font-bold text-muted tabular-nums">
             {$t('admin.face_cleanup_confident_count', { values: { count: people.length } })}
           </span>
         </div>
-        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{$t('admin.face_cleanup_review_lane_sub')}</p>
+        <p class="mt-0.5 text-sm text-muted">{$t('admin.face_cleanup_review_lane_sub')}</p>
       </div>
-      <div
-        class="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-1.5 dark:border-gray-700 dark:bg-gray-900/40"
-      >
-        <Icon icon={mdiMagnify} size="16" class="flex-none text-gray-300" />
+      <div class="flex items-center gap-2 rounded-xl border border-(--immich-ui-default-border) bg-subtle px-3 py-1.5">
+        <Icon icon={mdiMagnify} size="16" class="flex-none text-muted" />
         <input
           bind:value={query}
           placeholder={$t('admin.face_cleanup_people_search_placeholder')}
@@ -90,9 +88,9 @@
       </div>
     </div>
 
-    <div class="border-t border-gray-200 dark:border-gray-700">
+    <div class="border-t border-(--immich-ui-default-border)">
       <div
-        class="hidden items-center gap-4 border-b border-gray-200 bg-gray-50/60 py-2 pr-12 pl-5 sm:flex dark:border-gray-700 dark:bg-gray-900/30"
+        class="hidden items-center gap-4 border-b border-(--immich-ui-default-border) bg-light py-2 pr-12 pl-5 sm:flex"
         data-testid="review-header"
       >
         <div class="w-10 flex-none" aria-hidden="true"></div>
@@ -107,7 +105,7 @@
         {const bad = $derived(person.reviewReasons.includes('bad-target'))}
         {const pct = $derived(Math.round(person.flaggedFraction * 100))}
         <div
-          class="group relative border-b border-gray-200 transition-colors last:border-b-0 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/50"
+          class="group relative border-b border-(--immich-ui-default-border) transition-colors last:border-b-0 hover:bg-subtle"
         >
           <!-- The whole row navigates; pr-12 reserves the right slot shared by the chevron (default) and the
                dismiss button (on hover), so a <button> is never nested inside the <a>. -->
@@ -120,25 +118,25 @@
               src={thumbUrl(person.personId, person.thumbnailFaceId)}
               alt=""
               loading="lazy"
-              class="size-10 flex-none rounded-xl bg-gray-100 object-cover dark:bg-gray-700"
+              class="size-10 flex-none rounded-xl bg-subtle object-cover"
             />
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
                 <span
                   class={person.personName
                     ? 'truncate text-sm font-semibold'
-                    : 'truncate text-sm font-medium text-gray-400 italic'}
+                    : 'truncate text-sm font-medium text-muted italic'}
                 >
                   {person.personName ?? $t('admin.face_cleanup_unnamed')}
                 </span>
                 {#if owner}
-                  <span class="inline-flex items-center gap-1 text-xs text-gray-400">
+                  <span class="inline-flex items-center gap-1 text-xs text-muted">
                     <UserAvatar user={owner} size="sm" />
                     {owner.name}
                   </span>
                 {/if}
               </div>
-              <div class="mt-0.5 font-mono text-xs text-gray-400">
+              <div class="mt-0.5 font-mono text-xs text-muted">
                 {person.personId.slice(0, 8)} · {person.faceCount}
                 {$t('admin.face_cleanup_faces')}
               </div>
@@ -147,11 +145,11 @@
             <div class={COL_FLAGGED}>
               <div class="flex items-baseline justify-between">
                 <span class="text-sm font-bold tabular-nums">{pct}%</span>
-                <span class="text-xs text-gray-400 tabular-nums">{person.flagged}/{person.faceCount}</span>
+                <span class="text-xs text-muted tabular-nums">{person.flagged}/{person.faceCount}</span>
               </div>
-              <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+              <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-subtle">
                 <div
-                  class={['h-full rounded-full', bad ? 'bg-red-500' : 'bg-amber-400'].join(' ')}
+                  class={['h-full rounded-full', bad ? 'bg-danger' : 'bg-(--gallery-warning)'].join(' ')}
                   style={`width:${pct}%`}
                 ></div>
               </div>
@@ -169,19 +167,19 @@
               data-testid={`review-destination-${person.personId}`}
             >
               {#if dest}
-                <Icon icon={mdiArrowRight} size="16" class="flex-none text-gray-300" />
+                <Icon icon={mdiArrowRight} size="16" class="flex-none text-muted" />
                 <div class="min-w-0">
                   <div class="truncate text-sm font-semibold">{dest.ownerName ?? $t('admin.face_cleanup_unnamed')}</div>
                   <!-- The destination's OWN size. This used to print `dest.count` — the flagged faces routing
                        here — directly under the destination's name, which read as "this cluster has 1 face". -->
-                  <div class={bad ? 'text-xs text-red-500' : 'text-xs text-green-600'}>
+                  <div class={bad ? 'text-xs text-danger' : 'text-xs text-(--gallery-success)'}>
                     {bad
                       ? $t('admin.face_cleanup_bad_target')
                       : `${dest.ownerFaceCount.toLocaleString()} ${$t('admin.face_cleanup_faces')}`}
                   </div>
                 </div>
               {:else}
-                <span class="text-xs text-gray-400">{$t('admin.face_cleanup_unattributable')}</span>
+                <span class="text-xs text-muted">{$t('admin.face_cleanup_unattributable')}</span>
               {/if}
             </div>
 
@@ -201,9 +199,7 @@
                 <span
                   class={[
                     'min-w-0 truncate rounded-md px-1.5 py-0.5 text-[10px]',
-                    primaryReason === 'bad-target'
-                      ? 'bg-red-50 text-red-500 dark:bg-red-900/20 dark:text-red-400'
-                      : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+                    primaryReason === 'bad-target' ? 'bg-danger/10 text-danger' : 'bg-subtle text-muted',
                   ].join(' ')}
                 >
                   {Object.hasOwn(reasonKeys, primaryReason)
@@ -211,8 +207,7 @@
                     : primaryReason}
                 </span>
                 {#if person.reviewReasons.length > 1}
-                  <span class="flex-none text-[10px] font-medium text-gray-400">+{person.reviewReasons.length - 1}</span
-                  >
+                  <span class="flex-none text-[10px] font-medium text-muted">+{person.reviewReasons.length - 1}</span>
                 {/if}
               </div>
             {:else}
@@ -223,14 +218,14 @@
           <!-- Right slot: chevron by default, dismiss on row hover — both absolute over the same spot, so the
                row never widens for them. -->
           <span
-            class="pointer-events-none absolute top-1/2 right-4 z-0 -translate-y-1/2 text-gray-300 transition-opacity group-hover:opacity-0"
+            class="pointer-events-none absolute top-1/2 right-4 z-0 -translate-y-1/2 text-muted transition-opacity group-hover:opacity-0"
             aria-hidden="true"
           >
             <Icon icon={mdiChevronRight} size="18" />
           </span>
           <button
             type="button"
-            class="pointer-events-none absolute top-1/2 right-3 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-gray-100 hover:text-gray-600 focus:pointer-events-auto focus:opacity-100 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+            class="pointer-events-none absolute top-1/2 right-3 z-10 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-subtle hover:text-dark focus:pointer-events-auto focus:opacity-100"
             aria-label={$t('admin.face_cleanup_dismiss')}
             title={$t('admin.face_cleanup_dismiss')}
             onclick={() => handleDismiss(person)}
@@ -241,7 +236,7 @@
         </div>
       {/each}
       {#if visible.length === 0}
-        <div class="px-6 py-8 text-center text-sm text-gray-400">{$t('admin.face_cleanup_no_results')}</div>
+        <div class="px-6 py-8 text-center text-sm text-muted">{$t('admin.face_cleanup_no_results')}</div>
       {/if}
     </div>
   </section>

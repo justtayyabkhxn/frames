@@ -471,7 +471,7 @@
 
         <div class="relative isolate flex h-32 w-full flex-col justify-end px-4">
           <div
-            class="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-48 bg-black/80 mask-smoothstep-to-top"
+            class="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-36 bg-linear-to-t from-black/70 via-black/55 to-transparent"
           ></div>
           <media-control-bar part="bottom" class="flex h-10 w-full gap-2">
             <media-play-button class="shrink-0 rounded-full p-2 outline-none">
@@ -529,11 +529,11 @@
   media-controller {
     --media-control-background: none;
     --media-control-hover-background: var(--immich-ui-light-100);
-    --media-focus-box-shadow: 0 0 0 2px var(--immich-ui-dark);
+    --media-focus-box-shadow: 0 0 0 2px var(--immich-ui-primary-600);
     --media-font-family: var(--font-sans);
     --media-font-size: var(--text-base);
     --media-font-weight: var(--font-weight-medium);
-    --media-menu-border-radius: var(--radius-xl);
+    --media-menu-border-radius: var(--radius-lg);
     --media-menu-gap: var(--spacing);
     --media-menu-item-hover-background: var(--immich-ui-light-200);
     --media-menu-item-icon-height: 1em;

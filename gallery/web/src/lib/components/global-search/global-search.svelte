@@ -664,12 +664,10 @@
     >
       <div
         data-testid="cmdk-input-trigger"
-        class="flex h-10 min-w-0 flex-1 items-center gap-3 rounded-2xl border border-gray-300/80 bg-gray-100/90 px-3 text-left text-sm shadow-sm transition-all duration-150 focus-within:border-primary/50 focus-within:bg-white focus-within:shadow-sm hover:border-primary/50 hover:bg-white hover:shadow-sm md:h-11 dark:border-immich-dark-gray dark:bg-immich-dark-gray/70 dark:focus-within:border-primary/40 dark:focus-within:bg-immich-dark-gray dark:hover:border-primary/40 dark:hover:bg-immich-dark-gray"
+        class="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full bg-subtle ps-4 pe-2 text-left text-[15px] transition-[background-color,box-shadow] duration-150 focus-within:bg-light focus-within:ring-2 focus-within:ring-primary-600 not-focus-within:hover:bg-(--gallery-surface-container-high)"
       >
-        <span
-          class="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/80 text-gray-500 shadow-sm dark:bg-immich-dark-bg dark:text-gray-300"
-        >
-          <Icon icon={mdiMagnify} size="1.05em" aria-hidden />
+        <span class="flex shrink-0 items-center text-muted">
+          <Icon icon={mdiMagnify} size="24" aria-hidden />
         </span>
         <Command.Input
           bind:value={inputValue}
@@ -691,7 +689,7 @@
             manager.setInputComposing(false);
             syncInputCaret(event);
           }}
-          class="min-w-0 flex-1 bg-transparent text-sm text-gray-800 placeholder:text-gray-500 focus:outline-none dark:text-gray-100 dark:placeholder:text-gray-300"
+          class="min-w-0 flex-1 bg-transparent text-dark placeholder:text-muted focus:outline-none"
         />
         <SearchModeControl
           variant="chip"
@@ -701,9 +699,7 @@
           smartUnavailable={!manager.mlHealthy}
         />
         {#if !mediaQueryManager.pointerCoarse}
-          <kbd
-            class="hidden shrink-0 rounded-lg border border-gray-300 bg-white px-2 py-1 font-mono text-[11px] font-semibold tracking-wide text-gray-500 sm:inline-block dark:border-immich-dark-gray dark:bg-immich-dark-bg dark:text-gray-300"
-          >
+          <kbd class="hidden shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-xs text-muted sm:inline-block">
             {hotkeyLabel}
           </kbd>
         {/if}
@@ -712,7 +708,7 @@
       {#if showDropdownPanel}
         <div
           data-cmdk-dropdown-panel
-          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-xl border border-gray-200/90 bg-white/95 shadow-[0_18px_48px_rgba(15,23,42,0.18)] backdrop-blur-md dark:border-gray-700/90 dark:bg-immich-dark-bg/95"
+          class="absolute inset-s-0 top-full z-50 mt-2 w-full overflow-hidden rounded-lg bg-light shadow-md dark:bg-subtle"
         >
           {#if showProgressStripe}
             <div

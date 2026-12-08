@@ -17,24 +17,18 @@
   let boxWidth = $state(300);
 </script>
 
-<div
-  class="aspect-square w-full rounded-xl border-4 border-gray-200 bg-gray-200 text-xs font-semibold transition-colors dark:border-gray-800 dark:bg-gray-800"
-  bind:clientWidth={boxWidth}
-  title={assetData}
->
-  <div class="relative size-full overflow-hidden rounded-lg">
+<div class="w-full min-w-0" bind:clientWidth={boxWidth} title={assetData}>
+  <div class="relative aspect-square w-full overflow-hidden rounded-lg bg-subtle">
     <Thumbnail asset={toTimelineAsset(asset)} readonly onClick={() => onViewAsset(asset)} thumbnailSize={boxWidth} />
 
     {#if !!asset.libraryId}
-      <div class="absolute inset-e-3 bottom-1 rounded-xl bg-red-500 px-4 py-1 text-xs transition-colors">
+      <div class="absolute inset-e-2 bottom-2 rounded-full bg-black/55 px-2 py-0.5 text-xs font-medium text-white">
         {$t('external')}
       </div>
     {/if}
   </div>
-  <div class="mt-4 truncate px-4 text-center text-sm font-normal" title={asset.originalFileName}>
+  <p class="mt-2 text-[15px] leading-5 font-semibold text-dark tabular-nums">{getFileSize(asset, 1)}</p>
+  <p class="truncate text-[13px] leading-[18px] text-muted" title={asset.originalFileName}>
     {asset.originalFileName}
-  </div>
-  <div class="text-center">
-    <p class="py-3 text-xl font-semibold text-primary">{getFileSize(asset, 1)}</p>
-  </div>
+  </p>
 </div>

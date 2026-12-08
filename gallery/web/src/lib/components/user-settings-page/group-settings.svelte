@@ -28,14 +28,14 @@
   const colorClasses: Record<string, string> = {
     primary: 'bg-immich-primary',
     pink: 'bg-pink-500',
-    red: 'bg-red-500',
+    red: 'bg-danger',
     yellow: 'bg-yellow-500',
     blue: 'bg-blue-500',
-    green: 'bg-green-500',
+    green: 'bg-(--gallery-success)',
     purple: 'bg-purple-500',
     orange: 'bg-orange-500',
     gray: 'bg-gray-500',
-    amber: 'bg-amber-500',
+    amber: 'bg-(--gallery-warning)',
   };
 
   onMount(async () => {
@@ -106,11 +106,11 @@
 <section class="my-4">
   {#if groups.length > 0}
     {#each groups as group (group.id)}
-      <div class="mt-4 rounded-2xl border border-gray-200 bg-slate-50 p-4 dark:border-gray-800 dark:bg-gray-900">
+      <div class="mt-4 rounded-2xl border border-(--immich-ui-default-border) bg-light p-4">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
             {#if group.color}
-              <div class="size-3 rounded-full {colorClasses[group.color] ?? 'bg-gray-400'}"></div>
+              <div class="size-3 rounded-full {colorClasses[group.color] ?? 'bg-muted'}"></div>
             {/if}
             <div>
               <Text fontWeight="medium">{group.name}</Text>
@@ -137,7 +137,7 @@
               {/each}
               {#if group.members.length > 5}
                 <div
-                  class="flex size-7 items-center justify-center rounded-full bg-gray-200 text-xs font-medium dark:bg-gray-700"
+                  class="flex size-7 items-center justify-center rounded-full bg-(--gallery-surface-container-high) text-xs font-medium"
                 >
                   +{group.members.length - 5}
                 </div>

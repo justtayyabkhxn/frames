@@ -35,7 +35,7 @@
     {#if isEdited}
       <div
         transition:fly={{ x: 10, duration: 200, easing: quintOut }}
-        class="rounded-full bg-orange-100 px-2 text-[10px] text-orange-900"
+        class="rounded-full bg-(--gallery-warning)/15 px-2 text-xs font-medium text-(--gallery-warning)"
       >
         {$t('unsaved_change')}
       </div>

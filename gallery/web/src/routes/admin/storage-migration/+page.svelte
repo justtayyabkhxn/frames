@@ -188,7 +188,7 @@
   <Container size="medium" center>
     <div class="flex flex-col gap-8 pb-28">
       <!-- Migration direction -->
-      <section class="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+      <section class="rounded-lg border border-(--immich-ui-default-border) bg-subtle p-6">
         <h2 class="mb-4 text-lg font-semibold">{$t('admin.storage_migration_direction')}</h2>
         <div class="flex gap-6">
           <label class="flex cursor-pointer items-center gap-2">
@@ -208,7 +208,7 @@
       </section>
 
       <!-- File Types -->
-      <section class="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+      <section class="rounded-lg border border-(--immich-ui-default-border) bg-subtle p-6">
         <h2 class="mb-4 text-lg font-semibold">{$t('admin.storage_migration_file_types')}</h2>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <label class="flex cursor-pointer items-center gap-2">
@@ -247,36 +247,36 @@
       </section>
 
       <!-- Estimate -->
-      <section class="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+      <section class="rounded-lg border border-(--immich-ui-default-border) bg-subtle p-6">
         <h2 class="mb-4 text-lg font-semibold">{$t('admin.storage_migration_estimate')}</h2>
         {#if loadingEstimate}
-          <p class="text-sm text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_loading_estimate')}</p>
+          <p class="text-sm text-muted">{$t('admin.storage_migration_loading_estimate')}</p>
         {:else if estimate}
           <div class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             {#each Object.entries(fileTypeLabels) as [key, label] (key)}
               <div class="flex flex-col">
-                <span class="text-gray-500 dark:text-gray-400">{label}</span>
+                <span class="text-muted">{label}</span>
                 <span class="font-medium"
                   >{(estimate.fileCounts as unknown as Record<string, number>)[key]?.toLocaleString() ?? 0}</span
                 >
               </div>
             {/each}
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_total_files')}</span>
+              <span class="text-muted">{$t('admin.storage_migration_total_files')}</span>
               <span class="font-bold">{estimate.fileCounts.total.toLocaleString()}</span>
             </div>
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_estimated_size')}</span>
+              <span class="text-muted">{$t('admin.storage_migration_estimated_size')}</span>
               <span class="font-bold">{formatBytes(estimate.estimatedSizeBytes)}</span>
             </div>
           </div>
         {:else}
-          <p class="text-sm text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_no_estimate')}</p>
+          <p class="text-sm text-muted">{$t('admin.storage_migration_no_estimate')}</p>
         {/if}
       </section>
 
       <!-- Options -->
-      <section class="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+      <section class="rounded-lg border border-(--immich-ui-default-border) bg-subtle p-6">
         <h2 class="mb-4 text-lg font-semibold">{$t('options')}</h2>
         <div class="flex flex-col gap-4">
           <label class="flex cursor-pointer items-center gap-2">
@@ -296,15 +296,13 @@
               bind:value={concurrency}
               class="w-full max-w-xs accent-primary"
             />
-            <span class="text-xs text-gray-500 dark:text-gray-400"
-              >{$t('admin.storage_migration_concurrency_help')}</span
-            >
+            <span class="text-xs text-muted">{$t('admin.storage_migration_concurrency_help')}</span>
           </div>
         </div>
       </section>
 
       <!-- Start -->
-      <section class="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+      <section class="rounded-lg border border-(--immich-ui-default-border) bg-subtle p-6">
         <h2 class="mb-4 text-lg font-semibold">{$t('admin.storage_migration_start_heading')}</h2>
         <div class="flex items-center gap-4">
           <Button
@@ -314,56 +312,54 @@
             {starting ? $t('admin.storage_migration_starting') : $t('admin.storage_migration_start_heading')}
           </Button>
           {#if status?.isActive}
-            <span class="text-sm font-medium text-yellow-600 dark:text-yellow-400"
-              >{$t('admin.storage_migration_active')}</span
-            >
+            <span class="text-sm font-medium text-(--gallery-warning)">{$t('admin.storage_migration_active')}</span>
           {:else if (estimate?.fileCounts.total ?? 0) === 0}
-            <span class="text-sm text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_no_files')}</span>
+            <span class="text-sm text-muted">{$t('admin.storage_migration_no_files')}</span>
           {/if}
         </div>
       </section>
 
       <!-- Status -->
-      <section class="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+      <section class="rounded-lg border border-(--immich-ui-default-border) bg-subtle p-6">
         <h2 class="mb-4 text-lg font-semibold">{$t('status')}</h2>
         {#if loadingStatus && !status}
-          <p class="text-sm text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_loading_status')}</p>
+          <p class="text-sm text-muted">{$t('admin.storage_migration_loading_status')}</p>
         {:else if status}
           <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('active')}</span>
+              <span class="text-muted">{$t('active')}</span>
               <span class="font-medium">{status.isActive ? $t('yes') : $t('no')}</span>
             </div>
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_active_jobs')}</span>
+              <span class="text-muted">{$t('admin.storage_migration_active_jobs')}</span>
               <span class="font-medium">{status.active}</span>
             </div>
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('waiting')}</span>
+              <span class="text-muted">{$t('waiting')}</span>
               <span class="font-medium">{status.waiting}</span>
             </div>
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('completed')}</span>
+              <span class="text-muted">{$t('completed')}</span>
               <span class="font-medium">{status.completed}</span>
             </div>
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('failed')}</span>
+              <span class="text-muted">{$t('failed')}</span>
               <span class="font-medium">{status.failed}</span>
             </div>
             <div class="flex flex-col">
-              <span class="text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_delayed')}</span>
+              <span class="text-muted">{$t('admin.storage_migration_delayed')}</span>
               <span class="font-medium">{status.delayed}</span>
             </div>
           </div>
         {:else}
-          <p class="text-sm text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_no_status')}</p>
+          <p class="text-sm text-muted">{$t('admin.storage_migration_no_status')}</p>
         {/if}
       </section>
 
       <!-- Rollback -->
-      <section class="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+      <section class="rounded-lg border border-(--immich-ui-default-border) bg-subtle p-6">
         <h2 class="mb-4 text-lg font-semibold">{$t('admin.storage_migration_rollback')}</h2>
-        <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
+        <p class="mb-3 text-sm text-muted">
           {$t('admin.storage_migration_rollback_description')}
         </p>
         <div class="flex items-end gap-3">
@@ -374,7 +370,7 @@
               type="text"
               bind:value={rollbackBatchId}
               placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-              class="w-80 rounded-sm border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
+              class="w-80 rounded-sm border border-(--gallery-outline) bg-subtle px-3 py-2 text-sm"
             />
           </div>
           <Button onclick={handleRollback} disabled={rollingBack || !rollbackBatchId.trim()}>

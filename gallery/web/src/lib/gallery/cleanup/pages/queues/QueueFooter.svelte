@@ -37,7 +37,7 @@
   </div>
 {:else if !pager.done}
   <div use:observe class="grid place-items-center py-6" data-testid="cleanup-queue-sentinel">
-    <span class="h-3 w-40 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"></span>
+    <span class="h-3 w-40 animate-pulse rounded-full bg-(--gallery-surface-container-high)"></span>
   </div>
 {:else if empty}
   <p class="py-16 text-center text-muted" data-testid="cleanup-queue-empty">{$t('cleanup_queue_empty')}</p>

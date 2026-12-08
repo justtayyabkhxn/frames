@@ -297,7 +297,9 @@
             {#if currentSignal?.label || currentSignal?.sharpness}
               <div class="mt-2" data-testid="cleanup-photo-window-signal">
                 {#if currentSignal.label}
-                  <span class="rounded-full bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning">
+                  <span
+                    class="rounded-full bg-(--gallery-warning)/15 px-2.5 py-0.5 text-xs font-semibold text-(--gallery-warning)"
+                  >
                     {$t(currentSignal.label)}
                   </span>
                 {/if}

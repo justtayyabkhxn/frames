@@ -1,7 +1,16 @@
 <!-- Frames' live activity pill (top bar): library scan and photo reading, and what the AI engine is doing right now. -->
 <script lang="ts">
   import { Icon } from '@immich/ui';
-  import { mdiAlertCircleOutline, mdiCheck, mdiFaceRecognition, mdiFolderSearchOutline, mdiImageSearchOutline, mdiMapMarkerOutline, mdiRefresh, mdiShimmer } from '@mdi/js';
+  import {
+    mdiAlertCircleOutline,
+    mdiCheck,
+    mdiFaceRecognition,
+    mdiFolderSearchOutline,
+    mdiImageSearchOutline,
+    mdiMapMarkerOutline,
+    mdiRefresh,
+    mdiShimmer,
+  } from '@mdi/js';
   import { onDestroy, onMount } from 'svelte';
   import { fade } from 'svelte/transition';
 
@@ -35,7 +44,8 @@
     const s = status;
     const out: Item[] = [];
     if (!s) return out;
-    if (s.phase === 'scanning') out.push({ icon: mdiFolderSearchOutline, text: 'Scanning folders', detail: `${n(s.found)} found` });
+    if (s.phase === 'scanning')
+      out.push({ icon: mdiFolderSearchOutline, text: 'Scanning folders', detail: `${n(s.found)} found` });
     if (s.phase === 'indexing')
       out.push({
         icon: mdiImageSearchOutline,
@@ -70,7 +80,7 @@
           if (wasBusy && !items.length) {
             doneFlash = true;
             clearTimeout(flashTimer);
-            flashTimer = setTimeout(() => (doneFlash = false), 5000);
+            flashTimer = setTimeout(() => (doneFlash = false), 4000);
           }
         }
       }
@@ -93,23 +103,52 @@
     transition:fade={{ duration: 150 }}
     role="status"
     aria-live="polite"
-    class="flex h-10 max-w-[min(34rem,60vw)] items-center gap-3 overflow-hidden rounded-full bg-primary/10 ps-3 pe-2 text-sm text-primary"
+    class="flex h-10 max-w-[min(34rem,60vw)] items-center gap-3 overflow-hidden rounded-full bg-subtle ps-3 pe-1.5 text-sm font-medium text-dark tabular-nums"
   >
     {#each items as item, i (item.text)}
-      {#if i > 0}<span class="h-5 w-px shrink-0 bg-primary/25"></span>{/if}
-      <span class="flex min-w-0 items-center gap-2" class:text-danger={item.error} title="{item.text}{item.detail ? ` · ${item.detail}` : ''}">
-        <Icon icon={item.icon} size="18" class="shrink-0 {item.error ? '' : 'motion-safe:animate-pulse'}" />
-        <span class="hidden truncate font-medium lg:inline">{item.text}</span>
-        {#if item.detail}<span class="truncate tabular-nums opacity-80">{item.detail}</span>{/if}
+      {#if i > 0}<span class="h-5 w-px shrink-0 bg-(--gallery-outline)/40"></span>{/if}
+      <span
+        class="flex min-w-0 items-center gap-2"
+        class:text-danger={item.error}
+        title="{item.text}{item.detail ? ` · ${item.detail}` : ''}"
+      >
         {#if item.pct !== undefined}
-          <span class="hidden h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-primary/20 md:block">
-            <span class="block h-full rounded-full bg-primary transition-[width] duration-500" style:width="{Math.round(item.pct * 100)}%"></span>
-          </span>
+          <svg viewBox="0 0 16 16" class="size-4 shrink-0 -rotate-90" aria-hidden="true">
+            <circle
+              cx="8"
+              cy="8"
+              r="6.5"
+              fill="none"
+              stroke-width="2"
+              class="stroke-(--gallery-surface-container-high)"
+            />
+            <circle
+              cx="8"
+              cy="8"
+              r="6.5"
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+              pathLength="100"
+              stroke-dasharray="{Math.round(item.pct * 100)} 100"
+              class="stroke-primary transition-[stroke-dasharray] duration-500"
+            />
+          </svg>
+        {:else}
+          <Icon
+            icon={item.icon}
+            size="18"
+            class="shrink-0 {item.error ? '' : 'text-muted motion-safe:animate-pulse'}"
+          />
         {/if}
+        <span class="hidden truncate lg:inline">{item.text}</span>
+        {#if item.detail}<span class="truncate font-normal text-muted" class:text-danger={item.error}
+            >{item.detail}</span
+          >{/if}
       </span>
     {/each}
     {#if !busy && doneFlash}
-      <span class="flex items-center gap-2 font-medium">
+      <span class="flex items-center gap-2 text-(--gallery-success)">
         <Icon icon={mdiCheck} size="18" />
         Up to date · {n(status?.count)} photos
       </span>
@@ -118,7 +157,7 @@
       <button
         type="button"
         onclick={() => location.reload()}
-        class="flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-medium text-light hover:opacity-90"
+        class="flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-xs font-medium text-light hover:bg-primary-600"
         title="Show the newly indexed photos"
       >
         <Icon icon={mdiRefresh} size="14" />

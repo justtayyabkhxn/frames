@@ -34,13 +34,13 @@
 <div class="flex place-items-center justify-between">
   <div class="me-2">
     <div class="flex h-6.5 place-items-center gap-1">
-      <label id={labelId} class="text-sm font-medium text-primary" for={switchId}>
+      <label id={labelId} class="text-[15px] font-semibold text-dark" for={switchId}>
         {title}
       </label>
       {#if isEdited}
         <div
           transition:fly={{ x: 10, duration: 200, easing: quintOut }}
-          class="rounded-full bg-orange-100 px-2 text-[10px] text-orange-900"
+          class="rounded-full bg-(--gallery-warning)/15 px-2 text-xs font-medium text-(--gallery-warning)"
         >
           {$t('unsaved_change')}
         </div>
@@ -48,7 +48,7 @@
     </div>
 
     {#if subtitle}
-      <p id={subtitleId} class="text-sm dark:text-immich-dark-fg">{subtitle}</p>
+      <p id={subtitleId} class="text-[13px] text-muted">{subtitle}</p>
     {/if}
     {@render children?.()}
   </div>

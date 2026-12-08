@@ -55,7 +55,7 @@
   ]}
 />
 
-<section class="dark relative flex h-full flex-col p-2 pt-3 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
+<section class="dark relative flex h-full flex-col bg-light p-2 pt-3 text-dark">
   <HStack class="me-4 justify-between">
     <HStack>
       <IconButton
@@ -66,7 +66,7 @@
         aria-label={$t('close')}
         onclick={closeEditor}
       />
-      <p class="text-lg text-immich-fg capitalize dark:text-immich-dark-fg">{$t('editor')}</p>
+      <p class="text-2xl font-semibold text-dark first-letter:uppercase">{$t('editor')}</p>
     </HStack>
     <Button shape="round" size="small" onclick={applyEdits} loading={editManager.isApplyingEdits}>{$t('save')}</Button>
   </HStack>

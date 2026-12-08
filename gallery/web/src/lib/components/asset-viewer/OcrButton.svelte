@@ -8,7 +8,7 @@
 <IconButton
   title={ocrManager.showOverlay ? $t('hide_text_recognition') : $t('show_text_recognition')}
   icon={mdiTextRecognition}
-  class={"dark {ocrStore.showOverlay ? 'bg-immich-primary dark' : 'dark'} text-white"}
+  class="dark text-white {ocrManager.showOverlay ? 'bg-white/20' : ''}"
   color="secondary"
   variant="ghost"
   shape="round"

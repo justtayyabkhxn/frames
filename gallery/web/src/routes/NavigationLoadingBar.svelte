@@ -26,7 +26,7 @@
 </script>
 
 {#if showing}
-  <div class="absolute inset-s-0 top-0 h-[3px] w-dvw bg-white">
-    <span class="absolute h-[3px] bg-immich-primary" style:width={`${$progress}%`}></span>
+  <div class="absolute inset-s-0 top-0 z-50 h-[3px] w-dvw">
+    <span class="absolute h-[3px] rounded-e-full bg-primary" style:width={`${$progress}%`}></span>
   </div>
 {/if}

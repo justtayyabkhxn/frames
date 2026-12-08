@@ -68,8 +68,8 @@
       <div class="text-sm">
         <span class="">{$t('last_seen')}</span>
         <span>{DateTime.fromISO(session.updatedAt, { locale: $locale }).toRelativeCalendar(options)}</span>
-        <span class="text-xs text-gray-500 dark:text-gray-400"> - </span>
-        <span class="text-xs text-gray-500 dark:text-gray-400">
+        <span class="text-xs text-muted"> - </span>
+        <span class="text-xs text-muted">
           {DateTime.fromISO(session.updatedAt, { locale: $locale }).toLocaleString(DateTime.DATETIME_MED, {
             locale: $locale,
           })}

@@ -31,6 +31,10 @@
   };
 
   let { breadcrumbs, actions, children, footer }: Props = $props();
+
+  // Same pill as the user sidebar (sidebar-nav-item.svelte), over @immich/ui's NavbarItem
+  const item =
+    'mx-3 h-11 w-[calc(100%-1.5rem)] rounded-full py-0 ps-4 text-dark hover:text-dark aria-[current=page]:bg-primary-100 aria-[current=page]:text-primary-950';
 </script>
 
 <AppShell>
@@ -41,11 +45,11 @@
     bind:open={sidebarStore.isOpen}
     class="flex h-full flex-col justify-between gap-2 border-none shadow-none"
   >
-    <div class="flex flex-col gap-1 pe-4 pt-8">
-      <NavbarItem title={$t('admin.queues')} href={Route.queues()} icon={mdiTrayFull} />
-      <NavbarItem title={$t('admin.face_cleanup')} href={Route.faceCleanup()} icon={mdiFaceRecognition} />
-      <NavbarItem title={$t('settings')} href={Route.systemSettings()} icon={mdiCog} />
-      <NavbarItem title={$t('server_stats')} href={Route.systemStatistics()} icon={mdiServer} />
+    <div class="flex flex-col gap-1 pt-8">
+      <NavbarItem title={$t('admin.queues')} href={Route.queues()} icon={mdiTrayFull} class={item} />
+      <NavbarItem title={$t('admin.face_cleanup')} href={Route.faceCleanup()} icon={mdiFaceRecognition} class={item} />
+      <NavbarItem title={$t('settings')} href={Route.systemSettings()} icon={mdiCog} class={item} />
+      <NavbarItem title={$t('server_stats')} href={Route.systemStatistics()} icon={mdiServer} class={item} />
     </div>
 
     <div class="me-4 mb-2">

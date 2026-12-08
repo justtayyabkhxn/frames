@@ -85,14 +85,11 @@ const renderNavigationBar = (props: NavigationBarProps = {}) =>
 // skip by default, and the tests assert exactly that hidden state.
 const menuButton = () => page.getByRole('button', { name: /main_menu/i, includeHidden: true }).element() as HTMLElement;
 
-// Cross-checks the real Logo component's own rendered class, not just the wrapper span's
-// test-facing `data-variant` - a mutation that changes only Logo's `variant` prop while
-// leaving the sibling attribute untouched must still fail here. Logo's `variant="icon"`
-// applies `aspect-square`; `variant="inline"` does not (see Logo.svelte's `variantClasses`).
+// The mark is always the square icon; the expanded layout adds the live "Frames" wordmark beside it.
 const expectLogoImg = (variant: 'icon' | 'inline') => {
-  const logoImg = page.getByTestId('navbar-logo').element().querySelector('img');
-  expect(logoImg).not.toBeNull();
-  expect(logoImg!.classList.contains('aspect-square')).toBe(variant === 'icon');
+  const logo = page.getByTestId('navbar-logo').element();
+  expect(logo.querySelector('img')!.classList.contains('aspect-square')).toBe(true);
+  expect(logo.querySelector('[data-testid="navbar-wordmark"]') !== null).toBe(variant === 'inline');
 };
 
 describe('NavigationBar sidebar integration', () => {

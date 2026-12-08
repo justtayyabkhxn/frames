@@ -16,6 +16,7 @@
   import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { AssetAction } from '#lib/constants.ts';
+  import FramesFirstRun from '#lib/frames/FramesFirstRun.svelte';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FilteredTimelinePage from '#lib/gallery/filtered-timeline/FilteredTimelinePage.svelte';
   import { createPhotosTimeline } from '#lib/gallery/filtered-timeline/photos-timeline.ts';
@@ -125,7 +126,7 @@
       {#if filtered.isNarrowed}
         <EmptyPlaceholder text={$t('no_results')} class="mx-auto mt-10" />
       {:else}
-        <EmptyPlaceholder text={$t('no_assets_message')} class="mx-auto mt-10" />
+        <FramesFirstRun text={$t('no_assets_message')} />
       {/if}
     {/snippet}
   </Timeline>

@@ -172,8 +172,8 @@
           {#if user.quotaSizeInBytes !== null && user.quotaSizeInBytes >= 0}
             <Meter
               size="small"
-              class="bg-gray-200 dark:bg-gray-700"
-              containerClass="p-4 gap-4 bg-gray-100 dark:bg-gray-800 rounded-lg leading-6"
+              class="bg-(--gallery-surface-container-high)"
+              containerClass="p-4 gap-4 bg-subtle rounded-lg leading-6"
               label={$t('storage')}
               valueLabel={$t('storage_usage', {
                 values: {

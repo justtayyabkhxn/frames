@@ -15,30 +15,30 @@
 
 {#if model.confident.length > 0}
   <section
-    class="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800"
+    class="relative overflow-hidden rounded-2xl border border-(--immich-ui-default-border) bg-subtle shadow-sm"
     data-testid="confident-lane"
   >
     <div class="flex flex-wrap items-center gap-4 p-5">
       <div
-        class="flex size-11 flex-none items-center justify-center rounded-2xl bg-green-50 text-green-600 ring-1 ring-green-100 ring-inset dark:bg-green-900/25 dark:text-green-400 dark:ring-green-900/40"
+        class="flex size-11 flex-none items-center justify-center rounded-2xl bg-(--gallery-success)/10 text-(--gallery-success) ring-1 ring-(--gallery-success)/20 ring-inset"
       >
         <Icon icon={mdiCheckCircle} size="22" />
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline gap-2.5">
-          <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+          <h2 class="text-base font-semibold text-dark">
             {$t('admin.face_cleanup_confident_title')}
           </h2>
-          <span class="text-sm font-bold text-gray-500 tabular-nums">
+          <span class="text-sm font-bold text-muted tabular-nums">
             {$t('admin.face_cleanup_confident_count', { values: { count: model.confident.length } })}
           </span>
         </div>
-        <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{$t('admin.face_cleanup_confident_sub')}</p>
+        <p class="mt-0.5 text-sm text-muted">{$t('admin.face_cleanup_confident_sub')}</p>
       </div>
       <div class="flex items-center gap-3">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+          class="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-dark"
           onclick={() => (expanded = !expanded)}
           data-testid="confident-toggle"
         >
@@ -69,10 +69,7 @@
     </div>
 
     {#if expanded}
-      <div
-        class="border-t border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/40"
-        data-testid="confident-spotcheck"
-      >
+      <div class="border-t border-(--immich-ui-default-border) bg-light p-4" data-testid="confident-spotcheck">
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {#each model.confident as person (person.personId)}
             {const excluded = $derived(model.isExcluded(person.personId))}
@@ -83,33 +80,33 @@
                  pattern as ReviewFirstLane's dismiss). Excluded chips stay clickable — dimmed, not dead. -->
             <div
               class={[
-                'relative rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800',
+                'relative rounded-xl border border-(--immich-ui-default-border) bg-subtle',
                 excluded ? 'opacity-40' : '',
               ].join(' ')}
             >
               <a
                 href={Route.viewFaceCleanupPerson({ id: person.personId })}
-                class="flex items-center gap-2.5 rounded-xl p-2.5 pr-10 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                class="flex items-center gap-2.5 rounded-xl p-2.5 pr-10 transition-colors hover:bg-subtle"
                 data-testid={`confident-open-${person.personId}`}
               >
                 <img
                   src={getAdminFaceThumbnailUrl(person.thumbnailFaceId ?? '')}
                   alt=""
                   loading="lazy"
-                  class="size-8 flex-none rounded-lg bg-gray-100 object-cover dark:bg-gray-700"
+                  class="size-8 flex-none rounded-lg bg-subtle object-cover"
                 />
                 <div class="min-w-0 flex-1">
-                  <div class="truncate text-xs font-semibold text-gray-900 dark:text-white">
+                  <div class="truncate text-xs font-semibold text-dark">
                     {person.personName ?? $t('admin.face_cleanup_unnamed')} · {person.faceCount}
                   </div>
-                  <div class="truncate text-[11px] text-gray-400">
+                  <div class="truncate text-[11px] text-muted">
                     {Math.round(person.flaggedFraction * 100)}% → {dest?.ownerName ?? $t('admin.face_cleanup_unnamed')}
                   </div>
                 </div>
               </a>
               <button
                 type="button"
-                class="absolute top-1/2 right-2.5 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-gray-100 text-gray-400 hover:text-gray-600 dark:bg-gray-700 dark:hover:text-gray-200"
+                class="absolute top-1/2 right-2.5 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-md bg-subtle text-muted hover:text-dark"
                 aria-pressed={excluded}
                 aria-label={$t('admin.face_cleanup_confident_exclude')}
                 title={$t('admin.face_cleanup_confident_exclude')}
@@ -121,7 +118,7 @@
             </div>
           {/each}
         </div>
-        <div class="mt-3 text-xs text-gray-500 dark:text-gray-400" data-testid="confident-spotcheck-summary">
+        <div class="mt-3 text-xs text-muted" data-testid="confident-spotcheck-summary">
           {$t('admin.face_cleanup_confident_summary', {
             values: { approved: model.approvedCount, total: model.confident.length, excluded: excludedCount },
           })}

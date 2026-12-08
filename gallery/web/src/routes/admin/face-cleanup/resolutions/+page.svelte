@@ -162,21 +162,19 @@
              cleanup-sourced one is the "keep here" bucket), so without this line an empty list reads as lost
              work. Sits outside the loading/empty/error branches below because the empty states are exactly
              when the explanation is needed. -->
-        <p class="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400" data-testid="resolutions-subtitle">
+        <p class="mt-1 max-w-2xl text-sm text-muted" data-testid="resolutions-subtitle">
           {$t('admin.face_cleanup_resolutions_subtitle')}
         </p>
       </div>
 
       <!-- Source filter -->
-      <div class="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800" data-testid="source-filter">
+      <div class="flex gap-1 rounded-full bg-subtle p-1" data-testid="source-filter">
         {#each filters as filter (filter.value)}
           <button
             type="button"
-            class="rounded-lg px-3 py-1 text-sm font-medium transition-colors"
-            class:bg-white={sourceFilter === filter.value}
-            class:shadow-sm={sourceFilter === filter.value}
-            class:dark:bg-gray-700={sourceFilter === filter.value}
-            class:text-gray-500={sourceFilter !== filter.value}
+            class="rounded-full px-3 py-1 text-sm font-medium transition-colors {sourceFilter === filter.value
+              ? 'bg-primary-100 text-primary-950'
+              : 'text-muted hover:text-dark'}"
             data-testid="source-filter-option"
             data-value={filter.value}
             aria-pressed={sourceFilter === filter.value}
@@ -189,12 +187,12 @@
     </div>
 
     {#if loading}
-      <div class="flex items-center justify-center py-20 text-gray-400">
+      <div class="flex items-center justify-center py-20 text-muted">
         <span>{$t('loading')}</span>
       </div>
     {:else if loadError}
       <div
-        class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+        class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
         data-testid="load-error-banner"
       >
         <span class="flex-1">{$t('admin.face_cleanup_resolutions_load_error')}</span>
@@ -205,8 +203,8 @@
     {:else if resolutions.length === 0}
       <!-- Genuinely nothing has ever been recorded — never confused with the filter having excluded
            everything below, which is a different (and much less alarming) state for an admin to be told. -->
-      <div class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700">
-        <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_resolutions_empty')}</div>
+      <div class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center">
+        <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_resolutions_empty')}</div>
         <div class="mt-4">
           <Button color="secondary" href={Route.faceCleanup()}>{$t('admin.face_cleanup')}</Button>
         </div>
@@ -220,8 +218,8 @@
            the fully-loaded case can support — with pages outstanding a match may simply not be fetched yet,
            and the neutral wording (plus a Load more, which otherwise lives in the rows branch and would be
            unreachable here) is the honest answer. -->
-      <div class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700">
-        <div class="text-lg font-medium text-gray-500">
+      <div class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center">
+        <div class="text-lg font-medium text-muted">
           {#if hasMore}
             {$t('admin.face_cleanup_resolutions_empty_filtered')}
           {:else if sourceFilter === 'cleanup'}
@@ -230,7 +228,7 @@
             {$t('admin.face_cleanup_resolutions_empty_filtered_suggestion')}
           {/if}
         </div>
-        <div class="mt-1 text-sm text-gray-400" data-testid="empty-filtered-hidden">
+        <div class="mt-1 text-sm text-muted" data-testid="empty-filtered-hidden">
           {$t('admin.face_cleanup_resolutions_empty_filtered_hidden', { values: { count: resolutions.length } })}
         </div>
         <div class="mt-4 flex justify-center gap-2">
@@ -258,10 +256,10 @@
         </div>
       </div>
     {:else}
-      <div class="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-700" data-testid="verdicts-list">
+      <div class="overflow-hidden rounded-2xl border border-(--immich-ui-default-border)" data-testid="verdicts-list">
         {#each filtered as item (item.id)}
           <div
-            class="flex items-center gap-4 border-b border-gray-200 px-4 py-3 last:border-b-0 dark:border-gray-700"
+            class="flex items-center gap-4 border-b border-(--immich-ui-default-border) px-4 py-3 last:border-b-0"
             data-testid="resolution-row"
             data-source={item.source}
           >
@@ -276,7 +274,7 @@
             <img
               src={faceThumbnailUrl(item.assetFaceId)}
               alt=""
-              class="size-10 flex-none rounded-xl bg-gray-100 object-cover dark:bg-gray-700"
+              class="size-10 flex-none rounded-xl bg-subtle object-cover"
             />
 
             <!-- Info -->
@@ -286,12 +284,12 @@
                   {$t('admin.face_cleanup_resolutions_not_person', { values: { name: targetName(item) } })}
                 </span>
                 {#if item.spaceName}
-                  <span class="text-xs text-gray-400">
+                  <span class="text-xs text-muted">
                     {$t('admin.face_cleanup_resolutions_in_space', { values: { name: item.spaceName } })}
                   </span>
                 {/if}
               </div>
-              <div class="mt-0.5 flex items-center gap-2 text-xs text-gray-400">
+              <div class="mt-0.5 flex items-center gap-2 text-xs text-muted">
                 <span data-testid="source-label">
                   {item.source === 'cleanup'
                     ? $t('admin.face_cleanup_resolutions_source_cleanup')
@@ -312,14 +310,14 @@
               <img
                 src={personThumbUrl(item.personId, item.personThumbnailFaceId)}
                 alt=""
-                class="size-8 flex-none rounded-full bg-gray-100 object-cover dark:bg-gray-700"
+                class="size-8 flex-none rounded-full bg-subtle object-cover"
                 data-testid="target-thumbnail"
               />
             {:else if item.spacePersonId && item.spacePersonThumbnailFaceId}
               <img
                 src={faceThumbnailUrl(item.spacePersonThumbnailFaceId)}
                 alt=""
-                class="size-8 flex-none rounded-full bg-gray-100 object-cover dark:bg-gray-700"
+                class="size-8 flex-none rounded-full bg-subtle object-cover"
                 data-testid="target-thumbnail"
               />
             {/if}

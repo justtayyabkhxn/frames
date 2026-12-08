@@ -181,13 +181,13 @@
   <div class="mx-auto max-w-screen-xl p-6">
     <div class="mb-6">
       <h1 class="text-2xl font-semibold tracking-tight">{$t('admin.face_cleanup_mode_browse_people')}</h1>
-      <p class="mt-2 max-w-2xl text-sm text-gray-500 dark:text-gray-400">{$t('admin.face_cleanup_mode_manual_sub')}</p>
+      <p class="mt-2 max-w-2xl text-sm text-muted">{$t('admin.face_cleanup_mode_manual_sub')}</p>
     </div>
 
     <div class="mb-6 flex flex-wrap items-center gap-3">
       {#if showOwnerSelect}
         <select
-          class="immich-form-input h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-800"
+          class="immich-form-input h-10 rounded-xl border border-(--immich-ui-default-border) bg-subtle px-3 text-sm"
           value={selectedOwnerId}
           onchange={handleOwnerChange}
           data-testid="owner-select"
@@ -199,15 +199,15 @@
       {/if}
 
       <div
-        class="flex min-w-48 flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-800"
+        class="flex min-w-48 flex-1 items-center gap-2 rounded-xl border border-(--immich-ui-default-border) bg-subtle px-3 py-2"
       >
-        <Icon icon={mdiMagnify} size="16" class="flex-none text-gray-300" />
+        <Icon icon={mdiMagnify} size="16" class="flex-none text-muted" />
         <input
           type="text"
           bind:value={query}
           oninput={handleSearchInput}
           placeholder={$t('admin.face_cleanup_people_search_placeholder')}
-          class="flex-1 bg-transparent text-sm text-gray-700 placeholder:text-gray-300 focus:outline-none dark:text-gray-200"
+          class="flex-1 bg-transparent text-sm text-dark placeholder:text-muted focus:outline-none"
           data-testid="people-search-input"
         />
       </div>
@@ -215,7 +215,7 @@
 
     {#if loadError}
       <div
-        class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+        class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
         data-testid="people-load-error"
       >
         <span class="flex-1">{$t('admin.face_cleanup_people_load_error')}</span>
@@ -224,32 +224,32 @@
         </Button>
       </div>
     {:else if loading}
-      <div class="flex items-center justify-center py-20 text-gray-400">
+      <div class="flex items-center justify-center py-20 text-muted">
         <span>{$t('loading')}</span>
       </div>
     {:else if !selectedOwnerId}
       <div
-        class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700"
+        class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center"
         data-testid="people-no-users"
       >
-        <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_people_no_users')}</div>
+        <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_people_no_users')}</div>
       </div>
     {:else if showEmptyOwner}
       <div
-        class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700"
+        class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center"
         data-testid="people-empty-owner"
       >
-        <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_people_empty_owner')}</div>
+        <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_people_empty_owner')}</div>
       </div>
     {:else if showNoResults}
       <div
-        class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700"
+        class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center"
         data-testid="people-no-results"
       >
-        <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_people_no_results')}</div>
+        <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_people_no_results')}</div>
       </div>
     {:else}
-      <div class="mb-2 text-xs text-gray-400 tabular-nums">
+      <div class="mb-2 text-xs text-muted tabular-nums">
         {people.length.toLocaleString()} / {total.toLocaleString()}
       </div>
       <div
@@ -259,10 +259,10 @@
         {#each people as person (person.id)}
           <a
             href={Route.viewFaceCleanupManualPerson({ id: person.id })}
-            class="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white text-left transition hover:border-primary/50 dark:border-gray-700 dark:bg-gray-800"
+            class="flex flex-col overflow-hidden rounded-2xl border border-(--immich-ui-default-border) bg-subtle text-left transition hover:border-primary/50"
             data-testid={`person-tile-${person.id}`}
           >
-            <div class="aspect-square w-full overflow-hidden bg-gray-100 dark:bg-gray-700">
+            <div class="aspect-square w-full overflow-hidden bg-subtle">
               {#if person.thumbnailFaceId}
                 <img
                   src={getAdminFaceThumbnailUrl(person.thumbnailFaceId)}
@@ -273,7 +273,7 @@
                 />
               {:else}
                 <div
-                  class="flex size-full items-center justify-center text-gray-300 dark:text-gray-600"
+                  class="flex size-full items-center justify-center text-muted/50"
                   data-testid={`person-tile-placeholder-${person.id}`}
                 >
                   <Icon icon={mdiAccountCircleOutline} size="32" />
@@ -281,8 +281,8 @@
               {/if}
             </div>
             <div class="p-3">
-              <div class="truncate text-sm font-semibold text-gray-900 dark:text-white">{displayName(person.name)}</div>
-              <div class="mt-0.5 text-xs text-gray-400 tabular-nums">
+              <div class="truncate text-sm font-semibold text-dark">{displayName(person.name)}</div>
+              <div class="mt-0.5 text-xs text-muted tabular-nums">
                 {person.faceCount.toLocaleString()}
                 {$t('admin.face_cleanup_faces')}
               </div>
@@ -295,7 +295,7 @@
         <!-- F27: scoped to the failed page only — the grid above (every page loaded so far) stays exactly as
              it was. Retry re-requests the SAME page (`page` was never advanced on failure), never page 0. -->
         <div
-          class="mt-6 flex items-center justify-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+          class="mt-6 flex items-center justify-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
           data-testid="people-load-more-error"
         >
           <span>{$t('admin.face_cleanup_people_page_error')}</span>

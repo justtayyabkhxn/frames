@@ -304,7 +304,7 @@
         values={{ count: count.count, size: getByteUnitString(count.bytes, lang) }}
       >
         {#snippet children({ tag, message })}
-          {#if tag === 'b'}<b class="text-success">{message}</b>{:else}{message}{/if}
+          {#if tag === 'b'}<b class="text-(--gallery-success)">{message}</b>{:else}{message}{/if}
         {/snippet}
       </FormatMessage>
     {/if}

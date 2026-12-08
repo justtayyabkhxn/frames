@@ -13,7 +13,7 @@
 </script>
 
 <fieldset
-  class="flex h-full rounded-2xl bg-gray-200 ring-gray-400 has-focus-visible:ring dark:bg-immich-dark-gray dark:ring-gray-600"
+  class="flex h-full overflow-hidden rounded-full border border-(--gallery-outline) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-600"
 >
   <legend class="sr-only">{label}</legend>
   {#each filters as filter, index (`${id}-${index}`)}
@@ -29,7 +29,7 @@
       />
       <label
         for="{id}-{index}"
-        class="flex h-full cursor-pointer items-center px-4 text-sm group-first-of-type:rounded-s-2xl group-last-of-type:rounded-e-2xl peer-checked:bg-gray-300 hover:bg-gray-300 peer-checked:dark:bg-gray-700 dark:hover:bg-gray-800"
+        class="flex h-full cursor-pointer items-center border-s border-(--gallery-outline) px-4 text-sm font-medium text-dark transition-colors duration-100 group-first-of-type:border-s-0 hover:bg-subtle peer-checked:bg-primary-100 peer-checked:text-primary-950"
       >
         {labels?.[index] ?? filter}
       </label>

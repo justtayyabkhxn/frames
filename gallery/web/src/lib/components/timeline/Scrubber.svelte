@@ -509,7 +509,7 @@
   aria-valuemax={toScrollY(1)}
   aria-valuemin={toScrollY(0)}
   data-id="scrubber"
-  class="absolute inset-e-0 z-1 select-none hover:cursor-row-resize"
+  class="group/scrubber absolute inset-e-0 z-1 select-none hover:cursor-row-resize"
   style:padding-top={PADDING_TOP + 'px'}
   style:padding-bottom={PADDING_BOTTOM + 'px'}
   style:width
@@ -521,14 +521,15 @@
   onkeydown={keydown}
   draggable="false"
 >
+  {#if !usingMobileDevice}
+    <div
+      class="pointer-events-none absolute inset-y-0 inset-e-1 w-1 rounded-full bg-gray-300 transition-transform duration-(--motion-quick) group-hover/scrubber:scale-x-200 dark:bg-gray-700"
+    ></div>
+  {/if}
   {#if !usingMobileDevice && hoverLabel && (isHover || isDragging)}
     <div
       id="time-label"
-      class={[
-        { 'border-b-2': isDragging },
-        { 'rounded-bl-md': !isDragging },
-        'pointer-events-none absolute inset-e-0 z-1 w-fit max-w-64 min-w-20 truncate rounded-ss-md border-b-2 border-primary bg-light p-1 text-sm font-medium opacity-85 shadow-[0_0_8px_rgba(0,0,0,0.25)]',
-      ]}
+      class="pointer-events-none absolute inset-e-4 z-1 w-fit max-w-64 -translate-y-1/2 truncate rounded-full bg-light px-3 py-1 text-sm font-medium text-dark tabular-nums shadow-md dark:bg-subtle"
       style:top="{hoverY + 2}px"
     >
       {hoverLabel}
@@ -537,7 +538,7 @@
   {#if usingMobileDevice && ((timelineManager.scrolling && scrollHoverLabel) || isHover || isDragging)}
     <div
       id="time-label"
-      class="w-8 rounded-s-full bg-immich-primary ps-2 text-white select-none hover:cursor-pointer dark:bg-gray-600"
+      class="w-8 rounded-s-full bg-primary-100 ps-2 text-primary-950 shadow-md select-none hover:cursor-pointer"
       style:top="{PADDING_TOP + (scrollY - 50 / 2)}px"
       style:height="50px"
       style:right="0"
@@ -553,7 +554,7 @@
           style:bottom={50 / 2 - 30 / 2 + 'px'}
           style:right="36px"
           style:width="fit-content"
-          class="pointer-events-none absolute w-8 truncate rounded-full bg-immich-primary/90 px-4 py-2 text-sm font-semibold text-white select-none hover:cursor-pointer dark:bg-gray-500"
+          class="pointer-events-none absolute w-8 truncate rounded-full bg-primary-100 px-4 py-2 text-sm font-medium text-primary-950 tabular-nums shadow-md select-none hover:cursor-pointer"
         >
           {scrollHoverLabel}
         </p>
@@ -562,11 +563,11 @@
   {/if}
   <!-- Scroll Position Indicator Line -->
   {#if !usingMobileDevice && !isDragging}
-    <div class="absolute inset-e-0 h-0.5 w-10 bg-primary" style:top="{scrollY + PADDING_TOP - 2}px">
+    <div class="absolute inset-e-0 h-0.5 w-10 rounded-full bg-primary" style:top="{scrollY + PADDING_TOP - 2}px">
       {#if timelineManager.scrolling && scrollHoverLabel && !isHover}
         <p
           transition:fade={{ duration: 200 }}
-          class="pointer-events-none absolute inset-e-0 bottom-0 z-1 w-fit max-w-64 min-w-20 truncate rounded-tl-md border-b-2 border-immich-primary bg-subtle/90 p-1 text-sm font-medium shadow-[0_0_8px_rgba(0,0,0,0.25)] dark:border-immich-dark-primary dark:text-immich-dark-fg"
+          class="pointer-events-none absolute inset-e-4 top-0 z-1 w-fit max-w-64 -translate-y-1/2 truncate rounded-full bg-light px-3 py-1 text-sm font-medium text-dark tabular-nums shadow-md dark:bg-subtle"
         >
           {scrollHoverLabel}
         </p>
@@ -590,12 +591,12 @@
     >
       {#if !usingMobileDevice}
         {#if segment.hasLabel}
-          <div class="absolute inset-e-5 bottom-0 font-mono text-[13px] dark:text-immich-dark-fg">
+          <div class="absolute inset-e-5 bottom-0 text-xs font-medium tracking-[0.02em] text-muted tabular-nums">
             {segment.year}
           </div>
         {/if}
         {#if segment.hasDot}
-          <div class="absolute inset-e-3 bottom-0 size-1 rounded-full bg-gray-300"></div>
+          <div class="absolute inset-e-3 bottom-0 size-1 rounded-full bg-gray-300 dark:bg-gray-600"></div>
         {/if}
       {/if}
     </div>

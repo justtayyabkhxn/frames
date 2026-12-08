@@ -564,7 +564,7 @@
     <!-- Back link -->
     <a
       href={Route.faceCleanupScan()}
-      class="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+      class="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-dark"
     >
       <Icon icon={mdiArrowLeft} size="16" />
       {$t('admin.face_cleanup_mode_guided')}
@@ -576,17 +576,17 @@
         <img
           src={personThumbUrl(personId, scanPerson.thumbnailFaceId)}
           alt=""
-          class="size-14 flex-none rounded-2xl bg-gray-100 object-cover dark:bg-gray-700"
+          class="size-14 flex-none rounded-2xl bg-subtle object-cover"
         />
       {:else}
-        <div class="size-14 flex-none rounded-2xl bg-gray-100 dark:bg-gray-700"></div>
+        <div class="size-14 flex-none rounded-2xl bg-subtle"></div>
       {/if}
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">
           {$t('admin.face_cleanup_review_heading', { values: { name: personName } })}
         </h1>
         {#if scanPerson}
-          <div class="mt-1 flex items-center gap-2 text-sm text-gray-500">
+          <div class="mt-1 flex items-center gap-2 text-sm text-muted">
             <span>{$t('admin.face_cleanup_review_header_flagged', { values: { count: flaggedFaces.length } })}</span>
             <span>·</span>
             <span>{faceCount.toLocaleString()} {$t('admin.face_cleanup_faces')}</span>
@@ -599,14 +599,14 @@
 
     {#if loading}
       <!-- Loading -->
-      <div class="flex items-center justify-center py-20 text-gray-400">
+      <div class="flex items-center justify-center py-20 text-muted">
         <span>{$t('loading')}</span>
       </div>
     {:else if loadError}
       <!-- Initial load failed (D17): distinct from "no flagged faces" — a network/server error is not the
            same as a stale/already-resolved cluster, and rendering it as the latter hides the failure. -->
       <div
-        class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+        class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
         data-testid="load-error-banner"
       >
         <span class="flex-1">{$t('admin.face_cleanup_review_load_error')}</span>
@@ -616,9 +616,9 @@
       </div>
     {:else if flaggedFaces.length === 0}
       <!-- Stale / no flagged faces -->
-      <div class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700">
-        <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_review_no_flagged')}</div>
-        <p class="mt-2 text-sm text-gray-400">{$t('admin.face_cleanup_review_no_flagged_sub')}</p>
+      <div class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center">
+        <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_review_no_flagged')}</div>
+        <p class="mt-2 text-sm text-muted">{$t('admin.face_cleanup_review_no_flagged_sub')}</p>
         <div class="mt-4">
           <Button color="secondary" onclick={handleCancel}>{$t('admin.face_cleanup_mode_guided')}</Button>
         </div>
@@ -626,10 +626,10 @@
     {:else}
       <!-- Banner -->
       <div
-        class="mb-5 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/30 dark:bg-amber-900/10"
+        class="mb-5 flex items-start gap-3 rounded-2xl border border-(--gallery-warning)/30 bg-(--gallery-warning)/10 p-4"
       >
         <div
-          class="flex size-8 flex-none items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400"
+          class="flex size-8 flex-none items-center justify-center rounded-xl bg-(--gallery-warning)/15 text-(--gallery-warning)"
         >
           <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path d="M12 9v4M12 17h.01" />
@@ -643,7 +643,7 @@
           <div class="mb-3">
             <DestinationCards owners={destinations} />
           </div>
-          <p class="text-sm text-gray-600 dark:text-gray-300">
+          <p class="text-sm text-muted">
             {$t('admin.face_cleanup_review_banner_body')}
           </p>
         </div>
@@ -655,7 +655,7 @@
           onclick={handleOpenHelp}
           aria-label={$t('admin.face_cleanup_review_help_open')}
           title={$t('admin.face_cleanup_review_help_open')}
-          class="flex-none rounded-full p-1.5 text-amber-600 transition-colors hover:bg-amber-100 dark:text-amber-400 dark:hover:bg-amber-900/30"
+          class="flex-none rounded-full p-1.5 text-(--gallery-warning) transition-colors hover:bg-(--gallery-warning)/15"
           data-testid="banner-help"
         >
           <Icon icon={mdiInformationOutline} size="18" />
@@ -665,23 +665,23 @@
       <!-- Apply error banner -->
       {#if applyError}
         <div
-          class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+          class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
         >
           <span class="flex-1">{applyError}</span>
-          <button type="button" onclick={() => (applyError = null)} class="flex-none text-red-400 hover:text-red-600">
+          <button type="button" onclick={() => (applyError = null)} class="flex-none text-danger hover:text-danger">
             <Icon icon={mdiClose} size="16" />
           </button>
         </div>
       {/if}
 
       <!-- Flagged grid -->
-      <div class="mb-5 overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-700">
-        <div class="flex flex-wrap items-center gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+      <div class="mb-5 overflow-hidden rounded-2xl border border-(--immich-ui-default-border)">
+        <div class="flex flex-wrap items-center gap-3 border-b border-(--immich-ui-default-border) px-4 py-3">
           <div>
             <h3 class="text-sm font-semibold">
               {$t('admin.face_cleanup_review_grid_title', { values: { name: personName } })}
             </h3>
-            <p class="text-xs text-gray-400">{$t('admin.face_cleanup_review_grid_hint')}</p>
+            <p class="text-xs text-muted">{$t('admin.face_cleanup_review_grid_hint')}</p>
           </div>
           <div class="flex-1"></div>
           <button
@@ -695,17 +695,14 @@
           <button
             type="button"
             onclick={() => vm.reset()}
-            class="text-sm font-semibold text-gray-400 hover:underline"
+            class="text-sm font-semibold text-muted hover:underline"
             data-testid="reset"
           >
             {$t('admin.face_cleanup_review_reset')}
           </button>
         </div>
 
-        <div
-          class="grid grid-cols-4 gap-2.5 bg-gray-50 p-4 sm:grid-cols-6 lg:grid-cols-8 dark:bg-gray-800/50"
-          data-testid="flagged-grid"
-        >
+        <div class="grid grid-cols-4 gap-2.5 bg-light p-4 sm:grid-cols-6 lg:grid-cols-8" data-testid="flagged-grid">
           {#each visibleFaces as face, tileIndex (face.assetFaceId)}
             {const selected = $derived(vm.isSelected(face.assetFaceId))}
             <div class="relative aspect-square">
@@ -762,7 +759,7 @@
         </div>
 
         {#if hasMore}
-          <div class="border-t border-gray-200 px-4 py-3 text-center dark:border-gray-700">
+          <div class="border-t border-(--immich-ui-default-border) px-4 py-3 text-center">
             <button
               type="button"
               onclick={handleLoadMore}
@@ -777,17 +774,17 @@
 
       <!-- Rest of this cluster (paginated, add-faces feature — posts through resolve) -->
       <div
-        class="mb-28 overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-700"
+        class="mb-28 overflow-hidden rounded-2xl border border-(--immich-ui-default-border)"
         data-testid="rest-section"
       >
-        <div class="flex flex-wrap items-center gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+        <div class="flex flex-wrap items-center gap-3 border-b border-(--immich-ui-default-border) px-4 py-3">
           <h3 class="text-sm font-semibold">
             {$t('admin.face_cleanup_review_rest_title', { values: { count: restTotal } })}
             {#if canBulkMove}
               <!-- Only shown once there IS a destination to name — an orphan cluster or a self-move used to
                    read "add any that belong to Unnamed cluster"/the reviewed person's own name, naming a
                    destination the admin cannot actually add faces to right now. -->
-              <span class="ml-2 font-normal text-gray-400">
+              <span class="ml-2 font-normal text-muted">
                 {$t('admin.face_cleanup_review_rest_hint', { values: { owner: destinationName } })}
               </span>
             {/if}
@@ -808,11 +805,11 @@
             disabled={!scanPerson}
           />
           {#if isSelfDestination}
-            <span class="text-xs font-semibold text-red-600 dark:text-red-400" data-testid="destination-self-warning">
+            <span class="text-xs font-semibold text-danger" data-testid="destination-self-warning">
               {$t('admin.face_cleanup_review_dest_self')}
             </span>
           {:else if noDestination}
-            <span class="text-xs font-semibold text-red-600 dark:text-red-400" data-testid="destination-pick-warning">
+            <span class="text-xs font-semibold text-danger" data-testid="destination-pick-warning">
               {$t('admin.face_cleanup_review_dest_pick_first')}
             </span>
           {/if}
@@ -839,10 +836,7 @@
         {#if restLoadError}
           <!-- F25: distinct from "rest-empty" below — a load FAILURE, not a genuinely empty cluster. Rendering
                the empty state here would misleadingly imply the cluster has no other faces at all. -->
-          <div
-            class="flex items-center gap-3 px-4 py-6 text-sm text-red-700 dark:text-red-400"
-            data-testid="rest-load-error"
-          >
+          <div class="flex items-center gap-3 px-4 py-6 text-sm text-danger" data-testid="rest-load-error">
             <span class="flex-1">{$t('admin.face_cleanup_review_rest_load_error')}</span>
             <Button
               color="secondary"
@@ -854,11 +848,11 @@
             </Button>
           </div>
         {:else if restTotal === 0 && !restLoading}
-          <div class="py-12 text-center text-sm text-gray-400" data-testid="rest-empty">
+          <div class="py-12 text-center text-sm text-muted" data-testid="rest-empty">
             {$t('admin.face_cleanup_review_rest_empty')}
           </div>
         {:else}
-          <div class="grid grid-cols-4 gap-3 bg-gray-50 p-4 sm:grid-cols-6 lg:grid-cols-8 dark:bg-gray-800/50">
+          <div class="grid grid-cols-4 gap-3 bg-light p-4 sm:grid-cols-6 lg:grid-cols-8">
             {#each restFaces as face, tileIndex (face.assetFaceId)}
               {const selected = $derived(restSelected.has(face.assetFaceId))}
               {const blocked = $derived(!canBulkMove && !selected)}
@@ -906,7 +900,7 @@
             {/each}
           </div>
           {#if restHasMore}
-            <div class="border-t border-gray-200 px-4 py-3 text-center dark:border-gray-700">
+            <div class="border-t border-(--immich-ui-default-border) px-4 py-3 text-center">
               <button
                 type="button"
                 onclick={loadRestPage}
@@ -945,13 +939,13 @@
               {const count = $derived(vm.tally[state])}
               <span
                 class={[
-                  'inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-bold dark:border-gray-700 dark:bg-gray-800',
+                  'inline-flex items-center gap-1.5 rounded-full border border-(--immich-ui-default-border) bg-subtle px-3 py-1 text-xs font-bold',
                   count === 0 ? 'opacity-40' : '',
                 ].join(' ')}
               >
                 <Icon icon={STATE_ICON[state]} size="13" color={STATE_COLOR[state]} />
                 <span>{count}</span>
-                <span class="font-normal text-gray-500 dark:text-gray-400">
+                <span class="font-normal text-muted">
                   {state === 'owner'
                     ? destinations.length > 1
                       ? $t('admin.face_cleanup_review_tally_owner_multi')
@@ -975,7 +969,7 @@
                 </span>
               </span>
             {/if}
-            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-green-600">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-(--gallery-success)">
               <Icon icon={mdiCheckBold} size="13" />
               {$t('admin.face_cleanup_review_tally_all_set')}
             </span>
@@ -983,7 +977,7 @@
           {#if restBlocked}
             <!-- The disabled button explains itself right next to it, rather than leaving the admin to guess
                  why Apply won't go. -->
-            <span class="text-xs font-semibold text-red-600 dark:text-red-400" data-testid="apply-blocked-reason">
+            <span class="text-xs font-semibold text-danger" data-testid="apply-blocked-reason">
               {$t('admin.face_cleanup_review_apply_blocked_reason')}
             </span>
           {/if}

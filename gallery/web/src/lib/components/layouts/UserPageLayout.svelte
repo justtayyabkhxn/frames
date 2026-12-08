@@ -103,17 +103,22 @@
     </div>
 
     {#if !hideNavbar && (title || buttons)}
-      <div class="absolute flex h-16 w-full place-items-center justify-between border-b p-2 text-dark">
+      <div class="absolute flex h-16 w-full place-items-center justify-between p-2 text-dark">
         <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden" data-testid="page-header-title-row">
           {@render leading?.()}
           {#if title}
-            <div class="min-w-0 truncate pe-8 outline-none" tabindex="-1" id={headerId} data-testid="page-header">
+            <div
+              class="min-w-0 truncate pe-8 text-3xl font-semibold outline-none"
+              tabindex="-1"
+              id={headerId}
+              data-testid="page-header"
+            >
               {title}
             </div>
           {/if}
           {#if description}
             <p
-              class="shrink-0 text-sm whitespace-nowrap text-gray-400 dark:text-gray-600"
+              class="shrink-0 text-[13px] whitespace-nowrap text-muted tabular-nums"
               data-testid="page-header-description"
             >
               {description}

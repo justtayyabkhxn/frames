@@ -134,16 +134,16 @@
         color="secondary"
         variant="ghost"
       />
-      <p class="text-lg text-immich-fg dark:text-immich-dark-fg">{$t('info')}</p>
+      <p class="text-2xl font-semibold text-dark">{$t('info')}</p>
     </div>
 
     {#if asset.isOffline}
       <section class="p-4">
-        <div role="alert">
-          <div class="rounded-t bg-red-500 px-4 py-2 font-bold text-white">
+        <div role="alert" class="rounded-lg bg-subtle p-4">
+          <p class="font-semibold text-danger-500">
             {$t('asset_offline')}
-          </div>
-          <div class="border border-t-0 border-red-400 bg-red-100 px-4 py-3 text-red-700">
+          </p>
+          <div class="mt-1 text-[13px] text-muted">
             <p>
               {#if authManager.authenticated && authManager.user.isAdmin}
                 {$t('admin.asset_offline_description')}
@@ -152,7 +152,7 @@
               {/if}
             </p>
           </div>
-          <div class="rounded-b bg-red-500 px-4 py-2 text-sm text-white">
+          <div class="mt-2 font-mono text-xs break-all text-muted">
             <p>{asset.originalPath}</p>
           </div>
         </div>
@@ -182,7 +182,7 @@
       <DetailPanelDate {asset} isOwner={canEdit} {canFilter} />
 
       <div class="flex gap-4 py-4" data-testid="detail-panel-filename">
-        <div><Icon icon={mdiImageOutline} size="24" /></div>
+        <div><Icon icon={mdiImageOutline} size="24" class="text-muted" /></div>
 
         <div>
           <div class="flex place-items-start justify-between gap-2 break-all whitespace-pre-wrap">
@@ -207,7 +207,10 @@
             {/if}
           </div>
           {#if assetViewerManager.isShowAssetPath}
-            <p class="pb-2 text-xs break-all opacity-50 hover:text-primary" transition:slide={{ duration: 250 }}>
+            <p
+              class="pb-2 font-mono text-xs break-all text-muted hover:text-primary"
+              transition:slide={{ duration: 250 }}
+            >
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve this is supposed to be treated as an absolute/external link -->
               <a href={getAssetFolderHref(asset)} title={$t('go_to_folder')} class="whitespace-pre-wrap">
                 {asset.originalPath}
@@ -215,7 +218,7 @@
             </p>
           {/if}
           {#if (asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth) || asset.exifInfo?.fileSizeInByte}
-            <div class="flex gap-2 text-sm">
+            <div class="flex gap-2 text-[13px] text-muted tabular-nums">
               {#if asset.exifInfo?.exifImageHeight && asset.exifInfo.exifImageWidth}
                 {#if getMegapixel(asset.exifInfo.exifImageHeight, asset.exifInfo.exifImageWidth)}
                   <p>
@@ -235,7 +238,7 @@
 
       {#if asset.exifInfo?.make || asset.exifInfo?.model || asset.exifInfo?.exposureTime || asset.exifInfo?.iso}
         <div class="flex gap-4 py-4" data-testid="detail-panel-camera">
-          <div><Icon icon={mdiCamera} size="24" /></div>
+          <div><Icon icon={mdiCamera} size="24" class="text-muted" /></div>
 
           <div>
             {#if asset.exifInfo?.make || asset.exifInfo?.model}
@@ -247,7 +250,7 @@
               </p>
             {/if}
 
-            <div class="flex gap-2 text-sm">
+            <div class="flex gap-2 text-[13px] text-muted tabular-nums">
               {#if asset.exifInfo.exposureTime}
                 <p>{`${asset.exifInfo.exposureTime} s`}</p>
               {/if}
@@ -262,7 +265,7 @@
 
       {#if asset.exifInfo?.lensModel || asset.exifInfo?.fNumber || asset.exifInfo?.focalLength}
         <div class="flex gap-4 py-4" data-testid="detail-panel-lens">
-          <div><Icon icon={mdiCameraIris} size="24" /></div>
+          <div><Icon icon={mdiCameraIris} size="24" class="text-muted" /></div>
 
           <div>
             {#if asset.exifInfo?.lensModel}
@@ -278,7 +281,7 @@
               </p>
             {/if}
 
-            <div class="flex gap-2 text-sm">
+            <div class="flex gap-2 text-[13px] text-muted tabular-nums">
               {#if asset.exifInfo?.fNumber}
                 <p>ƒ/{asset.exifInfo.fNumber.toLocaleString($locale)}</p>
               {/if}
@@ -296,7 +299,7 @@
   </section>
 
   {#if latlng && publicConfig.map.enabled}
-    <div class="h-90">
+    <div class="mx-4 h-60 overflow-hidden rounded-lg">
       {#if LazyMap.current}
         {const Map = $derived(LazyMap.current)}
         <Map
@@ -338,7 +341,7 @@
   {/if}
 
   {#if currentAlbum && currentAlbum.albumUsers.length > 1 && asset.owner}
-    <section class="mt-4 px-6 dark:text-immich-dark-fg">
+    <section class="mt-6 px-4">
       <Text size="small" color="muted">{$t('shared_by')}</Text>
       <div class="flex gap-4 pt-4">
         <div>
@@ -357,7 +360,7 @@
   {/if}
 
   {#if albums.length > 0}
-    <section class="p-6 dark:text-immich-dark-fg">
+    <section class="px-4 pt-6">
       <div class="pb-4">
         <Text size="small" color="muted">{$t('appears_in')}</Text>
       </div>
@@ -368,7 +371,7 @@
   {/if}
 
   {#if authManager.authenticated && authManager.preferences.tags.enabled}
-    <section class="relative px-2 pb-12 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
+    <section class="relative px-2 pt-2 pb-12">
       <DetailPanelTags {asset} {isOwner} {canEdit} {canFilter} spaceId={assetSpace.spaceId} />
     </section>
   {/if}

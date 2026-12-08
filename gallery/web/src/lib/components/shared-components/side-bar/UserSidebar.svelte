@@ -4,7 +4,6 @@
   import NavbarItem from '#lib/components/sidebar/sidebar-nav-item.svelte';
   import Sidebar from '#lib/components/sidebar/sidebar-shell.svelte';
   import BottomInfo from '#lib/gallery/sidebar/SidebarBottomInfo.svelte';
-  import SpacesNavItem from '#lib/gallery/sidebar/SpacesNavItem.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
@@ -12,32 +11,32 @@
   import { recentAlbumsDropdown } from '#lib/stores/preferences.store.ts';
   import {
     mdiAccount,
-    mdiAccountMultiple,
-    mdiAccountMultipleOutline,
     mdiAccountOutline,
     mdiArchiveArrowDown,
     mdiArchiveArrowDownOutline,
     mdiCards,
     mdiCardsOutline,
-    mdiDatabaseImportOutline,
+    mdiClock,
+    mdiClockOutline,
+    mdiFolder,
     mdiFolderOutline,
     mdiHeart,
     mdiHeartOutline,
-    mdiImageAlbum,
+    mdiImage,
     mdiImageMultiple,
     mdiImageMultipleOutline,
-    mdiLink,
-    mdiLock,
-    mdiLockOutline,
+    mdiImageOutline,
     mdiMagnify,
     mdiMap,
+    mdiMapMarker,
+    mdiMapMarkerOutline,
     mdiMapOutline,
-    mdiTagMultipleOutline,
+    mdiTag,
+    mdiTagOutline,
     mdiToolbox,
     mdiToolboxOutline,
     mdiTrashCan,
     mdiTrashCanOutline,
-    mdiUploadOutline,
   } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
@@ -47,36 +46,21 @@
 </script>
 
 <Sidebar ariaLabel={$t('primary')}>
-  <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageMultipleOutline} activeIcon={mdiImageMultiple} />
-
-
+  <NavbarItem title={$t('photos')} href={Route.photos()} icon={mdiImageOutline} activeIcon={mdiImage} />
   <NavbarItem title={$t('explore')} href={Route.explore()} icon={mdiMagnify} />
-
   {#if config.map.enabled}
     <NavbarItem title={$t('map')} href={Route.map()} icon={mdiMapOutline} activeIcon={mdiMap} />
   {/if}
-
   {#if authManager.preferences.memories.enabled && authManager.preferences.memories.sidebarWeb}
     <NavbarItem title={$t('memories')} href={Route.memories()} icon={mdiCardsOutline} activeIcon={mdiCards} />
   {/if}
 
-  {#if authManager.preferences.people.enabled && authManager.preferences.people.sidebarWeb}
-    <NavbarItem title={$t('people')} href={Route.people()} icon={mdiAccountOutline} activeIcon={mdiAccount} />
-  {/if}
-
-  {#if authManager.preferences.sharedLinks.enabled && authManager.preferences.sharedLinks.sidebarWeb}
-    <NavbarItem title={$t('shared_links')} href={Route.sharedLinks()} icon={mdiLink} />
-  {/if}
-
-
-  <NavbarGroup title={$t('library')} size="tiny" />
-
-  <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
-
+  <NavbarGroup title={$t('library')} />
   <NavbarItem
     title={$t('albums')}
     href={Route.albums()}
-    icon={{ icon: mdiImageAlbum, flipped: true }}
+    icon={mdiImageMultipleOutline}
+    activeIcon={mdiImageMultiple}
     bind:expanded={$recentAlbumsDropdown}
   >
     {#snippet items()}
@@ -85,37 +69,39 @@
       </span>
     {/snippet}
   </NavbarItem>
-
-  {#if authManager.preferences.tags.enabled && authManager.preferences.tags.sidebarWeb}
-    <NavbarItem title={$t('tags')} href={Route.tags()} icon={{ icon: mdiTagMultipleOutline, flipped: true }} />
+  {#if authManager.preferences.people.enabled && authManager.preferences.people.sidebarWeb}
+    <NavbarItem title={$t('people')} href={Route.people()} icon={mdiAccountOutline} activeIcon={mdiAccount} />
   {/if}
-
+  <NavbarItem title={$t('places')} href={Route.places()} icon={mdiMapMarkerOutline} activeIcon={mdiMapMarker} />
+  {#if authManager.preferences.tags.enabled && authManager.preferences.tags.sidebarWeb}
+    <NavbarItem title={$t('tags')} href={Route.tags()} icon={mdiTagOutline} activeIcon={mdiTag} />
+  {/if}
+  {#if authManager.preferences.folders.enabled && authManager.preferences.folders.sidebarWeb}
+    <NavbarItem title={$t('folders')} href={Route.folders()} icon={mdiFolderOutline} activeIcon={mdiFolder} />
+  {/if}
   {#if authManager.preferences.recentlyAdded.sidebarWeb}
     <NavbarItem
       title={$t('recently_added')}
       href={Route.recentlyAdded()}
-      icon={{ icon: mdiUploadOutline, flipped: true }}
+      icon={mdiClockOutline}
+      activeIcon={mdiClock}
     />
   {/if}
 
-  {#if authManager.preferences.folders.enabled && authManager.preferences.folders.sidebarWeb}
-    <NavbarItem title={$t('folders')} href={Route.folders()} icon={{ icon: mdiFolderOutline, flipped: true }} />
-  {/if}
-
-  <NavbarItem title={$t('utilities')} href={Route.utilities()} icon={mdiToolboxOutline} activeIcon={mdiToolbox} />
-
-
+  <div class="h-4 shrink-0" aria-hidden="true"></div>
+  <NavbarItem title={$t('favorites')} href={Route.favorites()} icon={mdiHeartOutline} activeIcon={mdiHeart} />
   <NavbarItem
     title={$t('archive')}
     href={Route.archive()}
     icon={mdiArchiveArrowDownOutline}
     activeIcon={mdiArchiveArrowDown}
   />
-
-
   {#if config.trash.enabled}
     <NavbarItem title={$t('trash')} href={Route.trash()} icon={mdiTrashCanOutline} activeIcon={mdiTrashCan} />
   {/if}
 
-  <BottomInfo />
+  <div class="mt-auto flex flex-col gap-1 pt-4">
+    <NavbarItem title={$t('utilities')} href={Route.utilities()} icon={mdiToolboxOutline} activeIcon={mdiToolbox} />
+    <BottomInfo />
+  </div>
 </Sidebar>

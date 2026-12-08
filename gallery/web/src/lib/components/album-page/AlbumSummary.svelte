@@ -11,7 +11,7 @@
   const startDate = $derived(album.startDate);
 </script>
 
-<span class="my-2 flex gap-2 text-sm font-medium text-gray-500" data-testid="album-details">
+<span class="my-2 flex gap-2 text-[13px] text-muted tabular-nums" data-testid="album-details">
   {#if startDate}
     <span>{getAlbumDateRange(startDate, album.endDate ?? startDate)}</span>
     <span>•</span>

@@ -19,9 +19,6 @@
 }
 
 @theme {
-  --font-sans: 'Parkinsans', 'GoogleSans', sans-serif;
-  --font-mono: 'GoogleSansCode', monospace;
-
   --color-logo-red: #fa2921;
   --color-logo-pink: #ed79b5;
   --color-logo-yellow: #ffb400;
@@ -55,11 +52,11 @@
 }
 
 @utility immich-form-input {
-  @apply bg-gray-100 ring-1 ring-gray-200 transition outline-none focus-within:ring-primary focus-within:ring-1 disabled:cursor-not-allowed dark:bg-gray-800 dark:ring-neutral-900 dark:focus-within:ring-primary flex w-full items-center rounded-lg disabled:bg-gray-300 disabled:text-dark dark:disabled:bg-gray-900 dark:disabled:text-gray-200 flex-1 py-2.5 text-base px-4;
+  @apply flex w-full flex-1 items-center rounded-md bg-subtle px-4 py-2.5 text-base text-dark ring-1 ring-(--gallery-outline) transition outline-none focus-within:ring-2 focus-within:ring-primary-600 disabled:cursor-not-allowed disabled:bg-(--gallery-surface-container-high) disabled:text-muted;
 }
 
 @utility immich-form-label {
-  @apply font-medium text-gray-500 dark:text-gray-300;
+  @apply text-sm font-medium text-muted;
 }
 
 @utility immich-scrollbar {
@@ -131,7 +128,6 @@
 
   :root {
     font-family: var(--font-sans);
-    letter-spacing: 0.1px;
 
     /* The top NavigationBar's own height, which UserPageLayout subtracts from the viewport to
        size the page grid beneath it. Google Photos' bar is 3.5rem - a 48px search field with 4px

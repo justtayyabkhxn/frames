@@ -13,8 +13,6 @@
 
   const { slideshowShowMetadataOverlay, slideshowMetadataOverlayMode } = slideshowStore;
 
-  const opacity = 0.7;
-
   const description = $derived(asset.exifInfo?.description?.trim() || '');
 
   const dateTime = $derived(
@@ -41,16 +39,13 @@
 
 {#if shouldShow}
   <div class="absolute inset-x-0 bottom-0 z-10">
-    <div
-      class="w-full px-6 py-4"
-      style="background: linear-gradient(to top, rgba(0, 0, 0, {opacity}) 0%, rgba(0, 0, 0, {opacity * 0.8}) 100%);"
-    >
-      <div class="flex flex-col gap-2 text-white">
+    <div class="w-full bg-linear-to-t from-black/70 via-black/55 to-transparent px-8 pt-20 pb-8">
+      <div class="flex max-w-3xl flex-col gap-2 text-white">
         {#if description}
-          <Text fontWeight="medium" class="leading-relaxed wrap-break-word whitespace-pre-wrap">{description}</Text>
+          <Text class="text-2xl font-semibold wrap-break-word whitespace-pre-wrap">{description}</Text>
         {/if}
         {#if $slideshowMetadataOverlayMode !== SlideshowMetadataOverlayMode.DescriptionOnly}
-          <div class="flex flex-col gap-1 text-sm opacity-90">
+          <div class="flex flex-col gap-0.5 text-[15px]">
             {#if dateString}
               <Text>{dateString}</Text>
             {/if}

@@ -40,12 +40,12 @@
 
 <div class="mb-4 w-full">
   <div class="flex h-6.5 place-items-center gap-1">
-    <label class="text-sm font-medium text-primary" for="{name}-select">{label}</label>
+    <label class="text-[15px] font-semibold text-dark" for="{name}-select">{label}</label>
 
     {#if isEdited}
       <div
         transition:fly={{ x: 10, duration: 200, easing: quintOut }}
-        class="rounded-full bg-orange-100 px-2 text-[10px] text-orange-900"
+        class="rounded-full bg-(--gallery-warning)/15 px-2 text-xs font-medium text-(--gallery-warning)"
       >
         {$t('unsaved_change')}
       </div>
@@ -53,7 +53,7 @@
   </div>
 
   {#if desc}
-    <p class="pb-2 text-sm immich-form-label" id="{name}-desc">
+    <p class="pb-2 text-[13px] text-muted" id="{name}-desc">
       {desc}
     </p>
   {/if}
@@ -64,8 +64,8 @@
       size="1.2em"
       aria-hidden
       class="pointer-events-none relative inset-e-1 col-start-1 row-start-1 self-center justify-self-end {disabled
-        ? 'text-immich-bg'
-        : 'text-immich-fg dark:text-immich-bg'}"
+        ? 'text-muted/50'
+        : 'text-muted'}"
     />
     <select
       class="col-start-1 row-start-1 immich-form-input w-full appearance-none pe-6!"

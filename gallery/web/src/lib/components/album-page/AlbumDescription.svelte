@@ -37,7 +37,7 @@
     }))}
   />
 {:else if description}
-  <p class="w-full text-base wrap-break-word whitespace-pre-line text-black dark:text-white">
+  <p class="w-full text-[15px] wrap-break-word whitespace-pre-line text-dark">
     {description}
   </p>
 {/if}

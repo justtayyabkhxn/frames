@@ -26,23 +26,23 @@
 <a
   href={getLink(node.path)}
   title={node.value}
-  class={`flex grow place-items-center rounded-lg py-1 ps-2 text-sm hover:bg-slate-200 hover:font-semibold dark:hover:bg-slate-800 ${isTarget ? 'bg-slate-100 font-semibold text-primary dark:bg-slate-700' : 'dark:text-gray-200'}`}
+  class={`flex h-9 grow place-items-center gap-1 rounded-full ps-2 pe-3 text-sm font-medium transition-colors duration-100 ${isTarget ? 'bg-primary-100 text-primary-950' : 'text-dark hover:bg-subtle'}`}
   data-sveltekit-reset={false}
 >
   {#if node.size > 0}
-    <button type="button" {onclick}>
-      <Icon icon={isOpen ? mdiChevronDown : mdiChevronRight} class="text-gray-400" size="20" />
+    <button type="button" class="rounded-full" {onclick}>
+      <Icon icon={isOpen ? mdiChevronDown : mdiChevronRight} class="text-muted" size="20" />
     </button>
   {/if}
-  <div class={node.size === 0 ? 'ml-[1.5em]' : ''}>
+  <div class={node.size === 0 ? 'ms-5' : ''}>
     <Icon
       icon={isActive ? icons.active : icons.default}
-      class={isActive ? 'text-primary' : 'text-gray-400'}
+      class={isTarget ? 'text-primary-950' : 'text-muted'}
       color={node.color}
       size="20"
     />
   </div>
-  <span class="overflow-hidden ps-1 pt-1 font-mono text-nowrap text-ellipsis whitespace-pre-wrap">{node.value}</span>
+  <span class="overflow-hidden ps-1 text-nowrap text-ellipsis whitespace-pre">{node.value}</span>
 </a>
 
 {#if isOpen}

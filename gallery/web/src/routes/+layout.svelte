@@ -135,7 +135,7 @@
 
   let showNavigationLoadingBar = $state(false);
 
-  toastManager.setOptions({ class: 'top-16 fixed' });
+  toastManager.setOptions({ class: 'top-16 fixed frames-toasts' });
 
   onMount(() => {
     const element = document.querySelector('#stencil');
@@ -282,7 +282,7 @@
     {/if}
 
     <DownloadPanel />
-    
+
     {#if globalSearchManager.isOpen && globalSearchManager.presentation === 'modal'}
       <GlobalSearch manager={globalSearchManager} />
     {/if}

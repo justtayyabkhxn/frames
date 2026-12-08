@@ -54,54 +54,47 @@
   });
 </script>
 
-<div
-  class="mt-4 rounded-2xl border-2 border-primary/20 px-6 py-4 transition-all {isOpen
-    ? 'border-primary/60 shadow-md'
-    : ''}"
-  bind:this={accordionElement}
->
+<div class="mt-3 rounded-lg bg-subtle transition-colors" bind:this={accordionElement}>
   <button
     type="button"
     aria-expanded={isOpen}
     onclick={toggleOpen}
-    class="flex w-full place-items-center justify-between text-start"
+    class="flex min-h-18 w-full place-items-center gap-4 rounded-lg px-4 py-3 text-start transition-colors hover:bg-(--gallery-surface-container-high)/50"
   >
-    <div>
-      <div class="flex place-items-center gap-2">
-        {#if icon}
-          <Icon {icon} class="text-primary" size="24" aria-hidden />
-        {/if}
-        <h2 class="font-medium text-primary">
-          {title}
-        </h2>
-      </div>
+    {#if icon}
+      <Icon {icon} class="shrink-0 {isOpen ? 'text-primary' : 'text-muted'}" size="24" aria-hidden />
+    {/if}
+    <div class="min-w-0 flex-1">
+      <h2 class="text-[15px] leading-5 font-semibold text-dark">
+        {title}
+      </h2>
 
-      {#if subtitleSnippet}{@render subtitleSnippet()}{:else}
-        <p class="mt-1 text-sm dark:text-immich-dark-fg">{subtitle}</p>
+      {#if subtitleSnippet}{@render subtitleSnippet()}{:else if subtitle}
+        <p class="mt-0.5 text-[13px] leading-[18px] text-muted">{subtitle}</p>
       {/if}
     </div>
 
-    <div
-      class="immich-circle-icon-button flex place-content-center place-items-center rounded-full p-3 transition-all hover:bg-immich-primary/10 dark:text-immich-dark-fg hover:dark:bg-immich-dark-primary/20"
+    <svg
+      class="shrink-0 text-muted"
+      width="20"
+      height="20"
+      fill="none"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      aria-hidden="true"
     >
-      <svg
-        style="tran"
-        width="20"
-        height="20"
-        fill="none"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        stroke-width="2"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-      >
-        <path d="M19 9l-7 7-7-7" />
-      </svg>
-    </div>
+      <path d="M19 9l-7 7-7-7" />
+    </svg>
   </button>
 
   {#if isOpen}
-    <ul transition:slide={{ duration: 150 }} class="ms-4 mb-2">
+    <ul
+      transition:slide={{ duration: 240 }}
+      class="mx-4 border-t border-(--immich-ui-default-border) pt-4 pb-4 [&_.immich-form-input]:bg-light"
+    >
       {@render children?.()}
     </ul>
   {/if}
@@ -109,10 +102,16 @@
 
 <style>
   svg {
-    transition: transform 0.2s ease-in;
+    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
   }
 
   [aria-expanded='true'] svg {
     transform: rotate(0.5turn);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      transition: none;
+    }
   }
 </style>

@@ -3,31 +3,24 @@
 </script>
 
 <script lang="ts">
-  import { clickOutside } from '#lib/actions/click-outside.ts';
   import GlobalSearchInputTrigger from '#lib/components/global-search/global-search-input-trigger.svelte';
   import Logo from '#lib/components/shared-components/Logo.svelte';
-  import FramesStatus from '#lib/frames/FramesStatus.svelte';
-  import NotificationPanel from '#lib/components/shared-components/navigation-bar/NotificationPanel.svelte';
   import SkipLink from '#lib/elements/SkipLink.svelte';
+  import FramesStatus from '#lib/frames/FramesStatus.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
-  import { getNotificationsQuery } from '#lib/queries/notification.query.ts';
   import { Route } from '#lib/route.ts';
   import { getGlobalActions } from '#lib/services/app.service.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { sidebarModeStore } from '#lib/stores/sidebar-mode.svelte.ts';
   import { sidebarStore } from '#lib/stores/sidebar.svelte.ts';
-  import { ActionButton, Button, IconButton } from '@immich/ui';
-  import { mdiBellBadge, mdiBellOutline, mdiMagnify, mdiMenu, mdiTrayArrowUp } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { ActionButton, IconButton } from '@immich/ui';
+  import { mdiCogOutline, mdiMagnify, mdiMenu, mdiWrenchOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { page } from '$app/state';
   import ThemeButton from '../ThemeButton.svelte';
-  import UserAvatar from '../UserAvatar.svelte';
-  import AccountInfoPanel from './AccountInfoPanel.svelte';
 
   type Props = {
-    onUploadClick?: () => void;
     // TODO: remove once this is only used in <AppShellHeader>
     noBorder?: boolean;
     /**
@@ -40,14 +33,9 @@
     railAware?: boolean;
   };
 
-  let { onUploadClick, noBorder = false, railAware = false }: Props = $props();
+  let { noBorder = false, railAware = false }: Props = $props();
 
-  let shouldShowAccountInfoPanel = $state(false);
-  let shouldShowNotificationPanel = $state(false);
   let innerWidth: number = $state(0);
-  const query = createQuery(getNotificationsQuery);
-  const unreadCount = $derived(query.data?.length ?? 0);
-  const hasUnreadNotifications = $derived(unreadCount > 0);
 
   const { Cast } = $derived(getGlobalActions($t));
 
@@ -130,18 +118,21 @@
           data-hidden={menuButtonHidden ? '' : undefined}
         />
       </div>
-      <a data-sveltekit-preload-data="hover" href={Route.photos()}>
-        <span data-testid="navbar-logo" data-variant={logoVariant}>
+      <a data-sveltekit-preload-data="hover" href={Route.photos()} class="rounded-full">
+        <span data-testid="navbar-logo" data-variant={logoVariant} class="flex items-center gap-2">
           <!-- One step down the Logo scale (3rem -> 2.5rem). At `medium` the mark matched the
                search field's own 48px, which read as oversized for the corner it sits in now that
                the bar is thin. Upstream's `max-md:h-12` went with it rather than pinning small
                screens at the old size: it was a no-op while the base was 3rem, and reviving it
                would leave the mark biggest exactly where the bar is tightest. -->
-          <Logo variant={logoVariant} size="small" />
+          <Logo size="small" />
+          {#if logoVariant === 'inline'}
+            <span data-testid="navbar-wordmark" class="text-2xl font-bold text-dark">Frames</span>
+          {/if}
         </span>
       </a>
     </div>
-    <div class="flex justify-between gap-4 pe-6 lg:gap-8">
+    <div class="flex justify-between gap-4 pe-4 lg:gap-8">
       <!--
         The full-width trigger is spent from `xl` up, and the magnifier below it. `xl` is 1279px,
         the same width `sidebar-media.svelte.ts` switches `auto` mode from the expanded sidebar to
@@ -157,7 +148,7 @@
         admin shells at any given width, which a layout-derived condition would not: admin passes
         no `railAware` and would resolve it against 850px instead.
       -->
-      <div data-testid="navbar-search-trigger" class="hidden w-full max-w-5xl flex-1 tall:ps-0 xl:block">
+      <div data-testid="navbar-search-trigger" class="mx-auto hidden w-full max-w-180 flex-1 tall:ps-0 xl:block">
         <GlobalSearchInputTrigger />
       </div>
 
@@ -177,85 +168,32 @@
           aria-label={$t('go_to_search')}
         />
 
-        {#if !page.url.pathname.includes('/admin') && onUploadClick}
-          <Button
-            leadingIcon={mdiTrayArrowUp}
-            onclick={onUploadClick}
-            class="hidden lg:flex"
-            variant="ghost"
-            size="medium"
-            color="secondary"
-            >{$t('upload')}
-          </Button>
+        <ThemeButton />
+
+        <ActionButton action={Cast} />
+
+        <IconButton
+          href={Route.userSettings()}
+          color="secondary"
+          shape="round"
+          variant="ghost"
+          size="medium"
+          icon={mdiCogOutline}
+          aria-label={$t('settings')}
+        />
+
+        {#if authManager.user.isAdmin}
           <IconButton
+            href={Route.systemSettings()}
             color="secondary"
             shape="round"
             variant="ghost"
             size="medium"
-            onclick={onUploadClick}
-            title={$t('upload')}
-            aria-label={$t('upload')}
-            icon={mdiTrayArrowUp}
-            class="lg:hidden"
+            icon={mdiWrenchOutline}
+            aria-label={$t('administration')}
+            aria-current={page.url.pathname.startsWith('/admin') ? 'page' : undefined}
           />
         {/if}
-
-        <ThemeButton />
-
-        <div
-          use:clickOutside={{
-            onOutclick: () => (shouldShowNotificationPanel = false),
-            onEscape: () => (shouldShowNotificationPanel = false),
-          }}
-        >
-          <div class="relative">
-            <IconButton
-              shape="round"
-              color={hasUnreadNotifications ? 'primary' : 'secondary'}
-              variant="ghost"
-              size="medium"
-              icon={hasUnreadNotifications ? mdiBellBadge : mdiBellOutline}
-              onclick={() => (shouldShowNotificationPanel = !shouldShowNotificationPanel)}
-              aria-label={$t('notifications')}
-            />
-
-            {#if hasUnreadNotifications}
-              <div
-                class="pointer-events-none absolute top-0 right-1 flex size-5 items-center justify-center rounded-full border bg-primary text-[10px] font-bold text-light"
-              >
-                {unreadCount}
-              </div>
-            {/if}
-          </div>
-
-          {#if shouldShowNotificationPanel}
-            <NotificationPanel />
-          {/if}
-        </div>
-
-        <ActionButton action={Cast} />
-
-        <div
-          use:clickOutside={{
-            onOutclick: () => (shouldShowAccountInfoPanel = false),
-            onEscape: () => (shouldShowAccountInfoPanel = false),
-          }}
-        >
-          <button
-            type="button"
-            class="flex ps-2"
-            onclick={() => (shouldShowAccountInfoPanel = !shouldShowAccountInfoPanel)}
-            title="{authManager.user.name} ({authManager.user.email})"
-          >
-            {#key authManager.user}
-              <UserAvatar user={authManager.user} size="md" noTitle interactive />
-            {/key}
-          </button>
-
-          {#if shouldShowAccountInfoPanel}
-            <AccountInfoPanel onClose={() => (shouldShowAccountInfoPanel = false)} />
-          {/if}
-        </div>
       </section>
     </div>
   </div>

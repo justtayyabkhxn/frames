@@ -42,7 +42,7 @@ export const load = (async ({ fetch, url }) => {
   return {
     error,
     meta: {
-      title: 'Immich',
+      title: 'Photos',
     },
   };
 }) satisfies LayoutLoad;

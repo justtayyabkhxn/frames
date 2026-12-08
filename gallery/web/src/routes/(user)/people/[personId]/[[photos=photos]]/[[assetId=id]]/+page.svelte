@@ -53,12 +53,13 @@
     ActionButton,
     CommandPaletteDefaultProvider,
     ContextMenuButton,
+    Icon,
     LoadingSpinner,
     modalManager,
     toastManager,
     type ActionItem,
   } from '@immich/ui';
-  import { mdiAccountMultipleCheckOutline, mdiArrowLeft, mdiDotsVertical } from '@mdi/js';
+  import { mdiAccountMultipleCheckOutline, mdiArrowLeft, mdiDotsVertical, mdiPencilOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { DateTime } from 'luxon';
   import { onMount } from 'svelte';
@@ -425,7 +426,7 @@
             use:listNavigation={suggestionContainer}
           >
             <div class="flex flex-wrap items-center gap-4" data-testid="person-timeline-header">
-              <section class="flex w-fit place-items-center border-black" data-testid="person-timeline-identity">
+              <section class="flex w-fit place-items-center" data-testid="person-timeline-identity">
                 {#if isEditingName}
                   <EditNameInput
                     {person}
@@ -439,11 +440,11 @@
                   <div class="relative">
                     <button
                       type="button"
-                      class="flex items-center justify-center"
+                      class="group flex items-center justify-center gap-4 rounded-2xl text-start sm:gap-6"
                       title={canEditSpacePerson ? $t('edit_name') : undefined}
                       onclick={() => (isEditingName = canEditSpacePerson)}
                     >
-                      <div class="@container relative size-13.5">
+                      <div class="@container relative size-24 shrink-0 sm:size-40">
                         <ImageThumbnail
                           circle
                           shadow
@@ -454,18 +455,30 @@
                         />
                         <PersonIndicator {person} />
                       </div>
-                      <div class="flex flex-col justify-center px-4 text-start text-primary">
-                        <p class="w-40 truncate font-medium">{person.name || $t('add_a_name')}</p>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">
+                      <div class="flex min-w-0 flex-col justify-center gap-1">
+                        <p class="flex items-center gap-2 text-3xl font-semibold text-dark">
+                          <span class="max-w-[50vw] truncate sm:max-w-md {person.name ? '' : 'text-muted'}"
+                            >{person.name || $t('add_a_name')}</span
+                          >
+                          {#if canEditSpacePerson}
+                            <Icon
+                              icon={mdiPencilOutline}
+                              size="20"
+                              class="shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                              aria-hidden={true}
+                            />
+                          {/if}
+                        </p>
+                        <p class="text-[13px] text-muted tabular-nums">
                           {$t('assets_count', { values: { count: numberOfAssets } })}
                         </p>
                         {#if featureFlagsManager.value.peopleStatistics}
-                          <p class="text-sm text-gray-500 dark:text-gray-400">
+                          <p class="text-[13px] text-muted tabular-nums">
                             {$t('faces_count', { values: { count: data.statistics.faces } })}
                           </p>
                         {/if}
                         {#if person.birthDate}
-                          <p class="text-sm text-gray-500 dark:text-gray-400">
+                          <p class="text-[13px] text-muted tabular-nums">
                             {$t('person_birthdate', {
                               values: {
                                 date: DateTime.fromISO(person.birthDate).toLocaleString(
@@ -489,9 +502,7 @@
             {#if isEditingName}
               <div class="absolute z-1 w-64 sm:w-96">
                 {#if isSearchingPeople}
-                  <div
-                    class="flex h-14 place-items-center rounded-b-lg border border-gray-400 bg-gray-200 p-2 dark:border-immich-dark-gray dark:bg-gray-700"
-                  >
+                  <div class="flex h-14 place-items-center rounded-b-xl bg-light p-2 shadow-md dark:bg-subtle">
                     <div class="flex w-full place-items-center">
                       <LoadingSpinner />
                     </div>
@@ -501,9 +512,9 @@
                     {#each suggestedPeople as person, index (person.id)}
                       <button
                         type="button"
-                        class="flex h-14 w-full place-items-center border border-gray-200 bg-gray-100 p-2 hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray dark:bg-gray-700 hover:dark:bg-[#232932] focus:dark:bg-[#232932] {index ===
+                        class="flex h-14 w-full place-items-center bg-light p-2 shadow-md hover:bg-subtle focus:bg-subtle dark:bg-subtle dark:hover:bg-gray-800 dark:focus:bg-gray-800 {index ===
                         suggestedPeople.length - 1
-                          ? 'rounded-b-lg border-b'
+                          ? 'rounded-b-xl'
                           : ''}"
                         onclick={() => handleSuggestPeople(person)}
                       >
@@ -515,7 +526,7 @@
                           widthStyle="2rem"
                           heightStyle="2rem"
                         />
-                        <p class="ms-4 text-gray-700 dark:text-gray-100">{person.name}</p>
+                        <p class="ms-4 text-[15px] text-dark">{person.name}</p>
                       </button>
                     {/each}
                   </div>

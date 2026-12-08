@@ -51,7 +51,7 @@
   };
 
   const stateClasses: Record<CellState, string> = {
-    none: 'bg-gray-200 dark:bg-gray-700',
+    none: 'bg-(--gallery-surface-container-high)',
     l1: 'bg-primary/35',
     l2: 'bg-primary/55',
     l3: 'bg-primary/75',
@@ -207,9 +207,9 @@
   {/if}
 </div>
 
-<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500 dark:text-gray-400">
+<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
   <span class="flex items-center gap-1.5">
-    <i class="inline-block size-3 rounded-sm bg-gray-200 dark:bg-gray-700"></i>{$t('cleanup_legend_no_photos')}
+    <i class="inline-block size-3 rounded-sm bg-(--gallery-surface-container-high)"></i>{$t('cleanup_legend_no_photos')}
   </span>
   <span class="flex items-center gap-1.5">
     <span class="flex gap-0.5">
@@ -225,7 +225,7 @@
   </span>
   <span class="flex items-center gap-1.5">
     <i
-      class="inline-block size-3 rounded-sm bg-gray-200 outline-2 outline-offset-1 outline-dark dark:bg-gray-700 dark:outline-light"
+      class="inline-block size-3 rounded-sm bg-(--gallery-surface-container-high) outline-2 outline-offset-1 outline-dark dark:outline-light"
     ></i>{$t('cleanup_legend_today')}
   </span>
 </div>

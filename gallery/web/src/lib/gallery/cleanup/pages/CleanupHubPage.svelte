@@ -274,12 +274,12 @@
       <div class="ms-auto">
         {#if couldStillFree === undefined}
           <span
-            class="inline-block h-7 w-40 animate-pulse rounded-full bg-gray-200 dark:bg-gray-700"
+            class="inline-block h-7 w-40 animate-pulse rounded-full bg-(--gallery-surface-container-high)"
             data-testid="cleanup-could-still-free-pending"
           ></span>
         {:else}
           <span
-            class="inline-flex items-center rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-success tabular-nums"
+            class="inline-flex items-center rounded-full border border-(--gallery-success)/30 bg-(--gallery-success)/10 px-3 py-1 text-xs font-medium whitespace-nowrap text-(--gallery-success) tabular-nums"
             data-testid="cleanup-could-still-free"
           >
             {$t('cleanup_could_still_free', {
@@ -316,7 +316,7 @@
           onOpen={(monthDay) => void goto(CleanupRoute.rewind({ monthDay }))}
         />
       {:else}
-        <div class="h-40 w-full animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700"></div>
+        <div class="h-40 w-full animate-pulse rounded-lg bg-(--gallery-surface-container-high)"></div>
       {/if}
     </Card>
   </div>

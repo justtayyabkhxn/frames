@@ -58,7 +58,7 @@
 </script>
 
 <div
-  class="relative {ratio ? '' : aspect} overflow-hidden {radius} bg-gray-200 dark:bg-gray-700 {className}"
+  class="relative {ratio ? '' : aspect} overflow-hidden {radius} bg-(--gallery-surface-container-high) {className}"
   data-testid="cleanup-tile"
   style:aspect-ratio={ratio}
 >

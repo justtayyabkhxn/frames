@@ -433,7 +433,7 @@
     <!-- Back link -->
     <a
       href={Route.faceCleanupPeople()}
-      class="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+      class="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-dark"
       data-testid="manual-review-back"
     >
       <Icon icon={mdiArrowLeft} size="16" />
@@ -446,17 +446,17 @@
         <img
           src={personThumbUrl(personId, metadata.thumbnailFaceId)}
           alt=""
-          class="size-14 flex-none rounded-2xl bg-gray-100 object-cover dark:bg-gray-700"
+          class="size-14 flex-none rounded-2xl bg-subtle object-cover"
         />
       {:else}
-        <div class="size-14 flex-none rounded-2xl bg-gray-100 dark:bg-gray-700"></div>
+        <div class="size-14 flex-none rounded-2xl bg-subtle"></div>
       {/if}
       <div>
         <h1 class="text-2xl font-semibold tracking-tight" data-testid="manual-review-heading">
           {personName}
         </h1>
         {#if metadata}
-          <div class="mt-1 flex items-center gap-2 text-sm text-gray-500">
+          <div class="mt-1 flex items-center gap-2 text-sm text-muted">
             <span class="tabular-nums" data-testid="manual-review-showing">
               {vm.loadedCount.toLocaleString()} / {vm.total.toLocaleString()}
             </span>
@@ -474,13 +474,13 @@
 
     {#if loading}
       <!-- Loading -->
-      <div class="flex items-center justify-center py-20 text-gray-400">
+      <div class="flex items-center justify-center py-20 text-muted">
         <span>{$t('loading')}</span>
       </div>
     {:else if loadError}
       <!-- Initial load failed (D17): distinct from "zero faces", a genuine, graceful empty state below. -->
       <div
-        class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+        class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
         data-testid="manual-review-load-error"
       >
         <span class="flex-1">{$t('admin.face_cleanup_review_load_error')}</span>
@@ -496,22 +496,22 @@
     {:else if vm.total === 0}
       <!-- Zero-face person: distinct from the load-error state above (D17). -->
       <div
-        class="rounded-2xl border border-dashed border-gray-200 py-20 text-center dark:border-gray-700"
+        class="rounded-2xl border border-dashed border-(--immich-ui-default-border) py-20 text-center"
         data-testid="manual-review-empty"
       >
-        <div class="text-lg font-medium text-gray-500">{$t('admin.face_cleanup_manual_review_empty')}</div>
-        <p class="mt-2 text-sm text-gray-400">{$t('admin.face_cleanup_manual_review_empty_sub')}</p>
+        <div class="text-lg font-medium text-muted">{$t('admin.face_cleanup_manual_review_empty')}</div>
+        <p class="mt-2 text-sm text-muted">{$t('admin.face_cleanup_manual_review_empty_sub')}</p>
       </div>
     {:else}
       <!-- Apply error banner: a failed apply (most importantly a 409 — a scan started mid-review) surfaces
            here WITHOUT touching the model, so staged work always survives it (design §7). -->
       {#if applyError}
         <div
-          class="mb-4 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/30 dark:bg-red-900/10 dark:text-red-400"
+          class="mb-4 flex items-center gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger"
           data-testid="manual-review-apply-error"
         >
           <span class="flex-1">{applyError}</span>
-          <button type="button" onclick={() => (applyError = null)} class="flex-none text-red-400 hover:text-red-600">
+          <button type="button" onclick={() => (applyError = null)} class="flex-none text-danger hover:text-danger">
             <Icon icon={mdiClose} size="16" />
           </button>
         </div>
@@ -519,15 +519,15 @@
 
       <!-- Face grid -->
       <div
-        class="mb-6 overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-700"
+        class="mb-6 overflow-hidden rounded-2xl border border-(--immich-ui-default-border)"
         data-testid="manual-review-grid"
       >
-        <div class="flex flex-wrap items-center gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
+        <div class="flex flex-wrap items-center gap-3 border-b border-(--immich-ui-default-border) px-4 py-3">
           <div>
             <h3 class="text-sm font-semibold">
               {$t('admin.face_cleanup_review_grid_title', { values: { name: personName } })}
             </h3>
-            <p class="text-xs text-gray-400">{$t('admin.face_cleanup_review_grid_hint')}</p>
+            <p class="text-xs text-muted">{$t('admin.face_cleanup_review_grid_hint')}</p>
           </div>
           <div class="flex-1"></div>
           <!-- Selection can only ever mean the faces actually loaded — a cluster can hold thousands, and an
@@ -546,12 +546,12 @@
           <button
             type="button"
             onclick={() => vm.clearSelection()}
-            class="text-sm font-semibold text-gray-400 hover:underline"
+            class="text-sm font-semibold text-muted hover:underline"
             data-testid="manual-review-clear-selection"
           >
             {$t('admin.face_cleanup_review_bulk_clear')}
           </button>
-          <span class="h-4 w-px bg-gray-200 dark:bg-gray-700"></span>
+          <span class="h-4 w-px bg-(--gallery-surface-container-high)"></span>
           <!-- Move entire cluster… (slice 10): NOT a selection action — available regardless of
                vm.selectedCount, since it is the tool for the faces selection can never reach. -->
           <Button
@@ -571,7 +571,7 @@
             onclick={handleOpenHelp}
             aria-label={$t('admin.face_cleanup_review_help_open')}
             title={$t('admin.face_cleanup_review_help_open')}
-            class="flex-none rounded-full p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
+            class="flex-none rounded-full p-1.5 text-muted transition-colors hover:bg-subtle hover:text-dark"
             data-testid="manual-review-help-open"
           >
             <Icon icon={mdiInformationOutline} size="16" />
@@ -579,7 +579,7 @@
         </div>
 
         <div
-          class="grid grid-cols-4 gap-2.5 bg-gray-50 p-4 sm:grid-cols-6 lg:grid-cols-8 dark:bg-gray-800/50"
+          class="grid grid-cols-4 gap-2.5 bg-light p-4 sm:grid-cols-6 lg:grid-cols-8"
           data-testid="manual-review-face-grid"
         >
           {#each vm.faces as face, tileIndex (face.assetFaceId)}
@@ -645,7 +645,7 @@
           loading={loadingMore}
           onLoadMore={handleLoadMore}
           itemCount={vm.loadedCount}
-          class="flex h-12 w-full items-center justify-center border-t border-gray-200 dark:border-gray-700"
+          class="flex h-12 w-full items-center justify-center border-t border-(--immich-ui-default-border)"
         />
       </div>
     {/if}
@@ -676,14 +676,14 @@
               {const count = $derived(vm.tally[state])}
               <span
                 class={[
-                  'inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-bold dark:border-gray-700 dark:bg-gray-800',
+                  'inline-flex items-center gap-1.5 rounded-full border border-(--immich-ui-default-border) bg-subtle px-3 py-1 text-xs font-bold',
                   count === 0 ? 'opacity-40' : '',
                 ].join(' ')}
                 data-testid={`manual-review-tally-${state}`}
               >
                 <Icon icon={MANUAL_STATE_ICON[state]} size="13" color={MANUAL_STATE_COLOR[state]} />
                 <span>{count}</span>
-                <span class="font-normal text-gray-500 dark:text-gray-400"
+                <span class="font-normal text-muted"
                   >{$t(`admin.face_cleanup_review_tally_${TALLY_KEY_SUFFIX[state]}`)}</span
                 >
               </span>

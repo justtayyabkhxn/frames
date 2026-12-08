@@ -115,7 +115,7 @@
       <!-- PRODUCT KEY INFO CARD -->
       {#if isServerProduct}
         <div
-          class="flex place-content-center gap-4 rounded-xl border border-immich-dark-primary/20 bg-gray-50 p-6 pe-12 dark:bg-immich-dark-primary/15"
+          class="flex place-content-center gap-4 rounded-xl border border-immich-dark-primary/20 bg-light p-6 pe-12 dark:bg-immich-dark-primary/15"
         >
           <Icon icon={mdiKey} size="56" class="text-primary" />
 
@@ -147,7 +147,7 @@
         {/if}
       {:else}
         <div
-          class="flex place-content-center gap-4 rounded-xl border border-immich-dark-primary/20 bg-gray-50 p-6 pe-12 dark:bg-immich-dark-primary/15"
+          class="flex place-content-center gap-4 rounded-xl border border-immich-dark-primary/20 bg-light p-6 pe-12 dark:bg-immich-dark-primary/15"
         >
           <Icon icon={mdiKey} size="56" class="text-primary" />
 

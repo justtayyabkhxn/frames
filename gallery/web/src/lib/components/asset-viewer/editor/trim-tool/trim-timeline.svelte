@@ -169,16 +169,16 @@
 
   <!-- Trim region (kept) -->
   <div
-    class="absolute top-0 z-1 h-full border-y-2 border-immich-primary/60"
+    class="absolute top-0 z-1 h-full border-y-2 border-primary/60"
     style:left={startPctStyle}
     style:right={endPctStyle}
   >
     <!-- Time labels above trim region -->
     <div class="pointer-events-none absolute -top-5.5 z-6 flex w-full justify-between">
-      <span class="rounded-sm bg-gray-900/80 px-1 text-[0.65rem] font-medium text-immich-primary tabular-nums">
+      <span class="rounded-sm bg-gray-900/80 px-1 text-[0.65rem] font-medium text-primary tabular-nums">
         {formatTime(trimManager.startTime)}
       </span>
-      <span class="rounded-sm bg-gray-900/80 px-1 text-[0.65rem] font-medium text-immich-primary tabular-nums">
+      <span class="rounded-sm bg-gray-900/80 px-1 text-[0.65rem] font-medium text-primary tabular-nums">
         {formatTime(trimManager.endTime)}
       </span>
     </div>
@@ -186,7 +186,7 @@
 
   <!-- In handle -->
   <div
-    class="absolute -top-0.5 z-4 flex w-3.5 cursor-col-resize items-center justify-center rounded-l bg-immich-primary/85 transition-colors hover:bg-immich-primary"
+    class="absolute -top-0.5 z-4 flex w-3.5 cursor-col-resize items-center justify-center rounded-l bg-primary/85 transition-colors hover:bg-primary"
     style:left={handleInStyle}
     style:height="calc(100% + 4px)"
     role="slider"
@@ -207,7 +207,7 @@
 
   <!-- Out handle -->
   <div
-    class="absolute -top-0.5 z-4 flex w-3.5 cursor-col-resize items-center justify-center rounded-r bg-immich-primary/85 transition-colors hover:bg-immich-primary"
+    class="absolute -top-0.5 z-4 flex w-3.5 cursor-col-resize items-center justify-center rounded-r bg-primary/85 transition-colors hover:bg-primary"
     style:left={handleOutStyle}
     style:height="calc(100% + 4px)"
     role="slider"
@@ -239,7 +239,7 @@
 </div>
 
 <!-- Full duration tick labels -->
-<div class="mt-2 flex justify-between px-0.5 text-[0.7rem] text-gray-500 tabular-nums">
+<div class="mt-2 flex justify-between px-0.5 text-xs text-muted tabular-nums">
   {#each timeLabels as label, i (i)}
     <span>{label}</span>
   {/each}

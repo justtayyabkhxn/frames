@@ -60,14 +60,14 @@
   {#if memoryManager.memories.length > 0}
     <div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {#if hasUpcoming}
-        <div class="col-span-full outline-none">{$t('memories_upcoming')}</div>
+        <div class="col-span-full pt-2 text-lg font-semibold text-dark outline-none">{$t('memories_upcoming')}</div>
       {/if}
       {#each memoryManager.memories as memory, index (memory.id)}
         {#if hasUpcoming && index === upcomingCount}
-          <div class="col-span-full outline-none">{$t('memories_current')}</div>
+          <div class="col-span-full pt-6 text-lg font-semibold text-dark outline-none">{$t('memories_current')}</div>
         {/if}
         <MemoryCard
-          class="size-full"
+          class="aspect-4/3 size-full"
           item={{
             id: memory.id,
             title: $memoryLaneTitle(memory),

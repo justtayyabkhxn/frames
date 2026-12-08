@@ -292,20 +292,16 @@
 
 {#if searchTermKeys.length > 0}
   <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 sm:px-8 lg:px-12">
-    <div class="flex w-full flex-wrap place-content-center place-items-center gap-2.5 sm:gap-3">
+    <div class="flex w-full flex-wrap place-content-center place-items-center gap-2">
       {#each searchTermKeys as searchKey (searchKey)}
         {const value = $derived(terms[searchKey])}
-        <div
-          class="inline-flex max-w-full items-center rounded-full bg-primary/10 py-1 ps-1 pe-1 text-xs text-primary ring-1 ring-primary/15 transition-shadow hover:ring-primary/25 dark:bg-immich-dark-primary/15 dark:text-immich-dark-primary dark:ring-immich-dark-primary/20 dark:hover:ring-immich-dark-primary/30"
-        >
-          <span
-            class="shrink-0 rounded-full bg-primary px-3 py-1.5 font-medium text-light dark:bg-immich-dark-primary dark:text-immich-dark-gray"
-          >
+        <div class="inline-flex h-10 max-w-full items-center rounded-full bg-subtle p-1 text-sm">
+          <span class="shrink-0 rounded-full bg-primary-100 px-3 py-1.5 font-medium text-primary-950">
             {getHumanReadableSearchKey(searchKey as keyof SearchTerms)}
           </span>
 
           {#if value !== true}
-            <span class="max-w-[min(36rem,55vw)] min-w-0 truncate px-3 py-1.5 text-immich-fg dark:text-immich-dark-fg">
+            <span class="max-w-[min(36rem,55vw)] min-w-0 truncate px-3 py-1.5 text-dark">
               {#if (searchKey === 'takenAfter' || searchKey === 'takenBefore') && typeof value === 'string'}
                 {getHumanReadableDate(value)}
               {:else if searchKey === 'personIds' && Array.isArray(value)}
@@ -328,12 +324,12 @@
 
           <button
             type="button"
-            class="ms-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-primary outline-offset-2 outline-immich-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 dark:text-immich-dark-primary dark:outline-immich-dark-primary dark:hover:bg-immich-dark-primary/20"
+            class="ms-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors duration-100 hover:bg-gray-300 hover:text-dark dark:hover:bg-gray-800"
             aria-label={$t('remove_filter')}
             title={$t('remove_filter')}
             onclick={() => removeFilter(searchKey)}
           >
-            <Icon icon={mdiClose} size="14" />
+            <Icon icon={mdiClose} size="16" />
           </button>
         </div>
       {/each}
@@ -360,11 +356,11 @@
         enableGrouping
       />
     {:else if !isLoading}
-      <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
-        <div class="flex flex-col content-center items-center text-center">
-          <Icon icon={mdiImageOffOutline} size="3.5em" />
-          <p class="mt-5 text-3xl font-medium">{$t('no_results')}</p>
-          <p class="text-base font-normal">{$t('no_results_description')}</p>
+      <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center">
+        <div class="flex max-w-90 flex-col content-center items-center text-center">
+          <Icon icon={mdiImageOffOutline} size="3em" class="text-muted" />
+          <p class="mt-4 text-2xl font-semibold text-dark">{$t('no_results')}</p>
+          <p class="mt-2 text-[15px] text-muted">{$t('no_results_description')}</p>
         </div>
       </div>
     {/if}

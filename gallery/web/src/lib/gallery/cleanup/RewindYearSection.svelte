@@ -95,7 +95,7 @@
           bind:this={reviewedBadge}
           data-testid="cleanup-year-reviewed"
           data-motion-reveal
-          class="inline-flex items-center rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium text-success"
+          class="inline-flex items-center rounded-full border border-(--gallery-success)/30 bg-(--gallery-success)/10 px-3 py-1 text-xs font-medium text-(--gallery-success)"
         >
           {$t('cleanup_year_reviewed')}
         </span>
@@ -147,7 +147,7 @@
                 <Icon icon={mdiHeart} size="13" />
               </span>
             {:else if tileMark === 'kept'}
-              <span class="grid size-5.5 place-items-center rounded-full bg-white/85 text-success shadow-sm">
+              <span class="grid size-5.5 place-items-center rounded-full bg-white/85 text-green-700 shadow-sm">
                 <Icon icon={mdiCheck} size="14" />
               </span>
             {/if}

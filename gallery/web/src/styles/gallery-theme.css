@@ -1,113 +1,152 @@
 /* web/src/styles/gallery-theme.css
- * Gallery fork-owned theme layer. Imported by web/src/app.css AFTER the
- * @immich/ui theme so these overrides win the cascade. See
- * specs/2026-06-22-web-tonal-reskin-design.md.
- * Token VALUE overrides are unlayered (beat @immich/ui's @layer base);
- * Tailwind palette/radius/font/shadow live in @theme.
- * Legacy --immich-* AND --immich-dark-* are mode-agnostic → defined here in
- * the :root,.light block (matching upstream app.css), NOT in .dark.
+ * Frames theme ("Mat board"): warm paper chrome, photos as the only saturated thing, one
+ * indigo-violet accent for state. See docs/superpowers/specs/2026-12-08-frames-redesign.md.
+ * Imported by app.css AFTER the @immich/ui theme so these overrides win the cascade.
+ * Token VALUE overrides are unlayered (beat @immich/ui's @layer base); Tailwind
+ * palette/radius/font/shadow live in @theme. theme-tokens.ts parses the first
+ * `:root, .light` block and the `.dark` block, so keep those selectors.
+ * Legacy --immich-* AND --immich-dark-* are mode-agnostic → defined in the light block.
  */
 
-@import '@fontsource-variable/dm-sans';
-@import '@fontsource-variable/bricolage-grotesque';
 @import '../lib/gallery/motion/motion.css';
 
 :root,
 .light {
   --gallery-theme: light;
-  --immich-ui-primary-50: #eaf1fc;
-  --immich-ui-primary-100: #d3e3fd; /* primary container */
-  --immich-ui-primary-200: #abc8fb;
-  --immich-ui-primary-300: #7eabf7;
-  --immich-ui-primary-400: #4285f4;
-  --immich-ui-primary-500: #0b57d0; /* primary accent — button fill */
-  --immich-ui-primary-600: #0a4dba; /* solid accent: focus, links */
-  --immich-ui-primary-700: #0842a0;
-  --immich-ui-primary-800: #073688;
-  --immich-ui-primary-900: #052a6b;
-  --immich-ui-primary-950: #001d35; /* on-primary-container */
-  --immich-primary: 11 87 208; /* #0b57d0 — blue accent (legacy rgb) */
-  --immich-dark-primary: 168 199 250; /* #a8c7fa — blue accent (dark), mode-agnostic */
-  --immich-ui-light: #ffffff; /* surface/panel — white content area */
-  --immich-ui-dark: #1f1f1f; /* fg text — near-black */
-  --immich-ui-muted: #5f6368; /* secondary text */
-  --immich-ui-gray: #dde3ea; /* subtle surface — distinct from chrome so hovers show */
-  --immich-ui-default-border: #dde3ea;
-  --immich-bg: 240 244 249; /* #f0f4f9 — cool off-white page */
-  --immich-fg: 31 31 31; /* #1f1f1f */
-  --immich-dark-bg: 19 19 20; /* #131314 — content/page (darker than chrome) */
-  --immich-dark-fg: 227 227 227; /* #e3e3e3 */
-  --immich-dark-gray: 40 41 42; /* #28292a */
+  --immich-ui-primary-50: #f1f0ff;
+  --immich-ui-primary-100: #e4e1ff; /* primary-container */
+  --immich-ui-primary-200: #c9c4ff;
+  --immich-ui-primary-300: #a8a2f7;
+  --immich-ui-primary-400: #7f78e6;
+  --immich-ui-primary-500: #4a44c6; /* primary: button fill */
+  --immich-ui-primary-600: #3f39b4; /* focus ring, links */
+  --immich-ui-primary-700: #342ea0;
+  --immich-ui-primary-800: #29248a;
+  --immich-ui-primary-900: #1f1a72;
+  --immich-ui-primary-950: #1a1466; /* on-primary-container */
+  --immich-ui-danger-500: #b3261e;
+  --immich-ui-light: #fdfcfa; /* surface: content panel, dialogs */
+  --immich-ui-dark: #1c1b19; /* on-surface */
+  --immich-ui-muted: #57534d; /* on-surface-variant */
+  --immich-ui-gray: #eae7e2; /* surface-container: hover, inputs, cards */
+  --immich-ui-default-border: #d9d4cd; /* outline-variant */
+  --gallery-chrome: #f3f1ed;
+  --gallery-outline: #8a847c;
+  --gallery-surface-container-high: #d9d4cd;
+  --gallery-success: #1e6b3a;
+  --gallery-warning: #8a5300;
+  --gallery-float-1: 0 2px 6px rgb(28 27 25 / 0.12), 0 1px 2px rgb(28 27 25 / 0.08);
+  --gallery-float-2: 0 12px 32px rgb(28 27 25 / 0.18);
+  --immich-primary: 74 68 198;
+  --immich-dark-primary: 195 192 255;
+  --immich-bg: 243 241 237;
+  --immich-fg: 28 27 25;
+  --immich-dark-bg: 18 17 16;
+  --immich-dark-fg: 236 233 228;
+  --immich-dark-gray: 42 40 37;
 }
 
 .dark {
-  /* only --immich-ui-* ramps differ per mode */
   --gallery-theme: dark;
-  --immich-ui-primary-950: #eef4fe;
-  --immich-ui-primary-900: #dce8fd;
-  --immich-ui-primary-800: #c9dcfc;
-  --immich-ui-primary-700: #bcd3fb;
-  --immich-ui-primary-600: #b0ccfb;
-  --immich-ui-primary-500: #a8c7fa; /* blue accent on dark */
-  --immich-ui-primary-400: #5b9af6;
-  --immich-ui-primary-300: #2e7df0;
-  --immich-ui-primary-200: #0b57d0;
-  --immich-ui-primary-100: #08409a;
-  --immich-ui-primary-50: #001d35;
-  --immich-ui-light: #131314; /* surface/content (dark) — darker than the chrome */
-  --immich-ui-dark: #e3e3e3; /* fg text (dark) */
-  --immich-ui-muted: #9aa0a6; /* secondary text (dark) */
-  --immich-ui-gray: #2a2b2e; /* subtle surface (dark) — lighter than chrome so hovers show */
-  --immich-ui-default-border: #3c3f43; /* dark divider */
+  --immich-ui-primary-950: #f7f6ff;
+  --immich-ui-primary-900: #eeedff;
+  --immich-ui-primary-800: #e4e1ff;
+  --immich-ui-primary-700: #dad8ff;
+  --immich-ui-primary-600: #cfccff;
+  --immich-ui-primary-500: #c3c0ff;
+  --immich-ui-primary-400: #9e98f5;
+  --immich-ui-primary-300: #7a73e3;
+  --immich-ui-primary-200: #5650d4;
+  --immich-ui-primary-100: #3a34b0;
+  --immich-ui-primary-50: #1a1466;
+  --immich-ui-danger-500: #f2b8b5;
+  --immich-ui-light: #121110;
+  --immich-ui-dark: #ece9e4;
+  --immich-ui-muted: #b4aea6;
+  --immich-ui-gray: #22201e;
+  --immich-ui-default-border: #3a3733;
+  --gallery-chrome: #1b1a18;
+  --gallery-outline: #8f8981;
+  --gallery-surface-container-high: #2a2825;
+  --gallery-success: #8fd6a3;
+  --gallery-warning: #f5c16c;
 }
 
 @theme {
-  /* neutral surface gray ramp (cool off-white in light, neutral dark) */
-  --color-gray-50: #f8fafd;
-  --color-gray-100: #f0f4f9;
-  --color-gray-200: #e9eef6;
-  --color-gray-300: #dde3ea;
-  --color-gray-400: #bdc1c6;
-  --color-gray-500: #9aa0a6;
-  --color-gray-600: #5f6368;
-  --color-gray-700: #3c3f43;
-  --color-gray-800: #2d2e31;
-  --color-gray-900: #1e1f20;
-  --color-gray-950: #131314;
+  /* warm gray ramp; neutral follows it so @immich/ui's light-* / dark-* ramps warm up too */
+  --color-gray-50: #faf9f7;
+  --color-gray-100: #f3f1ed;
+  --color-gray-200: #eae7e2;
+  --color-gray-300: #d9d4cd;
+  --color-gray-400: #b5afa7;
+  --color-gray-500: #8f8981;
+  --color-gray-600: #57534d;
+  --color-gray-700: #3a3733;
+  --color-gray-800: #2a2825;
+  --color-gray-900: #1b1a18;
+  --color-gray-950: #121110;
+  --color-neutral-50: #faf9f7;
+  --color-neutral-100: #f3f1ed;
+  --color-neutral-200: #eae7e2;
+  --color-neutral-300: #d9d4cd;
+  --color-neutral-400: #b5afa7;
+  --color-neutral-500: #8f8981;
+  --color-neutral-600: #57534d;
+  --color-neutral-700: #3a3733;
+  --color-neutral-800: #2a2825;
+  --color-neutral-900: #1b1a18;
+  --color-neutral-950: #121110;
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.375rem;
-  --radius-2xl: 1.75rem;
-  --radius-3xl: 2.25rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
 
-  --shadow-sm: 0 1px 2px rgb(26 31 41 / 0.07);
-  --shadow-md: 0 10px 30px rgb(40 55 95 / 0.1);
-  --shadow-lg: 0 18px 44px rgb(40 55 95 / 0.14);
+  --shadow-sm: 0 1px 2px rgb(28 27 25 / 0.06);
+  --shadow-md: 0 2px 6px rgb(28 27 25 / 0.12), 0 1px 2px rgb(28 27 25 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(28 27 25 / 0.18);
 
-  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Parkinsans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
   --font-mono: 'GoogleSansCode', ui-monospace, monospace;
+
+  /* type scale (px = Android sp): display, headline, title-lg, title */
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 2.75rem;
+  --text-4xl--letter-spacing: -0.02em;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-3xl--letter-spacing: -0.015em;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.75rem;
+  --text-2xl--letter-spacing: -0.01em;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
 }
 
-/* Light-mode readability: the neutral ramp made the mid grays too faint on white
- * for secondary text (filter labels use text-gray-500; counts / placeholders use
- * text-gray-400). Darken them in LIGHT mode only — dark mode pairs those utilities
- * with dark:text-gray-300/500 and needs the lighter values for text on dark
- * surfaces, so it's left untouched. */
+/* Light-mode readability: mid grays carry secondary text on light surfaces. Dark mode pairs those
+ * utilities with dark:text-gray-300/500 and keeps the ramp. */
 :root:not(.dark) {
-  --color-gray-400: #6e7378;
-  --color-gray-500: #5f6368;
+  --color-gray-400: #6f6a63;
+  --color-gray-500: #57534d;
 }
 
 @layer base {
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: var(--font-display);
-    letter-spacing: -0.02em;
+  :focus-visible {
+    outline: 2px solid var(--immich-ui-primary-600);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--immich-ui-primary-200);
+    color: var(--immich-ui-primary-950);
+  }
+
+  :root {
+    accent-color: var(--immich-ui-primary-500);
+    caret-color: var(--immich-ui-primary-600);
   }
 }
 
@@ -119,13 +158,6 @@
  * Couples to upstream ids #dashboard-navbar / #sidebar and the <main> content
  * column — if upstream restructures these, the styling degrades, not breaks.
  * Unlayered so it beats the sidebar's `bg-light` utility. */
-:root,
-.light {
-  --gallery-chrome: #e9edf3;
-}
-.dark {
-  --gallery-chrome: #1e1f20;
-}
 /* The pre-hydration boot screen (app.html's #stencil loader) hard-codes the
  * html background to black/white for FOUC prevention. Once this theme loads,
  * the chrome-tinted <body> paints only a band around the centered loader — the
@@ -152,12 +184,6 @@ body {
 #sidebar > div.absolute.overflow-y-auto {
   background-color: var(--gallery-chrome);
 }
-/* Google-Photos-style sidebar nav pills: fully-rounded on BOTH sides for the hover/active background,
- * instead of @immich/ui's rounded-e-full (right-only). Scoped to the NavbarItem links via their
- * rounded-e-full class so the bottom-info links (ServerStatus / PurchaseInfo) keep their own styling. */
-#sidebar a[class~='rounded-e-full'] {
-  border-radius: 9999px;
-}
 /* Reserve the scrollbar gutter so expanding Spaces/Albums (which overflows the sidebar and shows the
  * thin scrollbar) doesn't shrink the pill width and shift the side margins. A gutter only applies to
  * a scroll container, so it has to name whichever element scrolls: /tags and /folders opt out of the
@@ -180,9 +206,8 @@ body {
 #sidebar div.relative > button.absolute:hover {
   background-color: transparent;
 }
-#sidebar div.relative:has(> button.absolute:hover) > a {
+#sidebar div.relative:has(> button.absolute:hover) > a[data-active='false'] {
   background-color: var(--color-subtle);
-  color: var(--color-primary);
 }
 /* Drop the navbar's bottom divider — the chrome/content two-tone already
  * separates it (targets the navbar's inner grid row that carries `border-b`). */
@@ -223,31 +248,15 @@ main:has(> div.absolute.overflow-y-auto) {
 [data-sidebar-width='0'] main:has(> div.absolute.overflow-y-auto) {
   margin-inline-start: 8px;
 }
+/* A rail and the panel meet on one straight line. */
+[data-sidebar-width='rail'] main:has(> div.absolute.overflow-y-auto) {
+  border-start-start-radius: 0;
+}
 /* Inset ONLY the page header row (title + actions: Albums, Settings, …) so it
  * clears the panel's rounded corners. Keyed on the stable page-header-title-row
  * testid; the timeline/content keeps its tighter gutter untouched. */
 main > div:has([data-testid='page-header-title-row']) {
-  padding-inline: 1.25rem;
-}
-
-/* Search bar (navbar global-search trigger): a touch taller, a larger magnifier
- * with no icon-button background. Keyed on the stable cmdk-input-trigger testid;
- * the magnifier is the trigger's leading <span>. */
-[data-testid='cmdk-input-trigger'] {
-  height: 3rem;
-}
-[data-testid='cmdk-input-trigger'] > span {
-  background: transparent;
-  box-shadow: none;
-}
-[data-testid='cmdk-input-trigger'] > span svg {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-/* Darken the search placeholder in light mode (it was gray-500 ≈ too faint);
- * dark mode keeps its lighter placeholder. */
-:root:not(.dark) [data-testid='cmdk-input-trigger'] input::placeholder {
-  color: #5f6368;
+  padding-inline: 1.5rem;
 }
 
 /* Temporal filter (From/To inputs + year/month chips): the generous global
@@ -255,11 +264,11 @@ main > div:has([data-testid='page-header-title-row']) {
  * scale down with element size — tidy input + chip radii, scoped to the picker
  * so larger buttons/cards elsewhere keep their roundness. */
 [data-testid='temporal-picker'] input {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 [data-testid='temporal-picker'] [data-testid='year-grid'] > button,
 [data-testid='temporal-picker'] [data-testid='month-grid'] > button {
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 
 /* Filter panel scrollbar — keep it subtle: thin, transparent track, a faint
@@ -313,5 +322,44 @@ div:has(> [data-testid='admin-page-header']) {
 /* Inset the admin page title (Job Queues, Users, …) off the panel edge — same
  * treatment as the timeline header. */
 [data-testid='admin-page-header'] {
-  padding-inline: 1.25rem;
+  padding-inline: 1.5rem;
+}
+
+/* One focus colour everywhere, including @immich/ui controls whose utilities set their own
+ * outline colour; width, style and offset stay in the base layer so components can inset them. */
+:focus-visible {
+  outline-color: var(--immich-ui-primary-600);
+}
+
+/* Dialogs (@immich/ui Modal, a Card inside bits-ui's dialog content): float-2, separated by tone
+ * not rules, title-lg. Dark mode lifts the surface one step since the shadow barely shows. */
+[data-dialog-content] > div > div {
+  border-color: transparent;
+  box-shadow: var(--gallery-float-2);
+}
+.dark [data-dialog-content] > div > div {
+  background-color: var(--immich-ui-gray);
+}
+[data-dialog-content] > div > div > :is(:first-child, :last-child) {
+  border-color: transparent;
+}
+[data-dialog-content] > div > div > :first-child p {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.01em;
+}
+
+/* Toasts (class set in routes/+layout.svelte): neutral surface with float-1; the icon badge keeps
+ * the status colour, the text stays on-surface. */
+.frames-toasts > div {
+  border-color: transparent;
+  border-radius: 10px;
+  background-color: var(--immich-ui-light);
+  box-shadow: var(--gallery-float-1);
+}
+.dark .frames-toasts > div {
+  background-color: var(--immich-ui-gray);
+}
+.frames-toasts :is(.text-primary, .text-success, .text-info, .text-warning, .text-danger) {
+  color: var(--immich-ui-dark);
 }

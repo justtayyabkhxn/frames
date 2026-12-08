@@ -280,13 +280,13 @@
         alt={$t('face_suggestion_reference')}
         class="size-24 rounded-lg object-cover"
       />
-      <span class="text-xs text-gray-500 dark:text-gray-400">{$t('face_suggestion_reference')}</span>
+      <span class="text-xs text-muted">{$t('face_suggestion_reference')}</span>
     </div>
     <div class="flex flex-col items-center gap-1">
       <div class="size-24">
         <FaceCrop {face} label={$t('face_suggestion_candidate')} />
       </div>
-      <span class="text-xs text-gray-500 dark:text-gray-400">{$t('face_suggestion_candidate')}</span>
+      <span class="text-xs text-muted">{$t('face_suggestion_candidate')}</span>
     </div>
   </div>
 {/snippet}
@@ -301,7 +301,7 @@
   <ModalBody>
     <div class="min-h-96">
       {#if loading}
-        <div data-testid="suggestion-loading" class="h-96 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800"></div>
+        <div data-testid="suggestion-loading" class="h-96 animate-pulse rounded-lg bg-subtle"></div>
       {:else if current}
         <div
           class={beside ? 'grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-6' : 'flex flex-col gap-4'}
@@ -316,7 +316,7 @@
                   data-current={index + 1}
                   data-total={displayTotal}
                   aria-live="polite"
-                  class="text-center text-sm text-gray-500 dark:text-gray-400"
+                  class="text-center text-sm text-muted"
                 >
                   {$t('face_suggestion_progress', { values: { current: index + 1, total: displayTotal } })}
                 </p>
@@ -338,7 +338,7 @@
               {#if currentActed}
                 <p
                   data-testid="suggestion-reviewed-badge"
-                  class="text-center text-xs font-semibold text-green-600 dark:text-green-400"
+                  class="text-center text-xs font-semibold text-(--gallery-success)"
                 >
                   {$t('face_suggestion_reviewed')}
                 </p>
@@ -412,7 +412,7 @@
         </div>
       {:else if allDone}
         <div data-testid="suggestion-all-done" class="flex h-96 flex-col items-center justify-center gap-2">
-          <p class="text-center text-sm text-gray-500 dark:text-gray-400">{$t('face_suggestion_all_done')}</p>
+          <p class="text-center text-sm text-muted">{$t('face_suggestion_all_done')}</p>
         </div>
       {/if}
     </div>

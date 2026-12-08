@@ -118,12 +118,12 @@
   });
 </script>
 
-<aside class="flex size-full flex-col overflow-hidden bg-immich-bg contain-content dark:bg-immich-dark-bg">
-  <div class="flex items-center justify-between border-b border-gray-200 pe-1 pb-1 dark:border-immich-dark-gray">
+<aside class="flex size-full flex-col overflow-hidden rounded-xl bg-light contain-content">
+  <div class="flex h-14 items-center justify-between ps-4 pe-2">
     <div class="flex items-center gap-2">
-      <Icon icon={mdiImageMultiple} size="20" />
+      <Icon icon={mdiImageMultiple} size="20" class="text-muted" />
       <p
-        class="text-sm font-medium text-immich-fg dark:text-immich-dark-fg"
+        class="text-lg font-semibold text-dark tabular-nums"
         data-testid="map-panel-asset-count"
         data-asset-count={assetCount}
       >

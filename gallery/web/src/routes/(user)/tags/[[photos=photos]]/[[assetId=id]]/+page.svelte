@@ -116,7 +116,7 @@
     <Sidebar>
       <SkipLink target={`#${headerId}`} text={$t('skip_to_tags')} breakpoint="md" />
       <section>
-        <Text class="mb-4 ps-4" size="small">{$t('explorer')}</Text>
+        <Text class="mb-2 ps-5 text-[15px] font-semibold text-muted">{$t('explorer')}</Text>
         <div class="h-full">
           <TreeItems icons={{ default: mdiTag, active: mdiTag }} {tree} active={tag.path} {getLink} />
         </div>

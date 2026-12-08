@@ -57,13 +57,13 @@
   };
 
   let sharedClasses = $derived([
-    curve && 'rounded-xl',
+    curve && 'rounded-lg',
     circle && 'rounded-full',
     shadow && 'shadow-lg',
     (circle || !heightStyle) && 'aspect-square',
-    border && 'border-3 border-immich-dark-primary/80 hover:border-immich-primary',
+    border && 'border-3 border-primary/80 hover:border-primary',
     'transition-shadow duration-150',
-    highlighted && 'ring-4 ring-immich-primary dark:ring-immich-dark-primary',
+    highlighted && 'ring-4 ring-primary',
     hidden && 'grayscale-50 opacity-50',
   ]);
 

@@ -23,11 +23,11 @@
 {#if ordered.length === 0}
   <!-- The scan attributed these faces to nobody. Naming a destination here (the old code fell through to
        "Unnamed cluster") describes a person that does not exist. -->
-  <p class="text-sm text-gray-500 dark:text-gray-400" data-testid="destination-none">
+  <p class="text-sm text-muted" data-testid="destination-none">
     {$t('admin.face_cleanup_review_dest_none')}
   </p>
 {:else}
-  <div class="text-xs font-semibold tracking-wide text-gray-500 uppercase">
+  <div class="text-xs font-semibold tracking-wide text-muted uppercase">
     {$t('admin.face_cleanup_review_dest_heading', { values: { count: ordered.length } })}
   </div>
   <ul class="mt-2 flex flex-col gap-2">
@@ -35,9 +35,7 @@
       <li
         class={[
           'flex items-center gap-3 rounded-xl border px-3 py-2',
-          owner.ownerMissing
-            ? 'border-red-200 bg-red-50/50 dark:border-red-900/30 dark:bg-red-900/10'
-            : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800',
+          owner.ownerMissing ? 'border-danger/30 bg-danger/10' : 'border-(--immich-ui-default-border) bg-subtle',
         ].join(' ')}
         data-testid="destination-card"
       >
@@ -46,14 +44,14 @@
             src={getAdminFaceThumbnailUrl(owner.thumbnailFaceId)}
             alt=""
             loading="lazy"
-            class="size-10 flex-none rounded-lg bg-gray-100 object-cover dark:bg-gray-700"
+            class="size-10 flex-none rounded-lg bg-subtle object-cover"
           />
         {:else}
           <!-- No representative face. The person-scoped thumbnail route 403s for a cluster the admin does not
                own, so falling back to it would render a broken image on exactly the unnamed clusters this
                feature exists for. -->
           <div
-            class="flex size-10 flex-none items-center justify-center rounded-lg bg-gray-100 text-gray-400 dark:bg-gray-700"
+            class="flex size-10 flex-none items-center justify-center rounded-lg bg-subtle text-muted"
             data-testid="destination-placeholder"
           >
             <Icon icon={mdiAccount} size="20" />
@@ -61,22 +59,22 @@
         {/if}
 
         <div class="min-w-0 flex-1">
-          <div class={owner.ownerName ? 'truncate text-sm font-semibold' : 'truncate text-sm text-gray-400 italic'}>
+          <div class={owner.ownerName ? 'truncate text-sm font-semibold' : 'truncate text-sm text-muted italic'}>
             {owner.ownerName ?? $t('admin.face_cleanup_review_unnamed')}
           </div>
           {#if owner.ownerMissing}
-            <div class="text-xs text-red-600 dark:text-red-400" data-testid="destination-gone">
+            <div class="text-xs text-danger" data-testid="destination-gone">
               {$t('admin.face_cleanup_review_dest_gone')}
             </div>
           {:else}
-            <div class="font-mono text-xs text-gray-400">
+            <div class="font-mono text-xs text-muted">
               {owner.ownerPersonId.slice(0, 8)} ·
               <span class="font-sans">
                 {$t('admin.face_cleanup_review_dest_size', { values: { count: owner.ownerFaceCount } })}
               </span>
             </div>
           {/if}
-          <div class="text-xs text-gray-500 dark:text-gray-400">
+          <div class="text-xs text-muted">
             {$t('admin.face_cleanup_review_dest_routes', { values: { count: owner.count } })}
           </div>
         </div>
@@ -90,7 +88,7 @@
             rel="noopener noreferrer"
             title={$t('admin.face_cleanup_review_dest_open')}
             aria-label={$t('admin.face_cleanup_review_dest_open')}
-            class="flex-none rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700"
+            class="flex-none rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-dark"
             data-testid="destination-open"
           >
             <Icon icon={mdiOpenInNew} size="16" />

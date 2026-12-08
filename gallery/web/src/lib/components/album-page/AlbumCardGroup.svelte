@@ -54,14 +54,13 @@
     <button
       type="button"
       onclick={() => toggleAlbumGroupCollapsing(group.id)}
-      class="mt-2 w-full cursor-pointer rounded-md py-2 pe-2 text-start transition-colors hover:bg-subtle hover:text-primary dark:text-immich-dark-fg dark:hover:bg-immich-dark-gray"
+      class="mt-6 w-full cursor-pointer rounded-xl py-2 pe-2 text-start text-muted transition-colors hover:bg-subtle"
       aria-expanded={!isCollapsed}
     >
       <Icon icon={mdiChevronRight} size="24" class="-mt-2.5 inline-block transition-all duration-250 {iconRotation}" />
-      <span class="text-3xl font-bold text-black dark:text-white">{group.name}</span>
-      <span class="ms-1.5">({$t('albums_count', { values: { count: albums.length } })})</span>
+      <span class="text-2xl font-semibold text-dark">{group.name}</span>
+      <span class="ms-1.5 text-[13px] tabular-nums">({$t('albums_count', { values: { count: albums.length } })})</span>
     </button>
-    <hr class="dark:border-immich-dark-gray" />
   </div>
 {/if}
 

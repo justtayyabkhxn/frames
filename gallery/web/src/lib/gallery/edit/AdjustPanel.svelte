@@ -34,7 +34,7 @@
       <div class="mb-5">
         <div class="mb-2 flex items-center justify-between text-sm">
           <span>{label}</span>
-          <span class="text-immich-fg/70 tabular-nums dark:text-immich-dark-fg/70">{imageAdjustManager[key]}</span>
+          <span class="text-muted tabular-nums">{imageAdjustManager[key]}</span>
         </div>
         <input
           type="range"

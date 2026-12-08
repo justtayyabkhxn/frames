@@ -518,6 +518,10 @@
   {#if countVisiblePeople > 0 && (!searchName || searchedPeopleLocal.length > 0)}
     <PeopleManagementGrid
       people={showPeople}
+      gridClass="grid w-full grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] sm:gap-x-6"
+      cardClass="mx-auto w-full max-w-36 rounded-2xl p-2 transition-colors duration-100 hover:bg-subtle"
+      nameInputClass="mt-2 w-full rounded-full border-0 bg-transparent px-2 py-1.5 text-center text-[15px] font-semibold text-dark placeholder:font-normal placeholder:text-muted hover:bg-light focus:bg-light dark:hover:bg-gray-800 dark:focus:bg-gray-800"
+      readonlyNameClass="mt-2 truncate text-center text-[15px] font-semibold text-dark"
       {toManagedPerson}
       hasNextPage={!!nextPage && !searchName}
       loading={loadingPage}
@@ -552,10 +556,10 @@
       {/snippet}
     </PeopleManagementGrid>
   {:else}
-    <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
-      <div class="flex flex-col content-center items-center text-center">
-        <Icon icon={mdiAccountOff} size="3.5em" />
-        <p class="mt-5 line-clamp-2 max-w-lg overflow-hidden text-3xl font-medium">
+    <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center">
+      <div class="flex max-w-90 flex-col content-center items-center text-center">
+        <Icon icon={mdiAccountOff} size="3em" class="text-muted" />
+        <p class="mt-4 line-clamp-2 overflow-hidden text-2xl font-semibold text-dark">
           {$t(emptyStateMessageKey, { values: { name: searchName } })}
         </p>
       </div>

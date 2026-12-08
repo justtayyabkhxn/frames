@@ -1,8 +1,8 @@
 <script lang="ts">
   import Logo from '#lib/components/shared-components/Logo.svelte';
   import { copyToClipboard } from '#lib/utils.ts';
-  import { Card, CardBody, CardFooter, CardHeader, CardTitle, Icon, IconButton, Link, Text, VStack } from '@immich/ui';
-  import { mdiAlarmLight, mdiCodeTags, mdiContentCopy, mdiMessage, mdiPartyPopper } from '@mdi/js';
+  import { Button, Icon, Link } from '@immich/ui';
+  import { mdiAlertCircleOutline, mdiArrowLeft, mdiContentCopy, mdiImageOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -20,61 +20,50 @@
   };
 </script>
 
-<div class="flex h-dvh w-dvw flex-col">
-  <section>
-    <div class="flex place-items-center border-b px-6 py-4 dark:border-b-immich-dark-gray">
-      <Link href="/photos">
-        <Logo variant="inline" />
-      </Link>
-    </div>
-  </section>
+<div class="flex h-dvh w-dvw flex-col bg-(--gallery-chrome) text-dark">
+  <header class="flex h-16 shrink-0 place-items-center px-6">
+    <Link href="/photos" aria-label={$t('photos')}>
+      <Logo variant="inline" />
+    </Link>
+  </header>
 
-  <div class="flex w-full flex-1 place-content-center place-items-center overflow-hidden bg-black/30">
-    <div class="max-w-[95vw]">
-      <Card color="secondary">
-        <CardHeader class="flex-row justify-between gap-12">
-          <CardTitle tag="h1" size="medium" class="flex place-items-center gap-4 text-primary">
-            <Icon icon={mdiAlarmLight} color="red" size="32" />
-            {$t('error_title')}
-          </CardTitle>
-          <IconButton
-            shape="round"
-            color="primary"
-            icon={mdiContentCopy}
-            aria-label={$t('copy_error')}
-            onclick={handleCopy}
-          />
-        </CardHeader>
+  <main class="flex flex-1 place-content-center place-items-center overflow-y-auto px-4 pb-16">
+    <section class="w-full max-w-140 rounded-3xl bg-light p-6 shadow-(--gallery-float-2) sm:p-8">
+      <Icon icon={mdiAlertCircleOutline} size="40" class="text-danger" aria-hidden />
+      <h1 class="mt-4 text-2xl font-semibold tracking-[-0.01em]">{$t('error_title')}</h1>
+      <p class="mt-2 text-[15px] leading-[22px] break-words text-danger">
+        {error?.message}
+        {#if error?.code}<span class="text-muted tabular-nums">(HTTP {error.code})</span>{/if}
+      </p>
 
-        <CardBody class="flex flex-col gap-2">
-          <Text color="danger">{error?.message} (HTTP {error?.code})</Text>
-          {#if error?.stack}
-            <label for="stacktrace">{$t('stacktrace')}</label>
-            <pre id="stacktrace" class="text-xs">{error.stack}</pre>
-          {/if}
-        </CardBody>
+      {#if error?.stack}
+        <details class="group mt-6 rounded-lg bg-subtle">
+          <summary class="cursor-pointer rounded-lg px-4 py-3 text-sm font-medium text-muted select-none">
+            {$t('stacktrace')}
+          </summary>
+          <pre
+            id="stacktrace"
+            class="max-h-64 overflow-auto px-4 pb-4 font-[GoogleSansCode,ui-monospace,monospace] text-xs leading-5 whitespace-pre-wrap text-muted">{error.stack}</pre>
+        </details>
+      {/if}
 
-        <CardFooter class="items-start">
-          <Link href="https://discord.immich.app" class="flex grow basis-0 justify-center">
-            <VStack>
-              <Icon icon={mdiMessage} size="24" />
-              <Text size="small" class="text-center">{$t('get_help')}</Text>
-            </VStack>
-          </Link>
-          <Link href="https://github.com/immich-app/immich/releases" class="flex grow basis-0 justify-center">
-            <VStack>
-              <Icon icon={mdiPartyPopper} size="24" />
-              <Text size="small" class="text-center">{$t('read_changelog')}</Text>
-            </VStack>
-          </Link>
-          <Link href="https://docs.immich.app/guides/docker-help" class="flex grow basis-0 justify-center">
-            <VStack>
-              <Icon icon={mdiCodeTags} size="24" />
-              <Text size="small" class="text-center">{$t('check_logs')}</Text>
-            </VStack>
-          </Link>
-        </CardFooter>
-      </Card>
-    </div>
-  </div>
+      <div class="mt-8 flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" color="secondary" shape="round" leadingIcon={mdiContentCopy} onclick={handleCopy}>
+          {$t('copy_error')}
+        </Button>
+        <Button
+          variant="ghost"
+          color="secondary"
+          shape="round"
+          leadingIcon={mdiArrowLeft}
+          onclick={() => history.back()}
+        >
+          {$t('go_back')}
+        </Button>
+        <Button shape="round" leadingIcon={mdiImageOutline} href="/photos">
+          {$t('photos')}
+        </Button>
+      </div>
+    </section>
+  </main>
 </div>

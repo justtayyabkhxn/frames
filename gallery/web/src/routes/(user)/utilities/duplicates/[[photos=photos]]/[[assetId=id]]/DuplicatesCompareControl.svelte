@@ -124,10 +124,10 @@
   ]}
 />
 
-<div class="px-0.2 mx-auto mb-4 max-w-5xl rounded-3xl border border-gray-300 py-6 dark:border-2 dark:border-gray-700">
-  <div class="mb-4 flex w-full flex-wrap place-content-end justify-between gap-y-6 px-6">
+<section class="mx-auto mb-8 max-w-5xl rounded-xl bg-subtle py-5">
+  <div class="mb-4 flex w-full flex-wrap place-content-end justify-between gap-3 px-5">
     <!-- MARK ALL BUTTONS -->
-    <div class="flex text-xs text-black">
+    <div class="flex">
       <Button class="rounded-s-full" size="small" color="primary" leadingIcon={mdiCheck} onclick={onSelectAll}
         >{$t('select_keep_all')}</Button
       >
@@ -141,12 +141,12 @@
     </div>
 
     <!-- CONFIRM BUTTONS -->
-    <div class="flex text-xs text-black">
+    <div class="flex">
       {#if trashCount === 0}
         <Button
           size="small"
           leadingIcon={mdiCheck}
-          color="success"
+          color="secondary"
           class="flex place-items-center gap-2 rounded-s-full"
           onclick={handleResolve}
         >
@@ -176,8 +176,8 @@
     </div>
   </div>
 
-  <div class="overflow-x-auto p-2">
-    <div class="mx-auto flex w-fit min-w-full flex-nowrap place-items-start justify-center gap-1">
+  <div class="overflow-x-auto py-1">
+    <div class="mx-auto flex w-fit min-w-full flex-nowrap place-items-start justify-center gap-3 px-3">
       {#each assets as asset (asset.id)}
         <DuplicateAsset
           {asset}
@@ -202,7 +202,7 @@
       </Button>
     </div>
   {/if}
-</div>
+</section>
 
 {#if assetViewerManager.isViewing}
   {#if LazyAssetViewer.current}

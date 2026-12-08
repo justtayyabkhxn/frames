@@ -56,12 +56,12 @@
   // Tinted status-chip palette (background + text + dot) keyed by semantic tone. Kept as literal class
   // strings so Tailwind's source scanner emits every variant even though the tone is chosen at runtime.
   const tone = {
-    gray: { chip: 'bg-gray-100 text-gray-600 dark:bg-gray-700/60 dark:text-gray-300', dot: 'bg-gray-400' },
+    gray: { chip: 'bg-subtle text-muted', dot: 'bg-muted' },
     primary: { chip: 'bg-primary-50 text-primary dark:bg-primary-500/15 dark:text-primary-300', dot: 'bg-primary' },
-    amber: { chip: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', dot: 'bg-amber-500' },
-    red: { chip: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300', dot: 'bg-red-500' },
-    green: { chip: 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300', dot: 'bg-green-500' },
-    teal: { chip: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300', dot: 'bg-teal-500' },
+    amber: { chip: 'bg-(--gallery-warning)/10 text-(--gallery-warning)', dot: 'bg-(--gallery-warning)' },
+    red: { chip: 'bg-danger/10 text-danger', dot: 'bg-danger' },
+    green: { chip: 'bg-(--gallery-success)/10 text-(--gallery-success)', dot: 'bg-(--gallery-success)' },
+    teal: { chip: 'bg-primary-50 text-primary', dot: 'bg-primary' },
   } as const;
 </script>
 
@@ -74,16 +74,14 @@
 
 {#snippet introPoint(icon: string, slug: 'scan' | 'actions' | 'manual')}
   <div class="flex gap-3">
-    <div
-      class="flex size-8 flex-none items-center justify-center rounded-lg bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-    >
+    <div class="flex size-8 flex-none items-center justify-center rounded-lg bg-subtle text-muted">
       <Icon {icon} size="16" />
     </div>
     <div class="min-w-0">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+      <h3 class="text-sm font-semibold text-dark">
         {$t(`admin.face_cleanup_intro_${slug}_title`)}
       </h3>
-      <p class="mt-1 text-xs/relaxed text-gray-500 dark:text-gray-400">
+      <p class="mt-1 text-xs/relaxed text-muted">
         {$t(`admin.face_cleanup_intro_${slug}_body`)}
       </p>
     </div>
@@ -95,10 +93,10 @@
     <!-- Header. The last-scan chip stays on the right; the explainer below is unconditional (design §3.4) —
          it used to be gated on `firstVisit`, which hid it from every visit after the first scan. -->
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <h1 class="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">{$t('admin.face_cleanup')}</h1>
+      <h1 class="text-2xl font-semibold tracking-tight text-dark">{$t('admin.face_cleanup')}</h1>
       {#if !firstVisit && scan?.finishedAt}
         <span
-          class="inline-flex flex-none items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400"
+          class="inline-flex flex-none items-center gap-1.5 rounded-full bg-subtle px-3 py-1 text-xs font-medium text-muted"
         >
           <span class="size-1.5 rounded-full bg-gray-400"></span>
           {$t('admin.face_cleanup_last_scan')} · {formatDate(scan.finishedAt)}
@@ -107,7 +105,7 @@
     </div>
 
     <div class="mb-8 max-w-4xl" data-testid="face-cleanup-intro">
-      <p class="text-sm/relaxed text-gray-500 dark:text-gray-400">{$t('admin.face_cleanup_intro_lead')}</p>
+      <p class="text-sm/relaxed text-muted">{$t('admin.face_cleanup_intro_lead')}</p>
 
       <div class="mt-5 grid gap-4 sm:grid-cols-3">
         {@render introPoint(mdiRadar, 'scan')}
@@ -122,7 +120,7 @@
       <!-- Guided card: a status board that happens to be a fork — it carries the scan's live state so an
            admin can see whether guided work is waiting without clicking in. Always reachable. -->
       <div
-        class="group relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:hover:border-primary-500/40"
+        class="group relative flex flex-col overflow-hidden rounded-2xl border border-(--immich-ui-default-border) bg-subtle p-6 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg dark:hover:border-primary-500/40"
         data-testid="chooser-card-guided"
       >
         <div
@@ -137,22 +135,20 @@
             <Icon icon={mdiRadar} size="24" />
           </div>
           <div class="min-w-0">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+            <h2 class="text-base font-semibold text-dark">
               {$t('admin.face_cleanup_mode_guided')}
             </h2>
-            <p class="mt-0.5 text-sm/snug text-gray-500 dark:text-gray-400">
+            <p class="mt-0.5 text-sm/snug text-muted">
               {$t('admin.face_cleanup_mode_guided_sub')}
             </p>
           </div>
         </div>
 
         <!-- Live status well: recolours across the five scan states. -->
-        <div
-          class="relative mt-5 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-100 ring-inset dark:bg-gray-900/40 dark:ring-white/5"
-        >
+        <div class="relative mt-5 rounded-xl bg-light p-4 ring-1 ring-transparent ring-inset">
           {#if guidedState === 'first'}
             {@render statusChip('gray', $t('admin.face_cleanup_mode_needs_scan'))}
-            <p class="mt-2 text-xs/relaxed text-gray-500 dark:text-gray-400">
+            <p class="mt-2 text-xs/relaxed text-muted">
               {$t('admin.face_cleanup_mode_needs_scan_sub')}
             </p>
           {:else if guidedState === 'running'}
@@ -164,33 +160,33 @@
             )}
             {#if scan?.progress}
               <div class="mt-3 flex items-baseline gap-1.5">
-                <span class="text-3xl font-semibold tracking-tight text-gray-900 tabular-nums dark:text-white">
+                <span class="text-3xl font-semibold tracking-tight text-dark tabular-nums">
                   {scan.progress.scanned.toLocaleString()}
                 </span>
-                <span class="text-sm text-gray-400 tabular-nums">
+                <span class="text-sm text-muted tabular-nums">
                   / {scan.progress.total.toLocaleString()} · {$t('admin.face_cleanup_faces')}
                 </span>
               </div>
-              <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+              <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-(--gallery-surface-container-high)">
                 <div
                   class="h-full rounded-full bg-primary transition-all duration-500"
                   style={`width:${scanProgressPct}%`}
                 ></div>
               </div>
             {:else}
-              <p class="mt-2 text-xs text-gray-400">{$t('admin.face_cleanup_scan_preparing')}</p>
+              <p class="mt-2 text-xs text-muted">{$t('admin.face_cleanup_scan_preparing')}</p>
             {/if}
           {:else if guidedState === 'failed'}
             {@render statusChip('red', $t('admin.face_cleanup_scan_failed'))}
             {#if scan?.error}
-              <p class="mt-2 truncate font-mono text-xs text-red-600 dark:text-red-400">{scan.error}</p>
+              <p class="mt-2 truncate font-mono text-xs text-danger">{scan.error}</p>
             {/if}
           {:else if guidedState === 'flagged'}
             {@render statusChip('amber', $t('admin.face_cleanup_stat_flagged'))}
-            <div class="mt-3 text-3xl font-semibold tracking-tight text-gray-900 tabular-nums dark:text-white">
+            <div class="mt-3 text-3xl font-semibold tracking-tight text-dark tabular-nums">
               {flagged.toLocaleString()}
             </div>
-            <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <div class="mt-1 text-xs text-muted">
               {$t('admin.face_cleanup_stat_flagged_sub', { values: { count: affectedPersons } })}
             </div>
           {:else}
@@ -271,36 +267,34 @@
         class={[
           'group relative flex flex-col overflow-hidden rounded-2xl border p-6 shadow-sm transition duration-200',
           scanRunning
-            ? 'pointer-events-none border-gray-200 bg-gray-50/60 opacity-60 dark:border-gray-700/60 dark:bg-gray-800/40'
-            : 'border-gray-200 bg-white hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:hover:border-teal-500/40',
+            ? 'pointer-events-none border-(--immich-ui-default-border) bg-light opacity-60'
+            : 'border-(--immich-ui-default-border) bg-subtle hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg',
         ].join(' ')}
         aria-disabled={scanRunning ? 'true' : undefined}
         data-testid="chooser-card-manual"
       >
         <div
-          class="pointer-events-none absolute -top-14 -right-14 size-40 rounded-full bg-teal-100/70 blur-3xl dark:bg-teal-500/10"
+          class="pointer-events-none absolute -top-14 -right-14 size-40 rounded-full bg-primary-100 blur-3xl"
           aria-hidden="true"
         ></div>
 
         <div class="relative flex items-start gap-3.5">
           <div
-            class="flex size-12 flex-none items-center justify-center rounded-xl bg-teal-50 text-teal-600 ring-1 ring-teal-100 ring-inset dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-400/25"
+            class="flex size-12 flex-none items-center justify-center rounded-xl bg-primary-50 text-primary ring-1 ring-primary-100 ring-inset"
           >
             <Icon icon={mdiAccountSearch} size="24" />
           </div>
           <div class="min-w-0">
-            <h2 class="text-base font-semibold text-gray-900 dark:text-white">
+            <h2 class="text-base font-semibold text-dark">
               {$t('admin.face_cleanup_mode_manual')}
             </h2>
-            <p class="mt-0.5 text-sm/snug text-gray-500 dark:text-gray-400">
+            <p class="mt-0.5 text-sm/snug text-muted">
               {$t('admin.face_cleanup_mode_manual_sub')}
             </p>
           </div>
         </div>
 
-        <div
-          class="relative mt-5 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-100 ring-inset dark:bg-gray-900/40 dark:ring-white/5"
-        >
+        <div class="relative mt-5 rounded-xl bg-light p-4 ring-1 ring-transparent ring-inset">
           {#if firstVisit}
             {@render statusChip('teal', $t('admin.face_cleanup_mode_manual_no_scan_needed'))}
           {:else}
@@ -310,7 +304,7 @@
             )}
           {/if}
           {#if scanRunning}
-            <p class="mt-2 text-xs/relaxed text-amber-600 dark:text-amber-400">
+            <p class="mt-2 text-xs/relaxed text-(--gallery-warning)">
               {$t('admin.face_cleanup_mode_manual_blocked_scanning')}
             </p>
           {/if}

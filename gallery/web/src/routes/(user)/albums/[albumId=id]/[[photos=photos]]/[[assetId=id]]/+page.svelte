@@ -436,11 +436,11 @@
           {#if album.assetCount === 0}
             <section id="empty-album" class="mt-50 flex place-content-center place-items-center">
               <div class="w-75">
-                <p class="text-xs uppercase dark:text-immich-dark-fg">{$t('add_photos')}</p>
+                <p class="text-sm font-medium text-muted">{$t('add_photos')}</p>
                 <button
                   type="button"
                   onclick={() => (viewMode = AlbumPageViewMode.SELECT_ASSETS)}
-                  class="mt-5 flex w-full place-items-center gap-6 rounded-2xl border bg-subtle p-8 text-immich-fg transition-all hover:bg-gray-100 hover:text-immich-primary dark:border-none dark:text-immich-dark-fg dark:hover:bg-gray-500/20 dark:hover:text-immich-dark-primary"
+                  class="mt-3 flex w-full place-items-center gap-4 rounded-xl bg-subtle p-6 text-dark transition-colors duration-100 hover:bg-gray-300 dark:hover:bg-gray-800"
                 >
                   <span class="text-primary">
                     <Icon icon={mdiPlus} size="24" />
@@ -589,7 +589,7 @@
       {#if viewMode === AlbumPageViewMode.SELECT_ASSETS}
         <ControlAppBar onClose={handleCloseSelectAssets}>
           {#snippet leading()}
-            <p class="text-lg dark:text-immich-dark-fg">
+            <p class="text-lg font-semibold text-dark">
               {#if !timelineMultiSelectManager.selectionActive}
                 {$t('add_to_album')}
               {:else}

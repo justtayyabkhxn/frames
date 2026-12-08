@@ -90,7 +90,7 @@
               href={buildContextualFilterUrl(new URL(page.url.href), { tagIds: [tag.id] })}
               aria-label="{$t('filter_by_tag')}: {tag.value}"
               underline={false}
-              class="px-2 font-light"
+              class="px-2"
             >
               {tag.value}
             </Link>
@@ -104,7 +104,7 @@
               variant="ghost"
             />
           {:else}
-            <Link href={Route.tags({ path: tag.value })} underline={false} class="px-2 font-light">
+            <Link href={Route.tags({ path: tag.value })} underline={false} class="px-2">
               {tag.value}
             </Link>
           {/if}

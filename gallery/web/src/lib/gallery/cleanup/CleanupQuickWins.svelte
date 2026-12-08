@@ -75,7 +75,8 @@
           {#if trash}
             {$t('cleanup_trash_holds', { values: { size: formatBytes(trash.bytes) } })}
           {:else}
-            <span class="inline-block h-3 w-24 animate-pulse rounded-sm bg-gray-200 align-middle dark:bg-gray-700"
+            <span
+              class="inline-block h-3 w-24 animate-pulse rounded-sm bg-(--gallery-surface-container-high) align-middle"
             ></span>
           {/if}
         </Text>

@@ -33,11 +33,11 @@
 
 <div class="flex items-center gap-2 text-sm">
   <label class="flex items-center gap-2">
-    <span class="text-gray-500 dark:text-gray-400">{$t('admin.face_cleanup_review_dest_send_to')}</span>
+    <span class="text-muted">{$t('admin.face_cleanup_review_dest_send_to')}</span>
     <select
       value={value ?? ''}
       onchange={handleChange}
-      class="rounded-lg border border-gray-200 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-800"
+      class="rounded-lg border border-(--immich-ui-default-border) bg-subtle px-2 py-1 text-sm"
       data-testid="destination-select"
     >
       {#if value === null}

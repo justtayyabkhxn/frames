@@ -131,7 +131,7 @@
 
   {#if partners.length > 0}
     {#each partners as partner (partner.user.id)}
-      <div class="mt-6 rounded-2xl border border-gray-200 bg-slate-50 p-5 dark:border-gray-800 dark:bg-gray-900">
+      <div class="mt-6 rounded-2xl border border-(--immich-ui-default-border) bg-light p-5">
         <div class="flex justify-between gap-4 rounded-lg pb-4 transition-all">
           <div class="flex gap-4">
             <UserAvatar user={partner.user} size="md" />
@@ -161,7 +161,7 @@
         <div class="text-immich-dark-gray dark:text-gray-200">
           <!-- I am sharing my assets with this user -->
           {#if partner.sharedByMe}
-            <hr class="my-4 border border-gray-200 dark:border-gray-700" />
+            <hr class="my-4 border border-(--immich-ui-default-border)" />
             <Text class="my-4" size="small" fontWeight="medium">
               {$t('shared_with_partner', { values: { partner: partner.user.name } })}
             </Text>
@@ -182,7 +182,7 @@
 
           <!-- this user is sharing assets with me -->
           {#if partner.sharedWithMe}
-            <hr class="my-4 border border-gray-200 dark:border-gray-700" />
+            <hr class="my-4 border border-(--immich-ui-default-border)" />
             <Text class="my-4" size="small" fontWeight="medium">
               {$t('shared_from_partner', { values: { partner: partner.user.name } })}
             </Text>

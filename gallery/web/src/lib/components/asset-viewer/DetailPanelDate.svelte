@@ -53,7 +53,7 @@
        with it (Playwright clicks that testid to open the modal). -->
   <div class="flex w-full place-items-start justify-between gap-4 py-4 text-start">
     <div class="flex gap-4">
-      <Icon icon={mdiCalendar} size="24" />
+      <Icon icon={mdiCalendar} size="24" class="text-muted" />
 
       <div>
         <p>
@@ -73,7 +73,7 @@
             {dateTime.toLocaleString({ month: 'short', day: 'numeric', year: 'numeric' }, { locale: $locale })}
           {/if}
         </p>
-        <div class="flex gap-2 text-sm">
+        <div class="flex gap-2 text-[13px] text-muted tabular-nums">
           <p>
             {dateTime.toLocaleString(
               {
@@ -106,10 +106,10 @@
 {:else if !dateTime && isOwner}
   <div class="flex place-items-start justify-between gap-4 py-4">
     <div class="flex gap-4">
-      <Icon icon={mdiCalendar} size="24" />
+      <Icon icon={mdiCalendar} size="24" class="text-muted" />
     </div>
     <div class="p-1">
-      <Icon icon={mdiPencil} size="20" />
+      <Icon icon={mdiPencil} size="20" class="text-muted" />
     </div>
   </div>
 {/if}

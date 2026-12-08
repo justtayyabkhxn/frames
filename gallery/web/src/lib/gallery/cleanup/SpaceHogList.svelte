@@ -82,7 +82,7 @@
 
         <div class="hidden md:block">
           <div class="text-base font-semibold tabular-nums">{getByteUnitString(item.fileSize, lang)}</div>
-          <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+          <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-(--gallery-surface-container-high)">
             <span
               class="block h-full bg-warning"
               data-testid="cleanup-hog-bar"

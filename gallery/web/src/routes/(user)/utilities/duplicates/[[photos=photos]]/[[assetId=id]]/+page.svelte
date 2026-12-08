@@ -1,6 +1,7 @@
 <script lang="ts">
   import { shortcuts } from '#lib/actions/shortcut.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
+  import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
@@ -272,9 +273,10 @@
         />
         <div class="mx-auto mb-16 max-w-5xl">
           <div class="mb-4 flex w-full place-content-center place-items-center items-center justify-between sm:px-6">
-            <div class="flex text-xs text-black">
+            <div class="flex">
               <Button
                 size="small"
+                color="secondary"
                 leadingIcon={languageManager.rtl ? mdiPageLast : mdiPageFirst}
                 class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
                 onclick={handleFirst}
@@ -284,6 +286,7 @@
               </Button>
               <Button
                 size="small"
+                color="secondary"
                 leadingIcon={languageManager.rtl ? mdiChevronRight : mdiChevronLeft}
                 class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
                 onclick={handlePrevious}
@@ -292,12 +295,13 @@
                 {$t('previous')}
               </Button>
             </div>
-            <p class="rounded-lg border px-3 py-1 text-xs md:px-6 md:text-sm dark:bg-subtle">
+            <p class="rounded-full bg-subtle px-4 py-1.5 text-sm font-medium text-dark tabular-nums">
               {duplicatesIndex + 1} / {duplicates.length.toLocaleString($locale)}
             </p>
-            <div class="flex text-xs text-black">
+            <div class="flex">
               <Button
                 size="small"
+                color="secondary"
                 trailingIcon={languageManager.rtl ? mdiChevronLeft : mdiChevronRight}
                 class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
                 onclick={handleNext}
@@ -307,6 +311,7 @@
               </Button>
               <Button
                 size="small"
+                color="secondary"
                 trailingIcon={languageManager.rtl ? mdiPageFirst : mdiPageLast}
                 class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
                 onclick={handleLast}
@@ -319,9 +324,7 @@
         </div>
       {/key}
     {:else}
-      <p class="flex place-content-center place-items-center text-center text-lg dark:text-white">
-        {$t('no_duplicates_found')}
-      </p>
+      <EmptyPlaceholder text={$t('no_duplicates_found')} class="mx-auto mt-10" />
     {/if}
   </div>
 </UserPageLayout>

@@ -321,7 +321,7 @@
 <section
   data-testid="memory-viewer"
   data-sveltekit-reset={false}
-  class="dark w-full bg-immich-dark-gray text-white"
+  class="dark w-full bg-gray-950 text-white"
   {@attach scrollMemoryClearer({ routeStartsWith: Route.memories() })}
   bind:this={memoryWrapper}
   bind:clientHeight={viewport.height}
@@ -354,7 +354,7 @@
             size="large"
             onclick={() => goto(memoryManager.memoriesHref)}
           />
-          <p class="flex items-center gap-2 text-lg">
+          <p class="flex items-center gap-2 text-2xl font-semibold xl:text-4xl">
             {#if current.memory.type === MemoryType.Birthday}
               <Icon icon={mdiCakeVariant} size="1.25em" />
             {/if}
@@ -375,8 +375,9 @@
 
         {#each current.memory.assets as asset, index (asset.id)}
           <a class="relative grow py-2" href={current.getAssetHref(asset.id)} aria-label={$t('view')}>
-            <span class="absolute inset-s-0 h-0.5 w-full bg-gray-500"></span>
-            <span class="absolute inset-s-0 h-0.5 bg-white" style:width={`${toProgressPercentage(index)}%`}></span>
+            <span class="absolute inset-s-0 h-1 w-full rounded-full bg-white/30"></span>
+            <span class="absolute inset-s-0 h-1 rounded-full bg-white" style:width={`${toProgressPercentage(index)}%`}
+            ></span>
           </a>
         {/each}
 
@@ -461,8 +462,8 @@
               />
 
               <div class="absolute inset-e-4 bottom-4 text-start text-white">
-                <p class="text-xs font-semibold text-gray-200 uppercase">{$t('previous')}</p>
-                <p class="text-xl">{current.previousMemory.title}</p>
+                <p class="text-[13px] font-medium text-white/85">{$t('previous')}</p>
+                <p class="text-lg font-semibold">{current.previousMemory.title}</p>
               </div>
             </a>
           {/if}
@@ -569,6 +570,9 @@
               </div>
             {/if}
 
+            <div
+              class="pointer-events-none absolute inset-x-0 top-0 h-30 rounded-t-2xl bg-linear-to-b from-black/55 to-transparent"
+            ></div>
             <div class="absolute inset-s-8 top-4 text-sm font-medium text-white">
               <p>
                 <!-- The asset being shown, not the memory's first: a memory can span years (an
@@ -589,7 +593,7 @@
               </p>
               {#if birthdayAge !== undefined}
                 <p class="mt-1 flex items-center gap-2">
-                  <span class="rounded-sm bg-logo-yellow px-1.5 py-0.5 whitespace-nowrap text-black">
+                  <span class="rounded-full bg-logo-yellow px-2 py-0.5 whitespace-nowrap text-black">
                     {$t('birthday_memory_age', { values: { age: birthdayAge } })}
                   </span>
                 </p>
@@ -610,8 +614,8 @@
               />
 
               <div class="absolute inset-s-4 bottom-4 text-start text-white">
-                <p class="text-xs font-semibold text-gray-200 uppercase">{$t('up_next')}</p>
-                <p class="text-xl">{current.nextMemory.title}</p>
+                <p class="text-[13px] font-medium text-white/85">{$t('up_next')}</p>
+                <p class="text-lg font-semibold">{current.nextMemory.title}</p>
               </div>
             </a>
           {/if}
@@ -623,7 +627,7 @@
 
 {#if current}
   <!-- GALLERY VIEWER -->
-  <section class="bg-immich-dark-gray p-4">
+  <section class="bg-gray-950 p-4">
     <div
       class="dark sticky mb-10 flex place-content-center place-items-center transition-all"
       class:opacity-0={galleryInView}

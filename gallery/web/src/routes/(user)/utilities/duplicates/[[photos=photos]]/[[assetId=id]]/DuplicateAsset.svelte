@@ -7,7 +7,14 @@
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
-  import { mdiBookmarkOutline, mdiHeart, mdiImageMultipleOutline, mdiMagnifyPlus } from '@mdi/js';
+  import {
+    mdiBookmarkOutline,
+    mdiCheck,
+    mdiHeart,
+    mdiImageMultipleOutline,
+    mdiMagnifyPlus,
+    mdiTrashCanOutline,
+  } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import InfoRow from './InfoRow.svelte';
@@ -45,7 +52,11 @@
   );
 </script>
 
-<div class="min-w-60 flex-1 overflow-hidden rounded-lg border transition-colors">
+<div
+  class="min-w-60 flex-1 overflow-hidden rounded-lg bg-light ring-2 transition-shadow duration-[160ms] {isSelected
+    ? 'ring-primary'
+    : 'ring-transparent'}"
+>
   <div class="relative w-full">
     <button
       type="button"
@@ -71,22 +82,23 @@
 
       <!-- OVERLAY CHIP -->
       <div
-        class="absolute inset-e-3 bottom-1 rounded-xl px-4 py-1 text-xs transition-colors {isSelected
-          ? 'bg-green-400/90'
-          : 'bg-red-300/90'} text-black"
+        class="absolute inset-e-2 bottom-2 flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors {isSelected
+          ? 'bg-primary-100 text-primary-950'
+          : 'bg-danger text-light'}"
       >
+        <Icon icon={isSelected ? mdiCheck : mdiTrashCanOutline} size="14" aria-hidden />
         {isSelected ? $t('keep') : $t('to_trash')}
       </div>
 
       <!-- EXTERNAL LIBRARY / STACK COUNT CHIP -->
       <div class="absolute inset-e-3 top-2">
         {#if isFromExternalLibrary}
-          <div class="rounded-xl bg-immich-primary/90 px-2 py-1 text-xs text-white">
+          <div class="rounded-full bg-black/55 px-2 py-1 text-xs font-medium text-white">
             {$t('external')}
           </div>
         {/if}
         {#if asset.stack?.assetCount}
-          <div class="my-0.5 rounded-xl bg-immich-primary/90 px-2 py-1 text-xs text-white">
+          <div class="my-0.5 rounded-full bg-black/55 px-2 py-1 text-xs font-medium text-white">
             <div class="flex items-center justify-center">
               <div class="me-1">{asset.stack.assetCount}</div>
               <Icon icon={mdiImageMultipleOutline} size="18" />
@@ -99,7 +111,7 @@
     <button
       type="button"
       onclick={() => onViewAsset(asset)}
-      class="absolute inset-s-1 top-1 rounded-full bg-black/35 p-2 text-gray-200 hover:bg-black/50 hover:text-white"
+      class="absolute inset-s-2 top-2 rounded-full bg-black/55 p-2 text-white transition-colors hover:bg-black/70"
       title={$t('view')}
     >
       <Icon aria-label={$t('view')} icon={mdiMagnifyPlus} flipped size="18" />
@@ -107,8 +119,8 @@
   </div>
 
   <div
-    class="grid place-items-start divide-y text-sm transition-colors {isSelected
-      ? 'bg-success/15 dark:bg-[#001a06]'
+    class="grid place-items-start divide-y divide-(--immich-ui-default-border) text-sm transition-colors {isSelected
+      ? 'bg-primary-50'
       : 'bg-transparent'}"
   >
     {#each visibleMetadataItems as { icon, title, render, tooltip, keys } (keys[0])}

@@ -66,21 +66,21 @@
   let jobTypesSampled = $derived(jobTypeRows.reduce((sum, r) => sum + r.active + r.pending, 0));
   let jobTypesTruncated = $derived(jobTypesSampled < statistics.active + waitingCount);
 
-  const commonClasses = 'flex place-items-center justify-between w-full py-2 sm:py-4 pe-4 ps-6';
+  const commonClasses = 'flex place-items-center justify-between w-full py-2 sm:py-3 pe-4 ps-5 text-sm font-medium';
   const jobTypeGridClasses = 'grid grid-cols-[minmax(0,1fr)_8rem_5rem] items-center gap-4 px-4 py-2';
 </script>
 
-<div class="flex flex-col rounded-2xl bg-gray-100 sm:flex-row dark:bg-immich-dark-gray">
+<div class="flex flex-col rounded-lg bg-subtle sm:flex-row">
   <div class="flex w-full flex-col">
     {#if queue.isPaused}
       <QueueCardBadge color="warning">{$t('paused')}</QueueCardBadge>
     {:else if statistics.active > 0}
       <QueueCardBadge color="success">{$t('active')}</QueueCardBadge>
     {/if}
-    <div class="flex flex-col gap-2 p-5 sm:p-7 md:p-9">
-      <div class="flex items-center gap-2 text-xl font-semibold text-primary">
+    <div class="flex flex-col gap-2 p-5 sm:p-6">
+      <div class="flex items-center gap-2 text-lg font-semibold text-dark">
         <Link class="flex items-center gap-2 hover:underline" href={Route.viewQueue(queue)} underline={false}>
-          <Icon {icon} size="1.25em" class="hidden shrink-0 sm:block" />
+          <Icon {icon} size="24" class="hidden shrink-0 text-muted sm:block" />
           <span>{transformToTitleCase(title)}</span>
         </Link>
         <IconButton
@@ -109,11 +109,11 @@
       </div>
 
       {#if subtitle}
-        <div class="text-sm whitespace-pre-line dark:text-white">{subtitle}</div>
+        <div class="text-[13px] whitespace-pre-line text-muted">{subtitle}</div>
       {/if}
 
       {#if description}
-        <div class="text-sm dark:text-white">
+        <div class="text-[13px] text-muted">
           {const SvelteComponent = $derived(description)}
           <SvelteComponent />
         </div>
@@ -123,11 +123,11 @@
         <div
           class={cleanClass(
             commonClasses,
-            'rounded-t-lg bg-immich-primary text-white dark:bg-immich-dark-primary dark:text-immich-dark-gray sm:rounded-s-lg sm:rounded-e-none',
+            'rounded-t-lg bg-primary-100 text-primary-950 sm:rounded-s-lg sm:rounded-e-none',
           )}
         >
           <p>{$t('active')}</p>
-          <p class="text-2xl">
+          <p class="text-2xl font-semibold tabular-nums">
             {statistics.active.toLocaleString($locale)}
           </p>
         </div>
@@ -135,10 +135,10 @@
         <div
           class={cleanClass(
             commonClasses,
-            'flex-row-reverse rounded-b-lg bg-gray-200 text-immich-dark-bg dark:bg-gray-700 dark:text-immich-gray sm:rounded-s-none sm:rounded-e-lg',
+            'flex-row-reverse rounded-b-lg bg-light text-dark sm:rounded-s-none sm:rounded-e-lg',
           )}
         >
-          <p class="text-2xl">
+          <p class="text-2xl font-semibold tabular-nums">
             {waitingCount.toLocaleString($locale)}
           </p>
           <p>{$t('waiting')}</p>
@@ -147,9 +147,9 @@
 
       {#if jobTypeRows.length > 0}
         <div
-          class="mt-2 flex w-full max-w-xl flex-col divide-y divide-gray-200 rounded-lg bg-white/70 text-sm text-gray-700 dark:divide-gray-700 dark:bg-black/20 dark:text-gray-200"
+          class="mt-2 flex w-full max-w-xl flex-col divide-y divide-(--immich-ui-default-border) rounded-lg bg-light text-sm text-dark"
         >
-          <div class={cleanClass(jobTypeGridClasses, 'text-xs font-medium uppercase text-gray-500 dark:text-gray-400')}>
+          <div class={cleanClass(jobTypeGridClasses, 'text-xs font-medium text-muted')}>
             <span>Job type</span>
             <span class="justify-self-end text-end">In progress</span>
             <span class="justify-self-end text-end">Queued</span>
@@ -160,13 +160,13 @@
               <span class="justify-self-end tabular-nums">
                 {formatSampledJobTypeCount(row.active, (count) => count.toLocaleString($locale))}
               </span>
-              <span class="justify-self-end text-gray-500 tabular-nums dark:text-gray-400">
+              <span class="justify-self-end text-muted tabular-nums">
                 {formatSampledJobTypeCount(row.pending, (count) => count.toLocaleString($locale))}
               </span>
             </div>
           {/each}
           {#if jobTypesTruncated}
-            <p class="px-4 py-2 text-xs text-gray-400 dark:text-gray-500">
+            <p class="px-4 py-2 text-xs text-muted">
               Sampled from first {jobTypesSampled.toLocaleString($locale)} jobs
             </p>
           {/if}

@@ -8,7 +8,7 @@
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { getSystemConfigActions } from '#lib/services/system-config.service.ts';
-  import { Alert, CommandPaletteDefaultProvider, Container } from '@immich/ui';
+  import { Alert, CommandPaletteDefaultProvider } from '@immich/ui';
   import {
     mdiAccountOutline,
     mdiBackupRestore,
@@ -241,11 +241,11 @@
 <CommandPaletteDefaultProvider name={$t('admin.system_settings')} actions={[CopyToClipboard, Upload, Download]} />
 
 <AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={[CopyToClipboard, Download, Upload]}>
-  <Container size="large" center>
+  <div class="mx-auto w-full max-w-180 pb-12">
     {#if featureFlagsManager.value.configFile}
       <Alert color="warning" class="my-4 text-dark" title={$t('admin.config_set_by_file')} />
     {/if}
-    <div>
+    <div class="h-10 [&>div]:rounded-full">
       <SearchBar placeholder={$t('search_settings')} bind:name={searchQuery} showLoadingSpinner={false} />
     </div>
     {#each filteredSettings as { component: Component, title, subtitle, key, icon } (key)}
@@ -253,5 +253,5 @@
         <Component />
       </SettingAccordion>
     {/each}
-  </Container>
+  </div>
 </AdminPageLayout>

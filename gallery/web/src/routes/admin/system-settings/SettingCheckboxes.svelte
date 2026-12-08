@@ -33,14 +33,14 @@
 
 <div class="mb-4 w-full">
   <div class="flex h-6.5 place-items-center gap-1">
-    <label class="text-sm font-medium text-primary" for="{name}-select">
+    <label class="text-[15px] font-semibold text-dark" for="{name}-select">
       {label}
     </label>
 
     {#if isEdited}
       <div
         transition:fly={{ x: 10, duration: 200, easing: quintOut }}
-        class="rounded-full bg-orange-100 px-2 text-[10px] text-orange-900"
+        class="rounded-full bg-(--gallery-warning)/15 px-2 text-xs font-medium text-(--gallery-warning)"
       >
         {$t('unsaved_change')}
       </div>
@@ -48,7 +48,7 @@
   </div>
 
   {#if desc}
-    <p class="pb-2 text-sm immich-form-label" id="{name}-desc">
+    <p class="pb-2 text-[13px] text-muted" id="{name}-desc">
       {desc}
     </p>
   {/if}

@@ -12,23 +12,22 @@
 
   let { onClick = undefined, text, fullWidth = false, src = empty1Url, title, class: className }: Props = $props();
 
-  let width = $derived(fullWidth ? 'w-full' : 'w-1/2');
-
-  const hoverClasses = onClick
-    ? `border dark:border-immich-dark-gray hover:bg-immich-primary/5 dark:hover:bg-immich-dark-primary/25`
-    : '';
+  let width = $derived(fullWidth ? 'w-full' : 'w-full max-w-90');
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <svelte:element
   this={onClick ? 'button' : 'div'}
+  type={onClick ? 'button' : undefined}
   onclick={onClick}
-  class="{width} {className} flex flex-col place-content-center place-items-center rounded-3xl bg-gray-50 p-5 dark:bg-immich-dark-gray {hoverClasses}"
+  class="{width} {className} flex flex-col place-content-center place-items-center rounded-2xl p-6 text-center transition-colors duration-[90ms] {onClick
+    ? 'hover:bg-subtle'
+    : ''}"
 >
-  <img {src} alt="" width="500" draggable="false" />
+  <img {src} alt="" width="320" draggable="false" class="opacity-70 grayscale dark:opacity-40" />
 
   {#if title}
-    <h2 class="my-4 text-xl font-medium">{title}</h2>
+    <h2 class="mt-4 text-2xl font-semibold text-dark">{title}</h2>
   {/if}
-  <p class="text-immich-text-gray-500 text-center font-light dark:text-immich-dark-fg">{text}</p>
+  <p class="mt-2 text-[15px] leading-[22px] text-muted">{text}</p>
 </svelte:element>

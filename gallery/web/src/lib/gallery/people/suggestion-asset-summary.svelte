@@ -46,7 +46,7 @@
 
   <button
     type="button"
-    class="flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-gray-500 hover:text-primary dark:text-gray-400"
+    class="flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-muted hover:text-primary"
     aria-expanded={$expanded}
     data-testid="suggestion-context-toggle"
     onclick={() => expanded.set(!$expanded)}
