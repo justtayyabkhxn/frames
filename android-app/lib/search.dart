@@ -382,7 +382,6 @@ class _SearchPageState extends State<SearchPage> {
                 },
               ),
             ],
-            elevation: const WidgetStatePropertyAll(0),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _search(),
             textInputAction: TextInputAction.search,

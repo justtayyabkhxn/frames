@@ -627,7 +627,7 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
               child: k >= r.count
                   ? null
                   : r.assets == null
-                  ? ColoredBox(color: scheme.surfaceContainerHighest)
+                  ? ColoredBox(color: scheme.surfaceContainerHigh)
                   : Thumb(
                       asset: r.assets![k],
                       selected: _selected.contains(r.assets![k].id),
@@ -715,13 +715,13 @@ class _TimelineViewState extends State<TimelineView> with SingleTickerProviderSt
                               height: thumbH,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
+                                color: scheme.secondaryContainer,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
                                 '${month.year}',
                                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                  color: scheme.onPrimaryContainer,
+                                  color: scheme.onSecondaryContainer,
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
                               ),

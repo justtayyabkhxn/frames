@@ -33,7 +33,7 @@ class Thumb extends StatelessWidget {
         child: AnimatedContainer(
           duration: durShort,
           curve: emphasized,
-          color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+          color: selected ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
           child: Stack(
             fit: StackFit.expand,
             children: [

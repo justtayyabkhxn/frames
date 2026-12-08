@@ -47,7 +47,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// A settings-style group: optional label, then rows on a surface-container card with inset dividers.
+/// A settings-style group on the plain page: optional label in the primary colour, then rows with dividers.
 class GroupCard extends StatelessWidget {
   const GroupCard({super.key, this.label, required this.children});
   final String? label;
@@ -56,30 +56,19 @@ class GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (label != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                label!,
-                style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(label!, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
             ),
-          Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-                  children[i],
-                ],
-              ],
-            ),
-          ),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            children[i],
+          ],
         ],
       ),
     );

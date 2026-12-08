@@ -6,22 +6,31 @@ import 'actions.dart';
 import 'api.dart';
 import 'collections.dart';
 import 'edit.dart';
+import 'main.dart' show appTheme;
 import 'motion.dart';
 import 'people.dart';
 import 'timeline.dart';
 
 /// Details sheet: rating, description, date, file, camera, place, tags, albums and faces. Most of it is editable.
-Future<void> showInfo(BuildContext context, Timeline t, Asset a) => showModalBottomSheet(
-  context: context,
-  showDragHandle: true,
-  isScrollControlled: true,
-  builder: (_) => DraggableScrollableSheet(
-    expand: false,
-    initialChildSize: 0.6,
-    maxChildSize: 0.95,
-    builder: (_, scroll) => _Info(timeline: t, asset: a, scroll: scroll),
-  ),
-);
+/// It follows the app's light or dark theme, though the viewer under it is always dark.
+Future<void> showInfo(BuildContext context, Timeline t, Asset a) {
+  final theme = appTheme(context);
+  return showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    backgroundColor: theme.bottomSheetTheme.modalBackgroundColor,
+    builder: (_) => Theme(
+      data: theme,
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        maxChildSize: 0.95,
+        builder: (_, scroll) => _Info(timeline: t, asset: a, scroll: scroll),
+      ),
+    ),
+  );
+}
 
 class _Info extends StatefulWidget {
   const _Info({required this.timeline, required this.asset, required this.scroll});

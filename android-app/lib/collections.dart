@@ -72,8 +72,8 @@ class Cover extends StatelessWidget {
     if (image != null && hero != null) image = Hero(tag: hero!, child: image);
     final photo = Material(
       clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.circular(overlay ? 16 : 12),
-      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(16),
+      color: theme.colorScheme.surfaceContainerHigh,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -456,6 +456,7 @@ class _CollectionsPageState extends State<CollectionsPage> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _reload,
       child: FutureBuilder(
@@ -493,18 +494,23 @@ class _CollectionsPageState extends State<CollectionsPage> {
               () => openCollection(context, 'Archive', 'visibility=archive&order=desc', kind: Kind.archive),
             ),
             (Icons.delete_outline, 'Bin', () => openBin(context)),
+            (Icons.map_outlined, 'Map', () => _push(context, const MapPage())),
+            (Icons.cleaning_services_outlined, 'Free up space', () => _push(context, const CleanupPage())),
           ];
-          Widget tile((IconData, String, VoidCallback) t) => Expanded(
+          // Shortcut tiles, one swipeable row as in Google Photos: icon over a two-line label
+          final tileH = 60 + 2 * lineHeight(context, text.labelLarge);
+          Widget tile((IconData, String, VoidCallback) t) => SizedBox(
+            width: 104,
             child: Card(
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: t.$3,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                  padding: const EdgeInsets.fromLTRB(8, 16, 8, 12),
                   child: Column(
                     children: [
-                      Icon(t.$1),
+                      Icon(t.$1, color: scheme.onSurface),
                       const SizedBox(height: 8),
                       Text(t.$2, maxLines: 2, textAlign: TextAlign.center, style: text.labelLarge),
                     ],
@@ -519,44 +525,16 @@ class _CollectionsPageState extends State<CollectionsPage> {
             child: CustomScrollView(
               slivers: [
                 const SliverAppBar(floating: true, title: Text('Collections')),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  sliver: SliverList.list(
-                    children: [
-                      for (var r = 0; r < tiles.length; r += 4)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (var i = r; i < r + 4; i++) ...[
-                                  if (i > r) const SizedBox(width: 8),
-                                  tile(tiles[i]),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
                 SliverToBoxAdapter(
-                  child: GroupCard(
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.map_outlined),
-                        title: const Text('Map'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _push(context, const MapPage()),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.cleaning_services_outlined),
-                        title: const Text('Free up space'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _push(context, const CleanupPage()),
-                      ),
-                    ],
+                  child: SizedBox(
+                    height: tileH + 16,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      itemCount: tiles.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, i) => Entrance(index: i, child: tile(tiles[i])),
+                    ),
                   ),
                 ),
                 if (!snap.hasData)

@@ -48,7 +48,7 @@ class _ConnectPageState extends State<ConnectPage> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: scheme.surfaceContainer,
+      backgroundColor: scheme.surface,
       body: SafeArea(
         // The screen rises in gently on first open
         child: TweenAnimationBuilder<double>(

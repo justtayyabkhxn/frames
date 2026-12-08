@@ -16,48 +16,58 @@ Future<void> main() async {
   runApp(const FramesApp());
 }
 
-// "Mat board" tokens, shared with the web UI (docs/superpowers/specs/2026-12-08-frames-redesign.md)
+// Google Photos style tokens (Material 3 baseline), the same values as the web UI
 const _light = {
-  'chrome': Color(0xFFF3F1ED),
-  'surface': Color(0xFFFDFCFA),
-  'surfaceContainer': Color(0xFFEAE7E2),
-  'surfaceContainerHigh': Color(0xFFD9D4CD),
-  'outlineVariant': Color(0xFFD9D4CD),
-  'outline': Color(0xFF8A847C),
-  'onSurface': Color(0xFF1C1B19),
-  'onSurfaceVariant': Color(0xFF57534D),
-  'primary': Color(0xFF4A44C6),
+  'surface': Color(0xFFFFFFFF),
+  'surfaceContainerLow': Color(0xFFF8FAFD),
+  'surfaceContainer': Color(0xFFF0F4F9),
+  'surfaceContainerHigh': Color(0xFFE9EEF6),
+  'surfaceContainerHighest': Color(0xFFDDE3EA),
+  'outlineVariant': Color(0xFFC4C7C5),
+  'outline': Color(0xFF747775),
+  'onSurface': Color(0xFF1F1F1F),
+  'onSurfaceVariant': Color(0xFF444746),
+  'primary': Color(0xFF0B57D0),
   'onPrimary': Color(0xFFFFFFFF),
-  'primaryContainer': Color(0xFFE4E1FF),
-  'onPrimaryContainer': Color(0xFF1A1466),
-  'inversePrimary': Color(0xFFC3C0FF),
+  'primaryContainer': Color(0xFFD3E3FD),
+  'onPrimaryContainer': Color(0xFF041E49),
+  'pill': Color(0xFFD3E3FD),
+  'onPill': Color(0xFF041E49),
+  'inverseSurface': Color(0xFF303030),
+  'onInverseSurface': Color(0xFFF2F2F2),
+  'inversePrimary': Color(0xFFA8C7FA),
   'error': Color(0xFFB3261E),
   'onError': Color(0xFFFFFFFF),
   'errorContainer': Color(0xFFF9DEDC),
   'onErrorContainer': Color(0xFF410E0B),
-  'success': Color(0xFF1E6B3A),
+  'success': Color(0xFF146C2E),
   'warning': Color(0xFF8A5300),
 };
 
 const _dark = {
-  'chrome': Color(0xFF1B1A18),
-  'surface': Color(0xFF121110),
-  'surfaceContainer': Color(0xFF22201E),
-  'surfaceContainerHigh': Color(0xFF2A2825),
-  'outlineVariant': Color(0xFF3A3733),
-  'outline': Color(0xFF8F8981),
-  'onSurface': Color(0xFFECE9E4),
-  'onSurfaceVariant': Color(0xFFB4AEA6),
-  'primary': Color(0xFFC3C0FF),
-  'onPrimary': Color(0xFF221C8A),
-  'primaryContainer': Color(0xFF3A34B0),
-  'onPrimaryContainer': Color(0xFFE4E1FF),
-  'inversePrimary': Color(0xFF4A44C6),
+  'surface': Color(0xFF131314),
+  'surfaceContainerLow': Color(0xFF1B1B1B),
+  'surfaceContainer': Color(0xFF1E1F20),
+  'surfaceContainerHigh': Color(0xFF282A2C),
+  'surfaceContainerHighest': Color(0xFF333537),
+  'outlineVariant': Color(0xFF444746),
+  'outline': Color(0xFF8E918F),
+  'onSurface': Color(0xFFE3E3E3),
+  'onSurfaceVariant': Color(0xFFC4C7C5),
+  'primary': Color(0xFFA8C7FA),
+  'onPrimary': Color(0xFF062E6F),
+  'primaryContainer': Color(0xFF0842A0),
+  'onPrimaryContainer': Color(0xFFD3E3FD),
+  'pill': Color(0xFF004A77),
+  'onPill': Color(0xFFC2E7FF),
+  'inverseSurface': Color(0xFFE3E3E3),
+  'onInverseSurface': Color(0xFF303030),
+  'inversePrimary': Color(0xFF0B57D0),
   'error': Color(0xFFF2B8B5),
   'onError': Color(0xFF601410),
   'errorContainer': Color(0xFF8C1D18),
   'onErrorContainer': Color(0xFFF9DEDC),
-  'success': Color(0xFF8FD6A3),
+  'success': Color(0xFF6DD58C),
   'warning': Color(0xFFF5C16C),
 };
 
@@ -81,6 +91,7 @@ class FramesColors extends ThemeExtension<FramesColors> {
 
 ThemeData _theme(Brightness b) {
   final c = b == Brightness.light ? _light : _dark;
+  // The light-blue pill (navigation, selection, chips) is the secondary container
   final scheme = ColorScheme(
     brightness: b,
     primary: c['primary']!,
@@ -89,8 +100,8 @@ ThemeData _theme(Brightness b) {
     onPrimaryContainer: c['onPrimaryContainer']!,
     secondary: c['primary']!,
     onSecondary: c['onPrimary']!,
-    secondaryContainer: c['primaryContainer']!,
-    onSecondaryContainer: c['onPrimaryContainer']!,
+    secondaryContainer: c['pill']!,
+    onSecondaryContainer: c['onPill']!,
     tertiary: c['primary']!,
     onTertiary: c['onPrimary']!,
     tertiaryContainer: c['primaryContainer']!,
@@ -103,17 +114,17 @@ ThemeData _theme(Brightness b) {
     onSurface: c['onSurface']!,
     onSurfaceVariant: c['onSurfaceVariant']!,
     surfaceContainerLowest: c['surface']!,
-    surfaceContainerLow: c['chrome']!,
-    surfaceContainer: c['chrome']!,
-    surfaceContainerHigh: c['surfaceContainer']!,
-    surfaceContainerHighest: c['surfaceContainerHigh']!,
+    surfaceContainerLow: c['surfaceContainerLow']!,
+    surfaceContainer: c['surfaceContainer']!,
+    surfaceContainerHigh: c['surfaceContainerHigh']!,
+    surfaceContainerHighest: c['surfaceContainerHighest']!,
     outline: c['outline']!,
     outlineVariant: c['outlineVariant']!,
     shadow: Colors.black,
     scrim: Colors.black,
     surfaceTint: Colors.transparent,
-    inverseSurface: c['onSurface']!,
-    onInverseSurface: c['surface']!,
+    inverseSurface: c['inverseSurface']!,
+    onInverseSurface: c['onInverseSurface']!,
     inversePrimary: c['inversePrimary']!,
   );
   // Parkinsans is a variable font: each style's weight goes on the wght axis
@@ -124,37 +135,44 @@ ThemeData _theme(Brightness b) {
     fontWeight: w,
     fontVariations: [FontVariation('wght', w.value.toDouble())],
   );
+  // Material 3 type scale: regular display, headline and large title; medium titles and labels
   const w4 = FontWeight.w400, w5 = FontWeight.w500, w6 = FontWeight.w600;
   final text = TextTheme(
-    displayLarge: weighted(57, 64, w6, -0.02),
-    displayMedium: weighted(45, 52, w6, -0.02),
-    displaySmall: weighted(36, 44, w6, -0.02),
-    headlineLarge: weighted(32, 40, w6, -0.015),
-    headlineMedium: weighted(28, 36, w6, -0.015),
-    headlineSmall: weighted(24, 32, w6, -0.01),
-    titleLarge: weighted(22, 28, w6, -0.01),
-    titleMedium: weighted(18, 24, w6),
-    titleSmall: weighted(15, 20, w6),
-    bodyLarge: weighted(15, 22, w4),
-    bodyMedium: weighted(15, 22, w4),
-    bodySmall: weighted(13, 18, w4, 0.005),
-    labelLarge: weighted(14, 20, w5, 0.005),
-    labelMedium: weighted(12, 16, w5, 0.02),
-    labelSmall: weighted(11, 16, w5, 0.02),
+    displayLarge: weighted(57, 64, w4, -0.005),
+    displayMedium: weighted(45, 52, w4),
+    displaySmall: weighted(36, 44, w4),
+    headlineLarge: weighted(32, 40, w4),
+    headlineMedium: weighted(28, 36, w4),
+    headlineSmall: weighted(24, 32, w4),
+    titleLarge: weighted(22, 28, w4),
+    titleMedium: weighted(16, 24, w5, 0.01),
+    titleSmall: weighted(14, 20, w5, 0.007),
+    bodyLarge: weighted(16, 24, w4, 0.01),
+    bodyMedium: weighted(14, 20, w4, 0.01),
+    bodySmall: weighted(12, 16, w4, 0.02),
+    labelLarge: weighted(14, 20, w5, 0.007),
+    labelMedium: weighted(12, 16, w5, 0.03),
+    labelSmall: weighted(11, 16, w5, 0.04),
   );
   final label = text.labelLarge!;
-  // Floating things sit one step lighter in dark, where shadows barely show
-  final float = b == Brightness.light ? scheme.surface : scheme.surfaceContainerHigh;
-  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none);
+  // Raised things (dialogs, menus, sheets) are white in light, one step up from the page in dark
+  final float = b == Brightness.light ? scheme.surface : scheme.surfaceContainer;
+  final field = OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none);
   const pill = StadiumBorder();
   const button = Size(64, 40);
+  WidgetStateProperty<T> bySelected<T>(T selected, T other) =>
+      WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? selected : other);
+  WidgetStateProperty<T> byFocused<T>(T focused, T other) =>
+      WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused) ? focused : other);
   return ThemeData(
     colorScheme: scheme,
     fontFamily: 'Parkinsans',
     textTheme: text,
     extensions: [FramesColors(success: c['success']!, warning: c['warning']!)],
     scaffoldBackgroundColor: scheme.surface,
+    canvasColor: scheme.surface,
     iconTheme: IconThemeData(color: scheme.onSurfaceVariant, size: 24),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1, thickness: 1),
     appBarTheme: AppBarThemeData(
       backgroundColor: scheme.surface,
       foregroundColor: scheme.onSurface,
@@ -164,42 +182,58 @@ ThemeData _theme(Brightness b) {
       titleTextStyle: text.titleLarge!.copyWith(color: scheme.onSurface),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: scheme.surfaceContainer,
-      indicatorColor: scheme.primaryContainer,
+      backgroundColor: scheme.surface,
+      indicatorColor: scheme.secondaryContainer,
+      indicatorShape: pill,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      height: 72,
+      height: 80,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (s) => label.copyWith(color: s.contains(WidgetState.selected) ? scheme.onSurface : scheme.onSurfaceVariant),
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (s) => IconThemeData(
-          size: 24,
-          color: s.contains(WidgetState.selected) ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+      labelTextStyle: bySelected(
+        text.labelMedium!.copyWith(
+          color: scheme.onSurface,
+          fontWeight: w6,
+          fontVariations: const [FontVariation('wght', 600)],
         ),
+        text.labelMedium!.copyWith(color: scheme.onSurfaceVariant),
+      ),
+      iconTheme: bySelected(
+        IconThemeData(size: 24, color: scheme.onSecondaryContainer),
+        IconThemeData(size: 24, color: scheme.onSurfaceVariant),
       ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: scheme.surfaceContainerHigh,
+      color: scheme.surfaceContainer,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     chipTheme: ChipThemeData(
-      shape: pill,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       side: BorderSide(color: scheme.outlineVariant),
-      selectedColor: scheme.primaryContainer,
-      checkmarkColor: scheme.onPrimaryContainer,
-      labelStyle: label.copyWith(color: scheme.onSurface),
+      selectedColor: scheme.secondaryContainer,
+      checkmarkColor: scheme.onSecondaryContainer,
+      labelStyle: label.copyWith(color: scheme.onSurfaceVariant),
+      secondaryLabelStyle: label.copyWith(color: scheme.onSecondaryContainer),
+    ),
+    // A filled pill that lifts to the raised colour with a shadow while typing
+    searchBarTheme: SearchBarThemeData(
+      elevation: byFocused<double>(2, 0),
+      backgroundColor: byFocused(float, scheme.surfaceContainerHigh),
+      shadowColor: const WidgetStatePropertyAll(Colors.black),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      shape: const WidgetStatePropertyAll(pill),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16)),
+      textStyle: WidgetStatePropertyAll(text.bodyLarge!.copyWith(color: scheme.onSurface)),
+      hintStyle: WidgetStatePropertyAll(text.bodyLarge!.copyWith(color: scheme.onSurfaceVariant)),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: float,
       surfaceTintColor: Colors.transparent,
       elevation: 6,
       shadowColor: Colors.black,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      titleTextStyle: text.titleLarge!.copyWith(color: scheme.onSurface),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      titleTextStyle: text.headlineSmall!.copyWith(color: scheme.onSurface),
       contentTextStyle: text.bodyMedium!.copyWith(color: scheme.onSurfaceVariant),
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -210,11 +244,12 @@ ThemeData _theme(Brightness b) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: scheme.surface,
+      backgroundColor: float,
+      modalBackgroundColor: float,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       dragHandleColor: scheme.outline,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
@@ -222,7 +257,7 @@ ThemeData _theme(Brightness b) {
       actionTextColor: scheme.inversePrimary,
       contentTextStyle: text.bodyMedium!.copyWith(color: scheme.onInverseSurface),
       elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
     listTileTheme: ListTileThemeData(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -252,7 +287,7 @@ ThemeData _theme(Brightness b) {
       circularTrackColor: scheme.surfaceContainerHighest,
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: scheme.inverseSurface, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: scheme.inverseSurface, borderRadius: BorderRadius.circular(4)),
       textStyle: text.bodySmall!.copyWith(color: scheme.onInverseSurface),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
@@ -265,6 +300,13 @@ final framesLight = _theme(Brightness.light);
 
 /// Also the viewer's theme in both modes: it is always black with white controls.
 final framesDark = _theme(Brightness.dark);
+
+/// The app's own light or dark theme, for sheets opened from the always-dark viewer.
+ThemeData appTheme(BuildContext context) => switch (Settings.theme.value) {
+  ThemeMode.light => framesLight,
+  ThemeMode.dark => framesDark,
+  ThemeMode.system => MediaQuery.platformBrightnessOf(context) == Brightness.dark ? framesDark : framesLight,
+};
 
 class FramesApp extends StatefulWidget {
   const FramesApp({super.key});
