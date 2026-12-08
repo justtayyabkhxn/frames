@@ -14,6 +14,8 @@ const SUGGEST = {
   'camera-lens-model': [EXIF('LensModel'), ['lensModel']],
 };
 const ADDR = ['city', 'state', 'country'];
+/** Smart search ranks at most this many lens hits (results and facets alike). */
+const MAX_HITS = 20000;
 const NO_ADDR = { city: null, state: null, country: null };
 /** Same split as assetDto's exifInfo: most specific name is the city, the last the country. */
 const split = (a) => ({
@@ -21,6 +23,31 @@ const split = (a) => ({
   state: a.length > 2 ? a[1] : null,
   country: a.length > 1 ? a.at(-1) : null,
 });
+
+/**
+ * Files whose address matches :qa<key> for `keys`, built like addresses() + split() in SQL: each used place's name
+ * is translated once (:qlang), a file's names run most specific first with repeats dropped, and only files at a
+ * place named like the first filter are ranked.
+ */
+const addrSql = (keys) => `n.id IN (
+  WITH t AS MATERIALIZED (
+    SELECT osm_id, admin_level AS lvl, coalesce(nullif(CASE WHEN json_valid(other_names)
+      THEN (SELECT value FROM json_each(other_names) WHERE key = :qlang) END, ''), name) AS nm
+    FROM planet WHERE osm_id IN (SELECT osm_id FROM places)),
+  d AS (
+    SELECT p.fileid, t.nm, t.lvl, lag(t.nm) OVER (PARTITION BY p.fileid ORDER BY t.lvl DESC) AS prev
+    FROM places p JOIN t ON t.osm_id = p.osm_id
+    WHERE p.fileid IN (SELECT fileid FROM places WHERE osm_id IN (SELECT osm_id FROM t WHERE nm = :qa${keys[0]}))),
+  k AS (
+    SELECT fileid, nm, row_number() OVER (PARTITION BY fileid ORDER BY lvl DESC) AS i, count(*) OVER (PARTITION BY fileid) AS c
+    FROM d WHERE prev IS NOT nm)
+  SELECT fileid FROM k GROUP BY fileid HAVING ${keys.map((k) => ADDR_AT[k]).join(' AND ')})`;
+/** split()'s positions: city first, state second of three or more, country last of two or more. */
+const ADDR_AT = {
+  city: 'max(CASE WHEN i = 1 THEN nm END) = :qacity',
+  state: 'max(c) > 2 AND max(CASE WHEN i = 2 THEN nm END) = :qastate',
+  country: 'max(c) > 1 AND max(CASE WHEN i = c THEN nm END) = :qacountry',
+};
 
 /** A search body -> query params, so bodies and GET filters share one code path. */
 const params = (b) => {
@@ -33,6 +60,8 @@ const params = (b) => {
 /** Search, suggestions, places and map markers for Gallery's UI. */
 export function registerSearch(router, ctx, A) {
   const { db } = ctx;
+  const hasPlanet = () =>
+    db.q("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('planet', 'places')").get().n === 2;
   const tr = (r) => {
     try {
       return JSON.parse(r.other_names)[ctx.language] || r.name;
@@ -67,17 +96,8 @@ export function registerSearch(router, ctx, A) {
     return out;
   }
 
-  /** Ids (JSON) of the files `sub` selects whose address matches p's values for `keys`. */
-  const addrIds = (p, keys, sub, args) =>
-    JSON.stringify(
-      [...addresses(sub, args)].filter(([, a]) => keys.every((k) => split(a)[k] === p.get(k))).map(([id]) => id),
-    );
-
-  /**
-   * Gallery's search filters -> { from, args } over media m / nodes n; `drop` skips some filters (facets).
-   * `memo` (one per request) matches each set of place filters once over the whole scope instead of per call.
-   */
-  function where(q, drop = [], scope = '', scopeArgs = {}, memo) {
+  /** Gallery's search filters -> { from, args } over media m / nodes n; `drop` skips some filters (facets). */
+  function where(q, drop = [], scope = '', scopeArgs = {}) {
     const p = new URLSearchParams();
     for (const [k, v] of q) if (!drop.includes(k)) p.append(k, k === 'personIds' ? v.replace(/^person:/, '') : v);
     if (p.has('mediaType')) p.set('type', p.get('mediaType'));
@@ -96,24 +116,22 @@ export function registerSearch(router, ctx, A) {
       add(`coalesce(${EXIF('Description')}, ${EXIF('ImageDescription')}, '') LIKE :qdesc`, {
         qdesc: `%${p.get('description')}%`,
       });
-    let sql = from + w.map((s) => ` AND ${s}`).join('') + scope;
     const addr = ADDR.filter((k) => p.get(k));
-    if (addr.length) {
-      // ponytail: address filters resolve in JS over all candidates; an SQL join on planet if libraries get huge
-      const key = addr.join();
-      const inScope = `SELECT n.id FROM media m JOIN nodes n ON n.id = m.id WHERE 1${scope}`;
-      if (memo && !memo.has(key)) memo.set(key, addrIds(p, addr, inScope, scopeArgs));
-      args.qaddr = memo?.get(key) ?? addrIds(p, addr, `SELECT n.id ${sql}`, args);
-      sql += ' AND n.id IN (SELECT value FROM json_each(:qaddr))';
-    }
-    return { from: sql, args };
+    if (addr.length && !hasPlanet())
+      add('0'); // no planet tables until places are set up
+    else if (addr.length)
+      add(addrSql(addr), {
+        qlang: ctx.language ?? null,
+        ...Object.fromEntries(addr.map((k) => [`qa${k}`, p.get(k)])),
+      });
+    return { from: from + w.map((s) => ` AND ${s}`).join('') + scope, args };
   }
 
   const all = (w, sql) => db.prepare(sql(w.from)).all(w.args);
-  const suggest = (q, type, scope, scopeArgs, memo) => {
+  const suggest = (q, type, scope, scopeArgs) => {
     const [src, drop] = SUGGEST[type] ?? [];
     if (!src) throw badRequest(`Unknown suggestion type ${type}`);
-    const w = where(q, drop, scope, scopeArgs, memo);
+    const w = where(q, drop, scope, scopeArgs);
     if (ADDR.includes(src))
       return [...new Set([...addresses(`SELECT n.id ${w.from}`, w.args).values()].map((a) => split(a)[src]))]
         .filter(Boolean)
@@ -123,8 +141,7 @@ export function registerSearch(router, ctx, A) {
 
   /** Filter panel facets; each one is narrowed by every active filter except its own. */
   function facets(q, scope = '', scopeArgs = {}) {
-    const memo = new Map();
-    const w = (drop) => where(q, drop, scope, scopeArgs, memo);
+    const w = (drop) => where(q, drop, scope, scopeArgs);
     const exists = (drop, cond) => all(w(drop), (f) => `SELECT 1 ${f} AND ${cond} LIMIT 1`).length > 0;
     const people = all(
       w(['personIds', 'personId']),
@@ -134,8 +151,8 @@ export function registerSearch(router, ctx, A) {
     );
     const album = 'n.id IN (SELECT fileid FROM album_files)';
     return {
-      countries: suggest(q, 'country', scope, scopeArgs, memo),
-      cameraMakes: suggest(q, 'camera-make', scope, scopeArgs, memo),
+      countries: suggest(q, 'country', scope, scopeArgs),
+      cameraMakes: suggest(q, 'camera-make', scope, scopeArgs),
       people: people.filter((r) => r.name).map((r) => ({ id: toUuid('person', r.id), name: r.name })),
       hasUnnamedPeople: people.some((r) => !r.name),
       tags: all(
@@ -187,37 +204,47 @@ export function registerSearch(router, ctx, A) {
     return response(rows, pg);
   });
 
-  // ponytail: one lens query of the top 500 hits, filtered and paged here; page it in lens if 500 is too few
-  async function smartHits(b) {
+  /** Lens's best `limit` hits (fewer means there are no more), as fileids best first. */
+  async function smartHits(b, limit) {
     if (ctx.lens?.state !== 'ready') throw new HttpError(503, 'Smart search is not available');
     const text = String(b.query ?? '').trim();
     if (!text) throw badRequest('Search text must not be empty');
-    const { hits = [] } = await ctx.lens.post('/v1/search', { text, limit: 500 }, SEARCH_TIMEOUT);
-    return JSON.stringify(hits.map((h) => Number(h.fileid)));
+    const { hits = [] } = await ctx.lens.post('/v1/search', { text, limit }, SEARCH_TIMEOUT);
+    return hits.map((h) => Number(h.fileid));
   }
   const HITS = ' AND n.id IN (SELECT value FROM json_each(:qhits))';
 
+  /** Filters drop hits, so lens is asked for more until the page is full, lens runs out, or MAX_HITS. */
   A.post('/search/smart', async (req) => {
     const b = await readJson(req);
-    const hits = await smartHits(b);
-    const { from, args } = where(params(b), [], HITS, { qhits: hits });
-    const byId = new Map(
-      db
-        .prepare(`SELECT DISTINCT ${ASSET_SELECT} ${from}`)
-        .all(args)
-        .map((r) => [r.id, r]),
-    );
     const pg = page(b, 100);
-    const ranked = JSON.parse(hits)
-      .map((id) => byId.get(id))
-      .filter(Boolean);
-    return response(ranked.slice((pg.page - 1) * pg.size, pg.page * pg.size + 1), pg);
+    const want = pg.page * pg.size + 1;
+    for (let limit = Math.min(MAX_HITS, Math.max(500, want * 2)); ; limit = Math.min(MAX_HITS, limit * 4)) {
+      const hits = await smartHits(b, limit);
+      const { from, args } = where(params(b), [], HITS, { qhits: JSON.stringify(hits) });
+      const ok = new Set(all({ from, args }, (f) => `SELECT DISTINCT n.id ${f}`).map((r) => r.id));
+      const ranked = hits.filter((id) => ok.has(id));
+      if (ranked.length < want && hits.length === limit && limit < MAX_HITS) continue;
+      const ids = ranked.slice((pg.page - 1) * pg.size, want);
+      const rows = new Map(
+        db
+          .prepare(
+            `SELECT ${ASSET_SELECT} FROM media m JOIN nodes n ON n.id = m.id WHERE n.id IN (SELECT value FROM json_each(?))`,
+          )
+          .all(JSON.stringify(ids))
+          .map((r) => [r.id, r]),
+      );
+      return response(
+        ids.map((id) => rows.get(id)),
+        pg,
+      );
+    }
   });
 
   A.post('/search/smart/facets', async (req) => {
     const b = await readJson(req);
     const q = params(b);
-    const scope = [HITS, { qhits: await smartHits(b) }];
+    const scope = [HITS, { qhits: JSON.stringify(await smartHits(b, MAX_HITS)) }];
     const w = where(q, [], ...scope);
     const timeBuckets = all(
       w,

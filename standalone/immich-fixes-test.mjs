@@ -301,6 +301,7 @@ assert.ok(destroyed);
   if (fs.existsSync(ffmpeg)) {
     const h = setup();
     h.ctx.ff = { ffmpeg };
+    h.ctx.dataDir = h.tmp;
     const v = h.media('v/clip.avi', '2024-01-01T10:00:00', { video: true });
     h.db.exec(`UPDATE nodes SET mime = 'video/x-msvideo' WHERE id = ${v}`);
     fs.mkdirSync(path.join(h.tmp, 'v'));
@@ -313,6 +314,15 @@ assert.ok(destroyed);
       [200, 'video/mp4', 'ftyp'],
     );
     assert.ok(mp4.body.includes('moof'));
+    // The conversion is kept: later plays get the file itself, with Range so the player can seek
+    const kept = path.join(h.tmp, 'previews', 'playback');
+    for (let i = 0; i < 200 && !fs.readdirSync(kept).some((f) => f.endsWith('.mp4')); i++)
+      await new Promise((r) => setTimeout(r, 50));
+    const seek = await h.call('GET', `/api/assets/${U(v)}/video/playback`, undefined, { range: 'bytes=4-7' });
+    assert.deepEqual(
+      [seek.status, seek.headers['Content-Type'], seek.body.toString('latin1')],
+      [206, 'video/mp4', 'ftyp'],
+    );
     const raw = await h.call('GET', `/api/assets/${U(v)}/video/playback`, undefined, { 'x-api-key': 'code' });
     assert.equal(raw.headers['Content-Type'], 'video/x-msvideo');
     // The same for one in the Bin

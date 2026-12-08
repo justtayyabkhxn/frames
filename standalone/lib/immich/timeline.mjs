@@ -3,9 +3,11 @@ import { maybeId, toUuid } from './ids.mjs';
 const iso = (sec) => new Date(sec * 1000).toISOString();
 const archived = 'n.archived = 1';
 const yearly = (q) => q.get('bucketSize') === 'year';
+/** The timeline's date: taken (local wall clock), or added (UTC, Immich's createdAt) for orderBy=createdAt. */
+const dateOf = (q) => (q.get('orderBy') === 'createdAt' ? 'm.added' : 'm.datetaken');
 /** Gallery's bucket key: the month ('2024-03-01'), or the year ('2024-01-01') for bucketSize=year. */
-const bucketOf = (q) => `strftime('%Y-${yearly(q) ? '01' : '%m'}-01', m.datetaken, 'unixepoch')`;
-/** The bucket starting at `tb` as a datetaken range, which an index can serve (strftime cannot). */
+const bucketOf = (q) => `strftime('%Y-${yearly(q) ? '01' : '%m'}-01', ${dateOf(q)}, 'unixepoch')`;
+/** The bucket starting at `tb` as a date range, which an index can serve (strftime cannot). */
 const range = (tb, q) => {
   const d = new Date(`${String(tb).slice(0, 10)}T00:00:00Z`);
   const tlo = d.getTime() / 1000;
@@ -20,7 +22,7 @@ const range = (tb, q) => {
  * media_livevideo out of it: only media_liveid finds the companion without walking every hidden video.
  */
 export const ASSET_SELECT = `n.id, n.path, n.name, n.mime, n.size, n.favorite, n.etag, n.mtime, m.w, m.h, m.datetaken, m.epoch,
-  m.isvideo, m.video_duration, m.liveid, m.pano, m.lat, m.lon, m.exif, m.indexed_at,
+  m.isvideo, m.video_duration, m.liveid, m.pano, m.lat, m.lon, m.exif, m.indexed_at, m.added,
   (SELECT lv.id FROM media lv WHERE m.liveid <> 'self__trailer' AND lv.liveid = m.liveid AND +lv.livevideo = 1 LIMIT 1) AS livevideo_id,
   ${archived} AS archived`;
 
@@ -115,8 +117,8 @@ export function registerTimeline(router, ctx, A) {
     const { f, from } = assetFilter(ctx, q);
     const rows = db
       .prepare(
-        `SELECT DISTINCT ${ASSET_SELECT} ${from} AND m.datetaken >= :tlo AND m.datetaken < :thi
-         ORDER BY m.datetaken ${order(q)}, n.id ${order(q)} ${first ? 'LIMIT 1' : ''}`,
+        `SELECT DISTINCT ${ASSET_SELECT} ${from} AND ${dateOf(q)} >= :tlo AND ${dateOf(q)} < :thi
+         ORDER BY ${dateOf(q)} ${order(q)}, n.id ${order(q)} ${first ? 'LIMIT 1' : ''}`,
       )
       .all({ ...f.args, ...range(q.get('timeBucket'), q) });
     const col = (fn) => rows.map(fn);
@@ -124,7 +126,7 @@ export function registerTimeline(router, ctx, A) {
       id: col((r) => toUuid('asset', r.id)),
       ownerId: col(owner),
       ratio: col((r) => (r.w && r.h ? r.w / r.h : 1)),
-      createdAt: col((r) => iso(r.indexed_at || r.mtime || 0)),
+      createdAt: col((r) => iso(r.added ?? r.indexed_at)),
       fileCreatedAt: col((r) => iso(r.epoch)),
       localOffsetHours: col((r) => (r.datetaken - r.epoch) / 3600),
       isFavorite: col((r) => !!r.favorite),

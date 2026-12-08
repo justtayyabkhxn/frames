@@ -106,6 +106,15 @@ export function openDb(file) {
   // Archive is a mark (files stay where they are); older versions moved files into <library>/.archive
   if (!db.q("SELECT 1 FROM pragma_table_info('nodes') WHERE name = 'archived'").get())
     db.exec('ALTER TABLE nodes ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
+  // Date added (Immich's createdAt): first seen, which re-indexing (an upsert) never changes; older rows start at indexed_at
+  if (!db.q("SELECT 1 FROM pragma_table_info('media') WHERE name = 'added'").get())
+    db.exec('ALTER TABLE media ADD COLUMN added INTEGER');
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS media_set_added AFTER INSERT ON media WHEN NEW.added IS NULL
+      BEGIN UPDATE media SET added = NEW.indexed_at WHERE id = NEW.id; END;
+    CREATE INDEX IF NOT EXISTS media_added ON media (added);
+    UPDATE media SET added = indexed_at WHERE added IS NULL;
+  `);
   db.getKv = (key, def) => db.q('SELECT value FROM kv WHERE key = ?').get(key)?.value ?? def;
   db.setKv = (key, value) =>
     db

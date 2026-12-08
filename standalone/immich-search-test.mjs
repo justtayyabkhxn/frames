@@ -1,5 +1,8 @@
 // Self-check for Immich search, suggestions, places and map: node standalone/immich-search-test.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { openDb } from './lib/db.mjs';
 import { setup } from './immich-harness.mjs';
 import { toUuid } from './lib/immich/ids.mjs';
 import { registerSearch } from './lib/immich/search.mjs';
@@ -7,7 +10,7 @@ import { registerSearch } from './lib/immich/search.mjs';
 let hits = [];
 const { api, call, media, db, ctx, lensCalls } = setup({
   register: (router, ctx, A) => registerSearch(router, ctx, A),
-  lensPost: (p) => (p === '/v1/search' ? { hits } : {}),
+  lensPost: (p, b) => (p === '/v1/search' ? { hits: hits.slice(0, b.limit) } : {}),
 });
 
 db.exec(`
@@ -84,10 +87,44 @@ assert.deepEqual(sf.countries, ['France']);
 assert.deepEqual(sf.timeBuckets, [{ timeBucket: '2024-06-01', count: 1 }]);
 const sfg = await api('POST', '/api/search/smart/facets', { query: 'tower', country: 'Germany' });
 assert.deepEqual([sfg.total, sfg.cameraMakes, sfg.countries], [1, ['Canon'], ['France', 'Germany']]);
+// Deep pages: hits the filters drop make Frames ask lens for more, until the page fills or lens runs out
+hits = [...Array(1200).fill({ fileid: 999, score: 0.5 }), { fileid: b, score: 0.4 }, { fileid: a, score: 0.3 }];
+const before = lensCalls.length;
+const deep = await api('POST', '/api/search/smart', { query: 'tower', size: 1 });
+assert.deepEqual([ids(deep), deep.assets.nextPage], [U(b), '2']);
+assert.deepEqual(
+  lensCalls.slice(before).map((c) => c[2].limit),
+  [500, 2000],
+);
+const deep2 = await api('POST', '/api/search/smart', { query: 'tower', size: 1, page: 2 });
+assert.deepEqual([ids(deep2), deep2.assets.nextPage], [U(a), null]);
+assert.deepEqual(ids(await api('POST', '/api/search/smart', { query: 'tower', size: 1, page: 3 })), []);
+assert.deepEqual(ids(await api('POST', '/api/search/smart', { query: 'tower', city: 'Munich' })), U(a));
+assert.equal((await api('POST', '/api/search/smart/facets', { query: 'tower' })).total, 2);
+assert.equal(lensCalls.at(-1)[2].limit, 20000);
 const lens = ctx.lens;
 ctx.lens = undefined;
 assert.equal((await call('POST', '/api/search/smart', { query: 'x' })).status, 503);
 ctx.lens = lens;
+
+/* place filters: translated names, and split()'s positions (no state with two names, a repeated name counts once) */
+ctx.language = 'de';
+assert.deepEqual(ids(await search({ country: 'Deutschland' })), U(a));
+assert.deepEqual(ids(await search({ country: 'Germany' })), []);
+ctx.language = undefined;
+db.exec(`INSERT INTO planet VALUES (10, 2, 'Singapore', NULL), (11, 4, 'Singapore', NULL), (12, 8, 'Ang Mo Kio', NULL),
+  (13, 2, 'Monaco', NULL), (14, 8, 'Monte Carlo', NULL)`);
+const sg = media('trip/sg.jpg', '2023-01-01T10:00:00');
+const mc = media('trip/mc.jpg', '2023-01-02T10:00:00');
+geo(sg, 1.37, 103.85, [10, 11, 12]);
+geo(mc, 43.74, 7.43, [13, 14]);
+assert.deepEqual(ids(await search({ city: 'Ang Mo Kio', country: 'Singapore' })), U(sg));
+assert.deepEqual(ids(await search({ state: 'Singapore' })), []);
+assert.deepEqual(ids(await search({ city: 'Monte Carlo', country: 'Monaco' })), U(mc));
+assert.deepEqual(ids(await search({ state: 'Monaco' })), []);
+assert.deepEqual(ids(await search({ city: 'Munich', state: 'Bavaria', country: 'Germany' })), U(a));
+assert.deepEqual(ids(await search({ city: 'Munich', country: 'France' })), []);
+db.exec(`DELETE FROM places WHERE fileid IN (${sg}, ${mc}); DELETE FROM nodes WHERE id IN (${sg}, ${mc})`);
 
 /* suggestions */
 const sug = (q) => api('GET', `/api/search/suggestions?${q}`);
@@ -179,5 +216,55 @@ assert.deepEqual(
   ['Alice'],
 );
 assert.equal((await api('GET', `/api/people/${toUuid('person', 9)}`)).name, 'Bob');
+
+// Recently added: orderBy=createdAt buckets and orders by the date added (UTC), not the date taken
+db.q('UPDATE media SET added = ? WHERE id = ?').run(Date.parse('2025-03-10T00:00:00Z') / 1000, a);
+db.q('UPDATE media SET added = ? WHERE id = ?').run(Date.parse('2025-03-20T00:00:00Z') / 1000, b);
+db.q('UPDATE media SET added = ? WHERE id = ?').run(Date.parse('2025-01-05T00:00:00Z') / 1000, c);
+assert.deepEqual(await api('GET', '/api/timeline/buckets?orderBy=createdAt'), [
+  { timeBucket: '2025-03-01', count: 2 },
+  { timeBucket: '2025-01-01', count: 1 },
+]);
+const added = await api('GET', '/api/timeline/bucket?orderBy=createdAt&timeBucket=2025-03-01');
+assert.deepEqual([added.id, added.createdAt[0]], [U(b, a), '2025-03-20T00:00:00.000Z']);
+assert.deepEqual(
+  (await api('GET', '/api/timeline/bucket?orderBy=createdAt&order=asc&timeBucket=2025-03-01')).id,
+  U(a, b),
+);
+assert.deepEqual(await api('GET', '/api/timeline/buckets?orderBy=createdAt&bucketSize=year&isFavorite=true'), [
+  { timeBucket: '2025-01-01', count: 1 },
+]);
+assert.equal((await api('GET', '/api/timeline/buckets?orderBy=takenAt'))[0].timeBucket, '2024-07-01');
+assert.equal((await api('GET', `/api/assets/${U(b)}`)).createdAt, '2025-03-20T00:00:00.000Z');
+
+// The added column joins existing databases: backfilled from indexed_at, set on insert, kept by re-index upserts
+{
+  const file = path.join(fs.mkdtempSync(path.join(process.env.TEMP ?? '/tmp', 'frames-db-')), 'old.db');
+  const old = openDb(file);
+  old.exec(`DROP TRIGGER media_set_added; DROP INDEX media_added; ALTER TABLE media DROP COLUMN added;
+    INSERT INTO nodes (id, path, name, dir) VALUES (1, 'x.jpg', 'x.jpg', 0), (2, 'y.jpg', 'y.jpg', 0);
+    INSERT INTO media (id, datetaken, dayid, epoch, w, h, indexed_at) VALUES (1, 0, 0, 0, 1, 1, 111)`);
+  old.close();
+  for (let i = 0; i < 2; i++) {
+    const d = openDb(file);
+    assert.equal(d.q('SELECT added FROM media WHERE id = 1').get().added, 111);
+    d.close();
+  }
+  const d = openDb(file);
+  d.exec(`INSERT INTO media (id, datetaken, dayid, epoch, w, h, indexed_at) VALUES (2, 0, 0, 0, 1, 1, 222);
+    INSERT INTO media (id, datetaken, dayid, epoch, w, h, indexed_at) VALUES (1, 0, 0, 0, 1, 1, 333)
+      ON CONFLICT (id) DO UPDATE SET indexed_at = excluded.indexed_at`);
+  assert.deepEqual(
+    d
+      .q('SELECT id, added, indexed_at FROM media ORDER BY id')
+      .all()
+      .map((r) => ({ ...r })),
+    [
+      { id: 1, added: 111, indexed_at: 333 },
+      { id: 2, added: 222, indexed_at: 222 },
+    ],
+  );
+  d.close();
+}
 
 console.log('ok');

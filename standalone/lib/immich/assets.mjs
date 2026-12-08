@@ -1,5 +1,8 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import path from 'node:path';
 import { badRequest, contentDisposition, notFound, readJson, sendFile } from '../http.mjs';
 import { fromUuid, maybeId, toUuid } from './ids.mjs';
 import { ASSET_SELECT, assetFilter, projectionOf, visibilityOf } from './timeline.mjs';
@@ -65,7 +68,7 @@ export function assetDto(ctx, r) {
     originalFileName: r.name,
     originalPath: r.path,
     originalMimeType: r.mime,
-    createdAt: iso(r.indexed_at || r.mtime),
+    createdAt: iso(r.added ?? r.indexed_at),
     updatedAt: iso(r.mtime),
     fileCreatedAt: iso(r.epoch),
     fileModifiedAt: iso(r.mtime),
@@ -122,7 +125,7 @@ export function assetDto(ctx, r) {
 const WEB_IMAGES = ['image/png', 'image/webp', 'image/avif', 'image/jpeg', 'image/gif'];
 /** Videos Chrome and Edge play natively; others (AVI, WMV, MTS, 3GP) are converted while they stream. */
 const WEB_VIDEOS = ['video/mp4', 'video/x-m4v', 'video/quicktime', 'video/webm', 'video/x-matroska'];
-/** ffmpeg output args: fragmented MP4 (H.264, AAC) on stdout, which plays while it streams. */
+/** ffmpeg output args: fragmented MP4 (H.264, AAC) on stdout, which plays while it streams (and seeks once kept). */
 const TO_MP4 = [
   ...'-map 0:v:0 -map 0:a:0? -vf scale=trunc(iw/2)*2:trunc(ih/2)*2 -c:v libx264 -preset veryfast -g 50'.split(' '),
   ...'-pix_fmt yuv420p -c:a aac -ac 2 -movflags frag_keyframe+empty_moov+default_base_moof -f mp4 pipe:1'.split(' '),
@@ -263,17 +266,33 @@ export function registerAssets(router, ctx, A) {
     return { src: ctx.lib.trashFile(t) ?? fail(notFound('Not in the Bin')), type: t.mime };
   };
 
+  const converting = new Set();
   A.get('/assets/:id/video/playback', (req, { id }, q, res) => {
     const { src, ...opts } = video(id);
     // The Frames app (x-api-key) plays these through Frames' HLS stream itself, which can seek
     if (WEB_VIDEOS.includes(opts.type) || !ctx.ff || req.headers['x-api-key']) return sendFile(req, res, src, opts);
-    // ponytail: a live MP4 can't seek past what has loaded; cache the MP4 or serve HLS if that matters
+    // A converted video is kept, so replays and seeks get the file with Range; the first play streams as it converts
+    const st = fs.statSync(src);
+    const key = createHash('sha1').update(`${src}|${st.size}|${st.mtimeMs}`).digest('hex');
+    const out = path.join(ctx.dataDir, 'previews', 'playback', `${key}.mp4`);
+    if (fs.existsSync(out)) return sendFile(req, res, out, { type: 'video/mp4', headers: opts.headers });
     const ff = spawn(ctx.ff.ffmpeg, ['-v', 'error', '-i', src, ...TO_MP4], {
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
     });
     ff.on('error', () => res.destroy());
-    res.on('close', () => ff.kill());
+    if (converting.has(out)) res.on('close', () => ff.kill());
+    else {
+      // Finishes for the cache even when the viewer leaves
+      converting.add(out);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      const part = fs.createWriteStream(`${out}.part`);
+      ff.stdout.pipe(part);
+      const done = () => converting.delete(out);
+      Promise.all([once(ff, 'close'), once(part, 'close')]).then(([[code]]) =>
+        code === 0 ? fs.rename(`${out}.part`, out, done) : fs.rm(`${out}.part`, { force: true }, done),
+      );
+    }
     res.writeHead(200, {
       'Content-Type': 'video/mp4',
       'Cache-Control': 'no-store',
