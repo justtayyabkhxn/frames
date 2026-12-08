@@ -197,7 +197,13 @@ const NAMES = [
   [/\bImmich\b/g, 'Frames'],
   [/\bGallery\b/g, 'Frames'],
 ];
-const EN = { no_assets_message: 'No photos yet: copy some into your library folder' };
+const EN = {
+  no_assets_message: 'No photos yet: copy some into your library folder',
+  no_explore_results_message: 'People and places show up here as Frames indexes your photos.',
+  memories_empty: 'Photos from this day in past years will show up here.',
+  user_usage_stats: 'Library statistics',
+  user_usage_stats_description: 'How many photos and videos your library holds',
+};
 
 export function applyFramesOverlay(dest, brandingDir) {
   const crlf = new Map();
@@ -227,7 +233,7 @@ export function applyFramesOverlay(dest, brandingDir) {
             ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rename(x)]))
             : v;
       const data = rename(JSON.parse(read(rel)));
-      if (f === 'en.json') for (const [k, v] of Object.entries(EN)) if (k in data) data[k] = v;
+      if (f === 'en.json' || f === 'en_GB.json') for (const [k, v] of Object.entries(EN)) if (k in data) data[k] = v;
       write(rel, `${JSON.stringify(data, null, 2)}\n`);
     }
 
